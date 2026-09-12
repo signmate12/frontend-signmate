@@ -1,0 +1,18 @@
+:root { color-scheme: dark; --bg: #0c1110; --panel: #141d1a; --line: #2b3b35; --text: #edf5ef; --muted: #9eafa6; --accent: #b9f36b; }
+* { box-sizing: border-box; }
+body { margin: 0; background: radial-gradient(circle at top right, #1b3827, var(--bg) 45%); color: var(--text); font-family: Arial, sans-serif; }
+.shell { min-height: 100vh; padding: 28px 6vw 80px; }
+.nav { display: flex; justify-content: space-between; align-items: center; max-width: 1180px; margin: auto; }
+.brand { color: var(--accent); font-size: 1.3rem; font-weight: 800; letter-spacing: -.04em; }
+.status { color: var(--muted); font-size: .8rem; }
+.hero { max-width: 1180px; margin: 14vh auto 0; }
+.eyebrow, .label { color: var(--accent); text-transform: uppercase; letter-spacing: .12em; font-size: .72rem; font-weight: 700; }
+h1 { max-width: 720px; font-size: clamp(3rem, 8vw, 7rem); line-height: .95; letter-spacing: -.08em; margin: 20px 0; }
+.intro { max-width: 530px; color: var(--muted); font-size: 1.1rem; line-height: 1.6; }
+.workspace { display: grid; grid-template-columns: 1.35fr .65fr; gap: 18px; margin-top: 64px; }
+.camera-card, .translation-card { border: 1px solid var(--line); background: #101816cc; border-radius: 22px; padding: 20px; }
+.camera-placeholder { min-height: 270px; display: grid; place-content: center; text-align: center; border: 1px dashed #547060; border-radius: 14px; color: var(--text); font-size: 1.3rem; }
+.camera-placeholder span, .muted { color: var(--muted); font-size: .85rem; }
+button { margin-top: 16px; border: 0; border-radius: 999px; background: var(--accent); color: #152012; padding: 12px 18px; font-weight: 700; }
+.translation { font-size: 3rem; min-height: 100px; }
+@media (max-width: 760px) { .workspace { grid-template-columns: 1fr; } .hero { margin-top: 10vh; } }
