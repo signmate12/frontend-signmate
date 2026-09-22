@@ -2,9 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import { FilesetResolver, HandLandmarker } from "@mediapipe/tasks-vision";
+import { Camera, Loader2, StopCircle, Play, AlertCircle, RefreshCw } from "lucide-react";
+import { toast } from "sonner";
 
-import { predictLandmarks, type Prediction } from "../lib/api";
-import { buildPredictionSequence, type DetectedHand } from "../lib/camera";
+import { predictLandmarks, type Prediction } from "@/lib/api";
+import { buildPredictionSequence, type DetectedHand } from "@/lib/camera";
+import { Button } from "@/components/ui/button";
+import { useLanguage } from "@/components/language-provider";
 
 type Props = {
   apiUrl: string;
@@ -14,18 +18,30 @@ type Props = {
 };
 
 const MIN_REQUEST_INTERVAL = 800;
-const MODEL_URL = "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
-const WASM_URL = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/wasm";
+const MODEL_URL =
+  "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
+const LOCAL_WASM_PATH = "/mediapipe/wasm";
+const CDN_WASM_URL =
+  "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.0.1/wasm";
 
-export function CameraPredictor({ apiUrl, accessToken, onPrediction, onStatus }: Props) {
+export function CameraPredictor({
+  apiUrl,
+  accessToken,
+  onPrediction,
+  onStatus,
+}: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const landmarkerRef = useRef<HandLandmarker | null>(null);
   const frameRef = useRef<number | null>(null);
   const lastRequestRef = useRef(0);
   const requestingRef = useRef(false);
+
   const [running, setRunning] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const { t, language } = useLanguage();
 
   function stopCamera() {
     if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
@@ -36,45 +52,266 @@ export function CameraPredictor({ apiUrl, accessToken, onPrediction, onStatus }:
     landmarkerRef.current?.close();
     landmarkerRef.current = null;
     setRunning(false);
+    onStatus(language === "kh" ? "កាមេរ៉ាត្រូវបានបញ្ឈប់។" : "Camera stopped.");
   }
 
   async function startCamera() {
     setLoading(true);
-    onStatus("Requesting camera permission…");
+    setErrorMessage(null);
+    onStatus(language === "kh" ? "កំពុងស្នើសុំការអនុញ្ញាតកាមេរ៉ា…" : "Requesting camera permission…");
+
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false });
-      const vision = await FilesetResolver.forVisionTasks(WASM_URL);
-      const landmarker = await HandLandmarker.createFromOptions(vision, { baseOptions: { modelAssetPath: MODEL_URL, delegate: "GPU" }, runningMode: "VIDEO", numHands: 2 });
+      // 1. Check browser mediaDevices support
+      if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+        throw new Error(
+          language === "kh"
+            ? "កម្មវិធីរុករករបស់អ្នកមិនគាំទ្រការប្រើប្រាស់កាមេរ៉ាទេ ឬតម្រូវឱ្យប្រើប្រាស់ HTTPS/localhost។"
+            : "Camera API is not supported in this browser environment. Please use HTTPS or localhost."
+        );
+      }
+
+      // 2. Request camera stream with fallback constraints
+      let stream: MediaStream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: "user",
+            width: { ideal: 1280 },
+            height: { ideal: 720 },
+          },
+          audio: false,
+        });
+      } catch (mediaErr: unknown) {
+        const err = mediaErr as { name?: string; message?: string };
+        if (err.name === "OverconstrainedError") {
+          // Fallback to basic video without constraints
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: true,
+            audio: false,
+          });
+        } else if (err.name === "NotAllowedError" || err.name === "PermissionDeniedError") {
+          throw new Error(
+            language === "kh"
+              ? "ការអនុញ្ញាតកាមេរ៉ាត្រូវបានបដិសេធ។ សូមចុចលើរូបសញ្ញាកាមេរ៉ានៅរបារអាសយដ្ឋាន (URL) ដើម្បីអនុញ្ញាត។"
+              : "Camera access was denied. Please allow camera permissions in your browser settings."
+          );
+        } else if (err.name === "NotFoundError" || err.name === "DevicesNotFoundError") {
+          throw new Error(
+            language === "kh"
+              ? "រកមិនឃើញឧបករណ៍កាមេរ៉ាទេ។ សូមភ្ជាប់កាមេរ៉ា webcam រួចព្យាយាមម្តងទៀត។"
+              : "No webcam detected. Please connect a camera and try again."
+          );
+        } else if (err.name === "NotReadableError" || err.name === "TrackStartError") {
+          throw new Error(
+            language === "kh"
+              ? "កាមេរ៉ាកំពុងត្រូវបានប្រើប្រាស់ដោយកម្មវិធីផ្សេង (ឧ. Zoom, Teams ឬ tab ផ្សេង)។"
+              : "Camera is currently in use by another application or browser tab."
+          );
+        } else {
+          throw new Error(err.message || "Unable to access camera");
+        }
+      }
+
+      // 3. Load MediaPipe vision wasm (local with CDN fallback)
+      onStatus(language === "kh" ? "កំពុងដំណើរការម៉ូដែលតាមដានដៃ…" : "Loading hand detection model…");
+      let vision;
+      try {
+        vision = await FilesetResolver.forVisionTasks(LOCAL_WASM_PATH);
+      } catch {
+        // Fallback to version 1.0.1 CDN
+        vision = await FilesetResolver.forVisionTasks(CDN_WASM_URL);
+      }
+
+      // 4. Create HandLandmarker (GPU with CPU fallback)
+      let landmarker: HandLandmarker;
+      try {
+        landmarker = await HandLandmarker.createFromOptions(vision, {
+          baseOptions: { modelAssetPath: MODEL_URL, delegate: "GPU" },
+          runningMode: "VIDEO",
+          numHands: 2,
+        });
+      } catch {
+        // Fallback to CPU delegate if GPU/WebGL is unavailable
+        landmarker = await HandLandmarker.createFromOptions(vision, {
+          baseOptions: { modelAssetPath: MODEL_URL, delegate: "CPU" },
+          runningMode: "VIDEO",
+          numHands: 2,
+        });
+      }
+
       streamRef.current = stream;
       landmarkerRef.current = landmarker;
-      if (!videoRef.current) throw new Error("Camera preview is unavailable");
+
+      if (!videoRef.current) throw new Error("Camera preview element is unavailable");
+      
       videoRef.current.srcObject = stream;
+      videoRef.current.playsInline = true;
+      videoRef.current.muted = true;
+
+      await new Promise<void>((resolve) => {
+        if (!videoRef.current) return resolve();
+        videoRef.current.onloadedmetadata = () => resolve();
+        setTimeout(resolve, 500);
+      });
+
       await videoRef.current.play();
       setRunning(true);
-      onStatus("Camera ready. Show a hand to predict.");
+      onStatus(language === "kh" ? "កាមេរ៉ារួចរាល់ — សូមបង្ហាញកាយវិការដៃដើម្បីបកប្រែ។" : "Camera ready — show a hand sign to predict.");
       processFrame();
     } catch (error) {
       streamRef.current?.getTracks().forEach((track) => track.stop());
       landmarkerRef.current?.close();
-      onStatus(error instanceof Error ? error.message : "Unable to start camera");
-    } finally { setLoading(false); }
+      const msg = error instanceof Error ? error.message : "Unable to start camera";
+      setErrorMessage(msg);
+      onStatus(msg);
+      toast.error(msg);
+    } finally {
+      setLoading(false);
+    }
   }
 
   function processFrame() {
     const video = videoRef.current;
     const landmarker = landmarkerRef.current;
-    if (!video || !landmarker || video.readyState < 2) { frameRef.current = requestAnimationFrame(processFrame); return; }
-    const result = landmarker.detectForVideo(video, performance.now());
-    const hands: DetectedHand[] = result.landmarks.map((landmarks, index) => ({ handedness: result.handedness[index]?.[0]?.categoryName ?? "", landmarks }));
-    const now = Date.now();
-    if (hands.length && !requestingRef.current && now - lastRequestRef.current >= MIN_REQUEST_INTERVAL) {
-      requestingRef.current = true; lastRequestRef.current = now;
-      predictLandmarks(apiUrl, buildPredictionSequence(hands), fetch, accessToken).then(onPrediction).catch((error) => onStatus(error instanceof Error ? error.message : "Prediction request failed")).finally(() => { requestingRef.current = false; });
+
+    if (!video || !landmarker || video.readyState < 2) {
+      frameRef.current = requestAnimationFrame(processFrame);
+      return;
     }
+
+    try {
+      const result = landmarker.detectForVideo(video, performance.now());
+      const hands: DetectedHand[] = result.landmarks.map((landmarks, index) => ({
+        handedness: result.handedness[index]?.[0]?.categoryName ?? "",
+        landmarks,
+      }));
+
+      const now = Date.now();
+      if (
+        hands.length &&
+        !requestingRef.current &&
+        now - lastRequestRef.current >= MIN_REQUEST_INTERVAL
+      ) {
+        requestingRef.current = true;
+        lastRequestRef.current = now;
+        predictLandmarks(apiUrl, buildPredictionSequence(hands), fetch, accessToken)
+          .then(onPrediction)
+          .catch((error) =>
+            onStatus(
+              error instanceof Error ? error.message : "Prediction request failed"
+            )
+          )
+          .finally(() => {
+            requestingRef.current = false;
+          });
+      }
+    } catch {
+      // Ignore individual frame detection drop
+    }
+
     frameRef.current = requestAnimationFrame(processFrame);
   }
 
   useEffect(() => () => stopCamera(), []);
 
-  return <div className="camera-card"><video ref={videoRef} className="camera-preview" muted playsInline /><div className="camera-placeholder" hidden={running}>Camera preview<br /><span>Start the camera to detect signs</span></div><button onClick={running ? stopCamera : startCamera} disabled={loading}>{loading ? "Loading camera…" : running ? "Stop camera" : "Start camera"}</button></div>;
+  return (
+    <div className="space-y-4">
+      {/* Video preview container */}
+      <div className="relative overflow-hidden rounded-2xl border border-border bg-black/40 min-h-[360px] sm:min-h-[420px] flex items-center justify-center shadow-inner">
+        <video
+          ref={videoRef}
+          className="camera-preview w-full h-full min-h-[360px] sm:min-h-[420px] object-cover"
+          muted
+          playsInline
+        />
+
+        {/* Idle prompt state */}
+        {!running && !errorMessage && !loading && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 text-muted-foreground p-6 text-center">
+            <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center text-primary">
+              <Camera className="h-8 w-8" />
+            </div>
+            <div className="max-w-sm">
+              <p className="text-base font-semibold text-foreground mb-1">
+                {t.translate.tabCamera}
+              </p>
+              <p className="text-sm text-muted-foreground">
+                {t.translate.cameraPrompt}
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* Loading state */}
+        {loading && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-background/80 backdrop-blur-sm z-10 p-6 text-center">
+            <Loader2 className="h-10 w-10 text-primary animate-spin" />
+            <p className="text-sm font-medium text-foreground">
+              {t.translate.loadingCamera}
+            </p>
+          </div>
+        )}
+
+        {/* Error state with guidance */}
+        {errorMessage && !running && !loading && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-background/90 backdrop-blur-md p-6 text-center z-10">
+            <div className="w-14 h-14 rounded-full bg-destructive/15 text-destructive flex items-center justify-center mb-1">
+              <AlertCircle className="h-7 w-7" />
+            </div>
+            <p className="text-base font-semibold text-foreground">
+              {language === "kh" ? "មិនអាចបើកកាមេរ៉ាបានទេ" : "Camera Access Issue"}
+            </p>
+            <p className="text-xs sm:text-sm text-muted-foreground max-w-md leading-relaxed mb-2">
+              {errorMessage}
+            </p>
+            <Button
+              onClick={startCamera}
+              size="sm"
+              variant="outline"
+              className="gap-2 rounded-xl border-primary/30 text-foreground hover:bg-primary/10"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              {language === "kh" ? "ព្យាយាមម្តងទៀត" : "Try Again"}
+            </Button>
+          </div>
+        )}
+
+        {/* Live recording indicator */}
+        {running && (
+          <div className="absolute top-4 left-4 flex items-center gap-2 rounded-full bg-black/70 border border-white/10 px-3.5 py-1.5 text-xs font-semibold text-green-400 backdrop-blur-md shadow-lg">
+            <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-green-400 shadow-[0_0_8px_rgba(74,222,128,0.8)]" />
+            <span>{t.translate.recording}</span>
+          </div>
+        )}
+      </div>
+
+      {/* Control button */}
+      <div className="flex gap-2">
+        <Button
+          onClick={running ? stopCamera : startCamera}
+          disabled={loading}
+          variant={running ? "destructive" : "default"}
+          className="w-full h-12 rounded-xl text-base font-semibold transition-all shadow-md"
+          size="lg"
+        >
+          {loading ? (
+            <>
+              <Loader2 className="h-5 w-5 animate-spin mr-2" />
+              {t.translate.loadingCamera}
+            </>
+          ) : running ? (
+            <>
+              <StopCircle className="h-5 w-5 mr-2" />
+              {t.translate.stopCamera}
+            </>
+          ) : (
+            <>
+              <Play className="h-5 w-5 mr-2" />
+              {t.translate.startCamera}
+            </>
+          )}
+        </Button>
+      </div>
+    </div>
+  );
 }

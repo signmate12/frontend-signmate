@@ -16,6 +16,7 @@ type AuthContextValue = {
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
+let initialization: Promise<boolean> | null = null;
 
 export function AuthProvider({ children }: Readonly<{ children: React.ReactNode }>) {
   const [keycloak] = useState(getKeycloak);
@@ -26,8 +27,8 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
 
   useEffect(() => {
     let active = true;
-    keycloak
-      .init({ onLoad: "check-sso", pkceMethod: "S256", silentCheckSsoRedirectUri: `${window.location.origin}/silent-check-sso.html` })
+    initialization ??= keycloak.init({ onLoad: "check-sso", pkceMethod: "S256", silentCheckSsoRedirectUri: `${window.location.origin}/silent-check-sso.html` });
+    initialization
       .then((authenticated) => {
         if (!active) return;
         setIsAuthenticated(authenticated);

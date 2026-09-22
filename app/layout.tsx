@@ -1,13 +1,58 @@
 import type { Metadata } from "next";
 import "./globals.css";
-
-import { AuthProvider } from "./auth-provider";
+import { Providers } from "@/components/providers";
+import { Navbar } from "@/components/navbar";
 
 export const metadata: Metadata = {
-  title: "Signmate | Khmer Sign Language Translation",
-  description: "A new, privacy-minded Khmer Sign Language translation workspace.",
+  title: "SignMate | Khmer Sign Language Translation",
+  description: "A fresh, privacy-minded Khmer Sign Language translation workspace.",
+  icons: {
+    icon: [
+      { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/icon.png", type: "image/png" },
+    ],
+    shortcut: "/favicon.ico",
+    apple: "/apple-touch-icon.png",
+  },
 };
 
+const themeScript = `
+  (function() {
+    try {
+      var savedTheme = localStorage.getItem('signmate_theme');
+      var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      if (savedTheme === 'dark' || (!savedTheme && prefersDark) || !savedTheme) {
+        document.documentElement.classList.add('dark');
+        document.documentElement.setAttribute('data-theme', 'dark');
+      } else {
+        document.documentElement.classList.remove('dark');
+        document.documentElement.setAttribute('data-theme', 'light');
+      }
+      var savedLang = localStorage.getItem('signmate_language');
+      if (savedLang === 'kh') {
+        document.documentElement.lang = 'km';
+      } else {
+        document.documentElement.lang = 'en';
+      }
+    } catch (e) {}
+  })();
+`;
+
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="en"><body><AuthProvider>{children}</AuthProvider></body></html>;
+  return (
+    <html lang="en" suppressHydrationWarning className="dark">
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+      </head>
+      <body>
+        <Providers>
+          <Navbar />
+          <main className="min-h-screen pt-16">
+            {children}
+          </main>
+        </Providers>
+      </body>
+    </html>
+  );
 }

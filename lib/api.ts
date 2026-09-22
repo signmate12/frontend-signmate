@@ -1,5 +1,7 @@
 export type Prediction = {
   text: string;
+  khmer_text?: string;
+  category?: string;
   confidence: number;
   model: string;
 };

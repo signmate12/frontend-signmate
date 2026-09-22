@@ -1,0 +1,471 @@
+"use client";
+
+import { useState, useRef, ChangeEvent } from "react";
+import { useAuth } from "@/app/auth-provider";
+import { useLanguage } from "@/components/language-provider";
+import { Prediction } from "@/lib/api";
+import { CameraPredictor } from "@/components/camera-predictor";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Progress } from "@/components/ui/progress";
+import { Badge } from "@/components/ui/badge";
+import { toast } from "sonner";
+import { Camera, ImageIcon, Video, Upload, Loader2, Copy, Check, Clock, AlertCircle, Volume2, Trash2, Sparkles } from "lucide-react";
+
+const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+
+export default function TranslatePage() {
+  const { user, token, login } = useAuth();
+  const { t, language } = useLanguage();
+  
+  const [prediction, setPrediction] = useState<Prediction | null>(null);
+  const [history, setHistory] = useState<Prediction[]>([]);
+  const [sentenceWords, setSentenceWords] = useState<Prediction[]>([]);
+  const [status, setStatus] = useState<string>("Ready");
+  const [isUploading, setIsUploading] = useState<boolean>(false);
+  const [uploadStatus, setUploadStatus] = useState<string>("");
+  const [copied, setCopied] = useState<boolean>(false);
+  const [isSpeaking, setIsSpeaking] = useState<boolean>(false);
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const videoInputRef = useRef<HTMLInputElement>(null);
+
+  const addToHistory = (result: Prediction) => {
+    setHistory((prev) => {
+      const newHistory = [result, ...prev];
+      return newHistory.slice(0, 10);
+    });
+
+    // Auto-accumulate confident predictions into the sentence builder
+    if (result.confidence >= 0.50 && result.text && result.text !== "waiting") {
+      setSentenceWords((prev) => {
+        // avoid duplicating the immediate previous word
+        if (prev.length > 0 && prev[prev.length - 1].text === result.text) {
+          return prev;
+        }
+        return [...prev, result];
+      });
+    }
+  };
+
+  const speakText = (text: string, lang = "en-US") => {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+      toast.error("Text-to-Speech is not supported in this browser.");
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = lang;
+    utterance.rate = 0.9;
+    utterance.onstart = () => setIsSpeaking(true);
+    utterance.onend = () => setIsSpeaking(false);
+    utterance.onerror = () => setIsSpeaking(false);
+    window.speechSynthesis.speak(utterance);
+  };
+
+  const speakSentence = () => {
+    if (sentenceWords.length === 0) return;
+    const fullText = sentenceWords
+      .map((w) => (language === "kh" && w.khmer_text ? w.khmer_text : w.text))
+      .join(" ");
+    speakText(fullText, language === "kh" ? "km-KH" : "en-US");
+  };
+
+  const clearSentence = () => {
+    setSentenceWords([]);
+    toast.info(language === "kh" ? "បានលុបប្រយោគ" : "Sentence cleared");
+  };
+
+  const copyToClipboard = () => {
+    if (prediction?.text) {
+      const copyVal = language === "kh" && prediction.khmer_text
+        ? `${prediction.khmer_text} (${prediction.text})`
+        : prediction.text;
+      navigator.clipboard.writeText(copyVal);
+      setCopied(true);
+      toast.success(t.translate.copied);
+      setTimeout(() => setCopied(false), 2000);
+    }
+  };
+
+  async function handleFileUpload(file: File, endpoint: string) {
+    if (!token) return;
+    setIsUploading(true);
+    setUploadStatus(t.translate.uploading);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const response = await fetch(`${apiUrl}${endpoint}`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        body: formData,
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || "Upload failed");
+      const result: Prediction = {
+        text: data.data.text,
+        khmer_text: data.data.khmer_text || "",
+        category: data.data.category || "",
+        confidence: data.data.confidence,
+        model: data.data.model || "signmate-v1",
+      };
+      setPrediction(result);
+      addToHistory(result);
+      setUploadStatus(t.translate.complete);
+      setStatus(t.translate.complete);
+    } catch (error) {
+      const errorMsg = error instanceof Error ? error.message : "Upload failed";
+      setUploadStatus(errorMsg);
+      setStatus(errorMsg);
+      toast.error(errorMsg);
+    } finally {
+      setIsUploading(false);
+    }
+  }
+
+  const onImageUpload = (e: ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files[0]) {
+      handleFileUpload(e.target.files[0], "/api/v1/predictions/image");
+    }
+  };
+
+  const onVideoUpload = (e: ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files[0]) {
+      handleFileUpload(e.target.files[0], "/api/v1/predictions/video");
+    }
+  };
+
+  if (!user || !token) {
+    return (
+      <div className="min-h-[80vh] flex items-center justify-center p-4">
+        <Card className="w-full max-w-md bg-card border-border shadow-md">
+          <CardHeader className="text-center pb-2">
+            <div className="w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center mx-auto mb-4 text-primary">
+              <AlertCircle size={32} />
+            </div>
+            <CardTitle className="text-2xl font-bold">{t.translate.authRequiredTitle}</CardTitle>
+            <CardDescription className="text-base mt-2">
+              {t.translate.authRequiredDesc}
+            </CardDescription>
+          </CardHeader>
+          <CardFooter className="pt-6">
+            <Button onClick={login} className="w-full h-12 text-lg bg-primary text-primary-foreground">
+              {t.nav.signIn}
+            </Button>
+          </CardFooter>
+        </Card>
+      </div>
+    );
+  }
+
+  return (
+    <div className="container mx-auto px-4 py-8 max-w-7xl animate-in">
+      <div className="flex items-center justify-between mb-8">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight mb-2 text-foreground">{t.translate.title}</h1>
+          <p className="text-muted-foreground">{t.translate.subtitle}</p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+        {/* Left Column: Input area */}
+        <div className="lg:col-span-8 space-y-6">
+          <Tabs defaultValue="camera" className="w-full">
+            <TabsList className="grid w-full grid-cols-3 h-12 mb-6 bg-card border border-border">
+              <TabsTrigger value="camera" className="h-full">
+                <Camera className="mr-2 h-4 w-4 text-primary" /> {t.translate.tabCamera}
+              </TabsTrigger>
+              <TabsTrigger value="image" className="h-full">
+                <ImageIcon className="mr-2 h-4 w-4 text-primary" /> {t.translate.tabImage}
+              </TabsTrigger>
+              <TabsTrigger value="video" className="h-full">
+                <Video className="mr-2 h-4 w-4 text-primary" /> {t.translate.tabVideo}
+              </TabsTrigger>
+            </TabsList>
+            
+            <TabsContent value="camera" className="mt-0 outline-none">
+              <Card className="bg-card border-border overflow-hidden shadow-sm">
+                <CardContent className="p-4 sm:p-6">
+                  <CameraPredictor
+                    apiUrl={apiUrl}
+                    accessToken={token}
+                    onPrediction={(result) => {
+                      setPrediction(result);
+                      addToHistory(result);
+                      setStatus("Live camera prediction received.");
+                    }}
+                    onStatus={setStatus}
+                  />
+                </CardContent>
+              </Card>
+            </TabsContent>
+
+            <TabsContent value="image" className="mt-0 outline-none">
+              <Card className="bg-card border-border shadow-sm">
+                <CardHeader>
+                  <CardTitle>{t.translate.imageUploadTitle}</CardTitle>
+                  <CardDescription>{t.translate.imageUploadDesc}</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div 
+                    className="border-2 border-dashed border-border rounded-xl p-12 text-center flex flex-col items-center justify-center min-h-[400px] bg-secondary/30 hover:bg-secondary/60 cursor-pointer transition-colors"
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    <input 
+                      type="file" 
+                      ref={fileInputRef} 
+                      className="hidden" 
+                      accept="image/*" 
+                      onChange={onImageUpload}
+                    />
+                    {isUploading ? (
+                      <div className="flex flex-col items-center">
+                        <Loader2 className="h-12 w-12 text-primary animate-spin mb-4" />
+                        <p className="text-lg font-medium text-foreground">{uploadStatus}</p>
+                      </div>
+                    ) : (
+                      <div className="flex flex-col items-center">
+                        <div className="h-20 w-20 rounded-full bg-primary/10 flex items-center justify-center mb-6">
+                          <Upload className="h-10 w-10 text-primary" />
+                        </div>
+                        <h3 className="text-xl font-semibold mb-2">{t.translate.imageDragText}</h3>
+                        <p className="text-muted-foreground mb-6 max-w-sm text-sm">
+                          {t.translate.imageFormats}
+                        </p>
+                        <Button type="button" variant="outline">{t.translate.selectImage}</Button>
+                      </div>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            </TabsContent>
+
+            <TabsContent value="video" className="mt-0 outline-none">
+              <Card className="bg-card border-border shadow-sm">
+                <CardHeader>
+                  <CardTitle>{t.translate.videoUploadTitle}</CardTitle>
+                  <CardDescription>{t.translate.videoUploadDesc}</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div 
+                    className="border-2 border-dashed border-border rounded-xl p-12 text-center flex flex-col items-center justify-center min-h-[400px] bg-secondary/30 hover:bg-secondary/60 cursor-pointer transition-colors"
+                    onClick={() => videoInputRef.current?.click()}
+                  >
+                    <input 
+                      type="file" 
+                      ref={videoInputRef} 
+                      className="hidden" 
+                      accept="video/*" 
+                      onChange={onVideoUpload}
+                    />
+                    {isUploading ? (
+                      <div className="flex flex-col items-center">
+                        <Loader2 className="h-12 w-12 text-primary animate-spin mb-4" />
+                        <p className="text-lg font-medium text-foreground">{uploadStatus}</p>
+                      </div>
+                    ) : (
+                      <div className="flex flex-col items-center">
+                        <div className="h-20 w-20 rounded-full bg-primary/10 flex items-center justify-center mb-6">
+                          <Video className="h-10 w-10 text-primary" />
+                        </div>
+                        <h3 className="text-xl font-semibold mb-2">{t.translate.videoDragText}</h3>
+                        <p className="text-muted-foreground mb-6 max-w-sm text-sm">
+                          {t.translate.videoFormats}
+                        </p>
+                        <Button type="button" variant="outline">{t.translate.selectVideo}</Button>
+                      </div>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            </TabsContent>
+          </Tabs>
+        </div>
+
+        {/* Right Column: Output Panel */}
+        <div className="lg:col-span-4 space-y-6">
+          <Card className="bg-card border-border h-full flex flex-col shadow-sm">
+            <CardHeader className="pb-3 border-b border-border">
+              <div className="flex items-center justify-between">
+                <CardTitle className="text-lg flex items-center gap-2">
+                  {t.translate.outputTitle}
+                </CardTitle>
+                <Badge variant="outline" className="bg-primary/10 text-primary border-primary/25">
+                  {status === "Analysis complete." || status.includes("prediction") ? t.translate.active : t.translate.idle}
+                </Badge>
+              </div>
+            </CardHeader>
+            
+            <CardContent className="pt-6 flex-grow flex flex-col gap-6">
+              {/* Primary Translation Display */}
+              <div>
+                <div className="flex items-center justify-between mb-3">
+                  <h3 className="text-sm font-medium text-muted-foreground">{t.translate.predictedText}</h3>
+                  {prediction && (
+                    <div className="flex items-center gap-1">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8 text-muted-foreground hover:text-primary transition-colors"
+                        onClick={() => {
+                          const toSpeak = language === "kh" && prediction.khmer_text ? prediction.khmer_text : prediction.text;
+                          speakText(toSpeak, language === "kh" ? "km-KH" : "en-US");
+                        }}
+                        title={t.translate.speak}
+                      >
+                        <Volume2 className={`h-4 w-4 ${isSpeaking ? "text-primary animate-pulse" : ""}`} />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                        onClick={copyToClipboard}
+                        title={t.translate.copyTooltip}
+                      >
+                        {copied ? <Check className="h-4 w-4 text-emerald-500" /> : <Copy className="h-4 w-4" />}
+                      </Button>
+                    </div>
+                  )}
+                </div>
+                
+                {prediction ? (
+                  <div className="bg-gradient-to-br from-primary/5 via-card to-secondary/30 rounded-xl p-6 min-h-[140px] flex flex-col items-center justify-center border border-border/80 shadow-sm relative overflow-hidden group">
+                    <div className="absolute top-2 right-2">
+                      {prediction.category && (
+                        <Badge variant="outline" className="text-[10px] uppercase font-mono tracking-wider bg-background/80">
+                          {prediction.category.replace("_", " ")}
+                        </Badge>
+                      )}
+                    </div>
+                    {/* Main translated text: Khmer if in Khmer UI, English if in English UI */}
+                    <p className="text-4xl md:text-5xl font-extrabold text-foreground text-center break-words w-full tracking-tight">
+                      {language === "kh" ? (prediction.khmer_text || prediction.text) : prediction.text}
+                    </p>
+                    {/* Bilingual Subtitle */}
+                    {(prediction.khmer_text || prediction.text) && (
+                      <p className="text-sm font-medium text-muted-foreground mt-2 text-center">
+                        {language === "kh" ? prediction.text : prediction.khmer_text}
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  <div className="bg-secondary/20 rounded-xl p-6 min-h-[140px] flex flex-col items-center justify-center border border-border border-dashed text-muted-foreground">
+                    <Loader2 className="h-8 w-8 mb-2 animate-pulse opacity-30" />
+                    <p className="text-sm">{t.translate.waitingInput}</p>
+                  </div>
+                )}
+              </div>
+
+              {/* Confidence Metric & Model */}
+              {prediction && (
+                <div className="space-y-3 bg-secondary/30 p-4 rounded-xl border border-border/60">
+                  <div className="flex justify-between text-sm">
+                    <span className="text-muted-foreground">{t.translate.confidence}</span>
+                    <span className="font-semibold text-foreground">{(prediction.confidence * 100).toFixed(1)}%</span>
+                  </div>
+                  <Progress value={prediction.confidence * 100} className="h-2 bg-secondary border border-border/60" />
+                  
+                  <div className="flex items-center justify-between pt-1">
+                    <span className="text-xs text-muted-foreground">{t.translate.model}</span>
+                    <Badge variant="secondary" className="font-mono text-[11px] bg-background border border-border/60">
+                      {prediction.model || "signmate-demo-v1"}
+                    </Badge>
+                  </div>
+                </div>
+              )}
+
+              {/* Sentence Builder Component */}
+              <div className="rounded-xl border border-border/80 bg-card p-4 shadow-sm">
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground uppercase tracking-wider">
+                    <Sparkles className="h-3.5 w-3.5 text-primary" />
+                    <span>{t.translate.sentenceBuilder}</span>
+                  </div>
+                  {sentenceWords.length > 0 && (
+                    <div className="flex items-center gap-1">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-7 w-7 text-muted-foreground hover:text-primary"
+                        onClick={speakSentence}
+                        title={t.translate.speakSentence}
+                      >
+                        <Volume2 className="h-3.5 w-3.5" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                        onClick={clearSentence}
+                        title={t.translate.clearSentence}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  )}
+                </div>
+
+                {sentenceWords.length > 0 ? (
+                  <div className="flex flex-wrap gap-1.5 p-2.5 rounded-lg bg-secondary/40 border border-border min-h-[50px] items-center">
+                    {sentenceWords.map((word, idx) => (
+                      <Badge
+                        key={idx}
+                        variant="secondary"
+                        className="px-2.5 py-1 text-xs font-medium bg-background border border-border/80 hover:bg-primary/10 transition-colors"
+                      >
+                        {language === "kh" && word.khmer_text ? word.khmer_text : word.text}
+                      </Badge>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-muted-foreground/80 italic py-2">
+                    {t.translate.emptySentence}
+                  </p>
+                )}
+              </div>
+
+              {/* Session History */}
+              <div className="mt-auto border-t border-border pt-4">
+                <h3 className="text-sm font-medium text-muted-foreground flex items-center mb-3">
+                  <Clock className="h-4 w-4 mr-2" /> {t.translate.recentHistory}
+                </h3>
+                
+                {history.length > 0 ? (
+                  <div className="space-y-1.5 max-h-[160px] overflow-y-auto pr-1 custom-scrollbar">
+                    {history.map((item, idx) => (
+                      <div
+                        key={idx}
+                        className="flex items-center justify-between p-2 rounded-lg bg-secondary/30 border border-border/50 text-xs hover:bg-secondary/60 transition-colors"
+                      >
+                        <div className="flex items-center gap-2 truncate">
+                          <span className="font-semibold text-foreground">
+                            {language === "kh" && item.khmer_text ? item.khmer_text : item.text}
+                          </span>
+                          {item.khmer_text && language !== "kh" && (
+                            <span className="text-muted-foreground font-light text-[11px]">({item.khmer_text})</span>
+                          )}
+                        </div>
+                        <span className="text-[11px] font-mono text-muted-foreground shrink-0">
+                          {(item.confidence * 100).toFixed(0)}%
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-muted-foreground text-center py-3 italic">
+                    {t.translate.noHistory}
+                  </p>
+                )}
+              </div>
+            </CardContent>
+            
+            <CardFooter className="border-t border-border bg-secondary/10 py-3 px-6 text-xs text-muted-foreground truncate">
+              {t.translate.status}: {status}
+            </CardFooter>
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+}
