@@ -36,9 +36,11 @@ import {
   GraduationCap,
   HelpCircle,
   ShieldCheck,
-  Zap,
   Activity,
   Compass,
+  Maximize2,
+  Minimize2,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { speakTranslation, playAudioChime } from "@/lib/speech";
@@ -50,6 +52,7 @@ export default function LandingPage() {
   const { t, language } = useLanguage();
   const { isAuthenticated } = useAuth();
   const [selectedSample, setSelectedSample] = useState(0);
+  const [isDemoFullscreen, setIsDemoFullscreen] = useState(false);
 
   const sampleSigns = [
     {
@@ -129,18 +132,18 @@ export default function LandingPage() {
 
   return (
     <div className="min-h-screen flex flex-col bg-background text-foreground transition-colors duration-200 selection:bg-primary/20 selection:text-primary">
-      {/* ── Hero Section ── */}
-      <section className="relative pt-12 pb-12 md:pt-20 md:pb-16 overflow-hidden px-4">
+      {/* ── Hero Section (Full-Screen Viewport Hero) ── */}
+      <section className="relative min-h-[calc(100vh-4rem)] flex flex-col justify-center py-6 sm:py-10 lg:py-12 overflow-hidden px-4 sm:px-6 lg:px-10 xl:px-14">
         {/* Ambient background depth glows */}
         <div className="absolute inset-0 pointer-events-none overflow-hidden">
-          <div className="absolute top-8 left-1/2 -translate-x-1/2 w-[600px] sm:w-[900px] h-[400px] bg-primary/10 dark:bg-primary/15 rounded-full blur-[140px] animate-pulse-glow" />
-          <div className="absolute top-1/4 left-1/10 w-72 h-72 bg-emerald-500/8 rounded-full blur-[100px] animate-float" />
-          <div className="absolute bottom-1/4 right-1/10 w-80 h-80 bg-primary/8 rounded-full blur-[110px] animate-float-reverse" />
+          <div className="absolute top-8 left-1/2 -translate-x-1/2 w-[600px] sm:w-[1000px] h-[500px] bg-primary/10 dark:bg-primary/15 rounded-full blur-[150px] animate-pulse-glow" />
+          <div className="absolute top-1/4 left-1/10 w-80 h-80 bg-emerald-500/8 rounded-full blur-[110px] animate-float" />
+          <div className="absolute bottom-1/4 right-1/10 w-96 h-96 bg-primary/8 rounded-full blur-[120px] animate-float-reverse" />
         </div>
 
-        <div className="container relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="container relative z-10 mx-auto max-w-[1650px] w-full px-2 sm:px-4">
           {/* ── Two-Column Hero: Left Text & CTAs / Right Interactive Demo Showcase ── */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 xl:gap-12 items-center">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 xl:gap-14 items-center">
             {/* Left Column: Hero Text & Action CTAs (Matching user reference) */}
             <div className="lg:col-span-5 text-center lg:text-left flex flex-col items-center lg:items-start">
               {/* Glassmorphic Pill Badge */}
@@ -150,7 +153,7 @@ export default function LandingPage() {
               </div>
 
               {/* Heading */}
-              <h1 className="animate-slide-up-2 text-3xl sm:text-5xl lg:text-5xl xl:text-6xl font-extrabold tracking-tight leading-[1.14] mb-5 text-foreground">
+              <h1 className="animate-slide-up-2 text-4xl sm:text-5xl md:text-6xl lg:text-5xl xl:text-6xl 2xl:text-7xl font-extrabold tracking-tight leading-[1.12] mb-5 text-foreground">
                 {t.hero.titlePart1}{" "}
                 <span className="text-primary relative inline-block">
                   {t.hero.titleHighlight}
@@ -159,7 +162,7 @@ export default function LandingPage() {
               </h1>
 
               {/* Subtitle */}
-              <p className="animate-slide-up-3 text-sm sm:text-base lg:text-lg text-muted-foreground mb-8 leading-relaxed font-normal max-w-xl">
+              <p className="animate-slide-up-3 text-base sm:text-lg xl:text-xl text-muted-foreground mb-8 leading-relaxed font-normal max-w-2xl">
                 {t.hero.subtitle}
               </p>
 
@@ -168,7 +171,7 @@ export default function LandingPage() {
                 <Button
                   asChild
                   size="lg"
-                  className="h-12 sm:h-13 px-7 text-sm sm:text-base font-semibold w-full sm:w-auto rounded-xl bg-primary text-primary-foreground hover:opacity-95 hover:scale-[1.02] active:scale-[0.98] shadow-lg shadow-primary/20 transition-all duration-200"
+                  className="h-12 sm:h-14 px-8 text-sm sm:text-base font-semibold w-full sm:w-auto rounded-xl bg-primary text-primary-foreground hover:opacity-95 hover:scale-[1.02] active:scale-[0.98] shadow-lg shadow-primary/20 transition-all duration-200"
                 >
                   <Link href="/dashboard">
                     <LayoutDashboard className="mr-2 w-5 h-5 text-primary-foreground" />
@@ -188,7 +191,7 @@ export default function LandingPage() {
                   asChild
                   variant="outline"
                   size="lg"
-                  className="h-12 sm:h-13 px-7 text-sm sm:text-base font-medium w-full sm:w-auto rounded-xl border-border/80 glass-card bg-card/60 hover:bg-secondary/80 hover:scale-[1.02] active:scale-[0.98] transition-all duration-200"
+                  className="h-12 sm:h-14 px-8 text-sm sm:text-base font-medium w-full sm:w-auto rounded-xl border-border/80 glass-card bg-card/60 hover:bg-secondary/80 hover:scale-[1.02] active:scale-[0.98] transition-all duration-200"
                 >
                   <Link href="/translate">
                     <Camera className="mr-2 w-5 h-5 text-primary" />
@@ -198,7 +201,7 @@ export default function LandingPage() {
               </div>
 
               {/* Quick Trust / Architecture Indicators */}
-              <div className="animate-slide-up-4 flex flex-wrap items-center justify-center lg:justify-start gap-y-2 gap-x-4 text-xs text-muted-foreground pt-4 border-t border-border/50 w-full">
+              <div className="animate-slide-up-4 flex flex-wrap items-center justify-center lg:justify-start gap-y-2 gap-x-4 text-xs sm:text-sm text-muted-foreground pt-4 border-t border-border/50 w-full">
                 <div className="inline-flex items-center gap-1.5">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                   <span>{language === "kh" ? "២១ ចំណុចសម្គាល់ដៃផ្ទាល់" : "21 Hand Landmarks"}</span>
@@ -216,7 +219,7 @@ export default function LandingPage() {
 
             {/* Right Column: Demo Showcase Cards (Matching user reference) */}
             <div className="lg:col-span-7 w-full">
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-4 xl:gap-5">
                 {/* Bento Tile 1: Live Sign Window with Hand Gesture Landmarks */}
                 <div className="md:col-span-7 rounded-2xl border border-border/80 glass-card p-4 sm:p-5 bento-glow relative overflow-hidden flex flex-col justify-between shadow-xl">
                   <div>
@@ -230,20 +233,29 @@ export default function LandingPage() {
                           signmate.app/bridge/live
                         </span>
                       </div>
-                      <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                        <span>{language === "kh" ? "២១ ចំណុចដៃផ្ទាល់" : "21 Hand-Points Live"}</span>
+                      <div className="flex items-center gap-2">
+                        <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                          <span>{language === "kh" ? "២១ ចំណុចដៃផ្ទាល់" : "21 Hand-Points Live"}</span>
+                        </div>
+                        <button
+                          onClick={() => setIsDemoFullscreen(true)}
+                          className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-secondary/60 transition-colors"
+                          title={language === "kh" ? "ពេញអេក្រង់" : "Fullscreen Demo"}
+                        >
+                          <Maximize2 className="w-3.5 h-3.5" />
+                        </button>
                       </div>
                     </div>
 
                     {/* Genuine Hand Gesture with 21-point MediaPipe Skeleton */}
-                    <div className="relative rounded-xl overflow-hidden border border-border/80 bg-slate-950 aspect-[16/11] shadow-inner flex items-center justify-center">
+                    <div className="relative rounded-xl overflow-hidden border border-border/80 bg-slate-950 aspect-[16/10] shadow-inner flex items-center justify-center">
                       <Image
                         src="/demo-hand-landmarks.png"
                         alt="Authentic hand gesture capture with 21 MediaPipe landmark points"
                         fill
-                        className="object-cover object-center scale-105 hover:scale-110 transition-transform duration-500"
-                        sizes="(max-width: 768px) 100vw, 40vw"
+                        className="object-cover object-center scale-[1.18] hover:scale-[1.22] transition-transform duration-500"
+                        sizes="(max-width: 768px) 100vw, 45vw"
                         priority
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-neutral-950/85 via-transparent to-neutral-950/20 pointer-events-none" />
@@ -759,6 +771,113 @@ export default function LandingPage() {
           </div>
         </div>
       </footer>
+
+      {/* ── Immersive Fullscreen Live Demo Modal ── */}
+      {isDemoFullscreen && (
+        <div className="fixed inset-0 z-50 bg-background/95 backdrop-blur-2xl p-4 sm:p-8 flex flex-col items-center justify-center animate-fade-in">
+          <div className="w-full max-w-5xl bg-card border border-border rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+            {/* Modal Header */}
+            <div className="flex items-center justify-between p-4 border-b border-border bg-secondary/40">
+              <div className="flex items-center gap-2">
+                <span className="w-3 h-3 rounded-full bg-rose-500" />
+                <span className="w-3 h-3 rounded-full bg-amber-500" />
+                <span className="w-3 h-3 rounded-full bg-emerald-500" />
+                <span className="font-mono text-xs text-muted-foreground ml-2 hidden sm:inline-block">
+                  signmate.app/bridge/live (Fullscreen Mode)
+                </span>
+              </div>
+              <div className="flex items-center gap-3">
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                  <span>{language === "kh" ? "កាមេរ៉ាផ្ទាល់ ២១ ចំណុចដៃ" : "21 Hand-Points Live"}</span>
+                </div>
+                <button
+                  onClick={() => setIsDemoFullscreen(false)}
+                  className="p-1.5 rounded-lg hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors"
+                  title="Close Fullscreen"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+
+            {/* Modal Gesture Visual Area */}
+            <div className="relative aspect-[16/10] sm:aspect-[16/9] w-full bg-slate-950 flex items-center justify-center overflow-hidden">
+              <Image
+                src="/demo-hand-landmarks.png"
+                alt="Full Screen MediaPipe Gesture Capture"
+                fill
+                className="object-contain scale-105"
+                priority
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-neutral-950/80 via-transparent to-neutral-950/20 pointer-events-none" />
+
+              {/* Subtitle floating pill */}
+              <div className="absolute bottom-4 left-4 right-4 bg-neutral-900/90 backdrop-blur-md p-4 rounded-xl border border-white/10 text-white flex items-center justify-between shadow-2xl">
+                <div>
+                  <div className="text-xs text-emerald-400 font-semibold uppercase tracking-wider mb-0.5">
+                    {language === "kh" ? "កាយវិការដែលស្គាល់ផ្ទាល់" : "Live Recognized Gesture"}
+                  </div>
+                  <div className="text-xl sm:text-2xl font-bold">
+                    «{currentSample.kh}» ({currentSample.en})
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => void handleSpeak(currentSample.kh, currentSample.en, "khmer")}
+                    className="rounded-lg text-xs gap-1.5 bg-white/20 hover:bg-white/30 text-white shadow-sm px-3 h-9"
+                  >
+                    <Volume2 className="w-4 h-4 text-emerald-400" />
+                    <span>ខ្មែរ (Khmer)</span>
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => void handleSpeak(currentSample.kh, currentSample.en, "english")}
+                    className="rounded-lg text-xs gap-1.5 bg-white/20 hover:bg-white/30 text-white shadow-sm px-3 h-9"
+                  >
+                    <Volume2 className="w-4 h-4 text-primary" />
+                    <span>English</span>
+                  </Button>
+                </div>
+              </div>
+            </div>
+
+            {/* Sample Selector Bar */}
+            <div className="p-4 border-t border-border flex flex-wrap items-center justify-between gap-3 bg-secondary/20">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs text-muted-foreground font-medium mr-1">
+                  {t.demo.trySample}:
+                </span>
+                {sampleSigns.map((item, idx) => (
+                  <button
+                    key={item.kh}
+                    onClick={() => setSelectedSample(idx)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                      selectedSample === idx
+                        ? "bg-primary text-primary-foreground shadow-sm scale-105"
+                        : "bg-secondary/60 hover:bg-secondary text-foreground border border-border/50"
+                    }`}
+                  >
+                    {item.kh}
+                  </button>
+                ))}
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setIsDemoFullscreen(false)}
+                className="text-xs"
+              >
+                <Minimize2 className="w-3.5 h-3.5 mr-1" />
+                <span>{language === "kh" ? "បិទពេញអេក្រង់" : "Exit Fullscreen"}</span>
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
