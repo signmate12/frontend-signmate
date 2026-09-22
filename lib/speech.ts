@@ -110,3 +110,5 @@ export async function speakTranslation({
   controller.speak(utterance);
   return "spoken";
 }
+
+export default speakTranslation;

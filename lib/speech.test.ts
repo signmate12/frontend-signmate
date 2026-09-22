@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { speakTranslation, type SpeechController } from "./speech";
+import { speakTranslation, playAudioChime, type SpeechController } from "./speech";
 
 function createController(voices: SpeechSynthesisVoice[]): SpeechController & { utterances: SpeechSynthesisUtterance[] } {
   const utterances: SpeechSynthesisUtterance[] = [];
@@ -72,5 +72,9 @@ describe("speakTranslation", () => {
 
     expect(onError).toHaveBeenCalledOnce();
     expect(controller.speak).not.toHaveBeenCalled();
+  });
+
+  it("safely handles playAudioChime when AudioContext is undefined or present", () => {
+    expect(() => playAudioChime()).not.toThrow();
   });
 });
