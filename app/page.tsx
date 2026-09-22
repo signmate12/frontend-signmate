@@ -214,105 +214,17 @@ export default function LandingPage() {
                     </div>
                   </div>
 
-                    {/* Genuine Signing Hands Photography */}
-                    <div className="relative rounded-xl overflow-hidden border border-border/80 bg-neutral-950 aspect-[16/10] sm:aspect-[16/9] shadow-inner">
+                    {/* Genuine Hand Gesture with 21-point MediaPipe Skeleton (No Person/Face) */}
+                    <div className="relative rounded-xl overflow-hidden border border-border/80 bg-slate-950 aspect-[16/10] sm:aspect-[16/9] shadow-inner flex items-center justify-center">
                       <Image
-                        src="https://images.unsplash.com/photo-1516726817505-f5ed825624d8?auto=format&fit=crop&w=1000&q=80"
-                        alt="Close up of hands performing sign language gestures"
+                        src="/demo-hand-landmarks.png"
+                        alt="Authentic hand gesture capture with 21 MediaPipe landmark points"
                         fill
-                        className="object-cover opacity-90 hover:scale-105 transition-transform duration-500"
+                        className="object-cover object-center scale-105 hover:scale-110 transition-transform duration-500"
                         sizes="(max-width: 768px) 100vw, 60vw"
                         priority
                       />
-                      <div className="absolute inset-0 bg-gradient-to-t from-neutral-950/90 via-neutral-950/20 to-transparent pointer-events-none" />
-
-                    {/* MediaPipe 21 Hand Landmarks Skeleton & Bounding Box Overlay (Matching Real Gesture Capture) */}
-                    <div className="absolute inset-0 pointer-events-none flex items-center justify-center p-4">
-                      <svg className="w-full h-full max-w-[340px] max-h-[260px] drop-shadow-lg" viewBox="0 0 300 240">
-                        {/* Magenta Bounding Detection Box (User Reference style) */}
-                        <rect
-                          x="20"
-                          y="15"
-                          width="260"
-                          height="210"
-                          fill="none"
-                          stroke="#e11d48"
-                          strokeWidth="2.5"
-                          rx="8"
-                          className="animate-pulse opacity-90"
-                        />
-
-                        {/* Palm Root & Connections (White Bones) */}
-                        <g stroke="#f8fafc" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" opacity="0.95">
-                          {/* Wrist to Thumb */}
-                          <line x1="120" y1="195" x2="168" y2="162" />
-                          <line x1="168" y1="162" x2="208" y2="128" />
-                          <line x1="208" y1="128" x2="236" y2="92" />
-                          <line x1="236" y1="92" x2="252" y2="68" />
-
-                          {/* Wrist to Index Finger */}
-                          <line x1="120" y1="195" x2="160" y2="98" />
-                          <line x1="160" y1="98" x2="160" y2="72" />
-                          <line x1="160" y1="72" x2="160" y2="52" />
-                          <line x1="160" y1="52" x2="160" y2="98" />
-
-                          {/* Wrist to Middle Finger */}
-                          <line x1="120" y1="195" x2="135" y2="105" />
-                          <line x1="135" y1="105" x2="135" y2="70" />
-                          <line x1="135" y1="70" x2="135" y2="50" />
-                          <line x1="135" y1="50" x2="135" y2="105" />
-
-                          {/* Wrist to Ring Finger */}
-                          <line x1="120" y1="195" x2="108" y2="108" />
-                          <line x1="108" y1="108" x2="108" y2="75" />
-                          <line x1="108" y1="75" x2="108" y2="55" />
-                          <line x1="108" y1="55" x2="108" y2="108" />
-
-                          {/* Wrist to Pinky Finger */}
-                          <line x1="120" y1="195" x2="75" y2="120" />
-                          <line x1="75" y1="120" x2="82" y2="88" />
-                          <line x1="82" y1="88" x2="82" y2="68" />
-                          <line x1="82" y1="68" x2="94" y2="102" />
-
-                          {/* Knuckle Transverse Web */}
-                          <polyline points="75,120 94,102 108,108 135,105 160,98" fill="none" />
-                        </g>
-
-                        {/* 21 MediaPipe Red/White Joint Nodes (Exact to user reference) */}
-                        {/* Wrist (0) */}
-                        <circle cx="120" cy="195" r="6" fill="#e11d48" stroke="#ffffff" strokeWidth="2" />
-
-                        {/* Thumb (1-4) */}
-                        <circle cx="168" cy="162" r="5" fill="#e11d48" stroke="#ffffff" strokeWidth="1.5" />
-                        <circle cx="208" cy="128" r="5" fill="#e11d48" stroke="#ffffff" strokeWidth="1.5" />
-                        <circle cx="236" cy="92" r="5" fill="#e11d48" stroke="#ffffff" strokeWidth="1.5" />
-                        <circle cx="252" cy="68" r="5.5" fill="#e11d48" stroke="#ffffff" strokeWidth="2" />
-
-                        {/* Index (5-8) */}
-                        <circle cx="160" cy="98" r="5" fill="#e11d48" stroke="#ffffff" strokeWidth="1.5" />
-                        <circle cx="160" cy="72" r="5" fill="#e11d48" stroke="#ffffff" strokeWidth="1.5" />
-                        <circle cx="160" cy="52" r="5.5" fill="#e11d48" stroke="#ffffff" strokeWidth="2" />
-                        <circle cx="160" cy="118" r="4.5" fill="#e11d48" stroke="#ffffff" strokeWidth="1.5" />
-
-                        {/* Middle (9-12) */}
-                        <circle cx="135" cy="105" r="5" fill="#e11d48" stroke="#ffffff" strokeWidth="1.5" />
-                        <circle cx="135" cy="70" r="5" fill="#e11d48" stroke="#ffffff" strokeWidth="1.5" />
-                        <circle cx="135" cy="50" r="5.5" fill="#e11d48" stroke="#ffffff" strokeWidth="2" />
-                        <circle cx="135" cy="122" r="4.5" fill="#e11d48" stroke="#ffffff" strokeWidth="1.5" />
-
-                        {/* Ring (13-16) */}
-                        <circle cx="108" cy="108" r="5" fill="#e11d48" stroke="#ffffff" strokeWidth="1.5" />
-                        <circle cx="108" cy="75" r="5" fill="#e11d48" stroke="#ffffff" strokeWidth="1.5" />
-                        <circle cx="108" cy="55" r="5.5" fill="#e11d48" stroke="#ffffff" strokeWidth="2" />
-                        <circle cx="108" cy="125" r="4.5" fill="#e11d48" stroke="#ffffff" strokeWidth="1.5" />
-
-                        {/* Pinky (17-20) */}
-                        <circle cx="75" cy="120" r="5" fill="#e11d48" stroke="#ffffff" strokeWidth="1.5" />
-                        <circle cx="82" cy="88" r="5.5" fill="#e11d48" stroke="#ffffff" strokeWidth="2" />
-                        <circle cx="94" cy="102" r="4.5" fill="#e11d48" stroke="#ffffff" strokeWidth="1.5" />
-                        <circle cx="98" cy="120" r="4.5" fill="#e11d48" stroke="#ffffff" strokeWidth="1.5" />
-                      </svg>
-                    </div>
+                      <div className="absolute inset-0 bg-gradient-to-t from-neutral-950/80 via-transparent to-neutral-950/15 pointer-events-none" />
 
                     {/* Detected Subtitle Pill with Instant Audio Player */}
                     <div className="absolute bottom-3 left-3 right-3 bg-neutral-900/85 backdrop-blur-md p-3 sm:p-4 rounded-xl border border-white/10 text-white flex items-center justify-between shadow-lg">
