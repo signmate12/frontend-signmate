@@ -142,6 +142,31 @@ export interface Translations {
     studentsTitle: string;
     studentsDesc: string;
   };
+  showcase: {
+    sectionBadge: string;
+    sectionTitle: string;
+    sectionSubtitle: string;
+    tabLive: string;
+    tabLearn: string;
+    tabDialogue: string;
+    liveSubtitle: string;
+    livePartnerResponse: string;
+    accuracyBadge: string;
+    naturalVoiceBadge: string;
+  };
+  faq: {
+    sectionBadge: string;
+    sectionTitle: string;
+    sectionSubtitle: string;
+    q1: string;
+    a1: string;
+    q2: string;
+    a2: string;
+    q3: string;
+    a3: string;
+    q4: string;
+    a4: string;
+  };
   translate: {
     title: string;
     subtitle: string;
@@ -391,6 +416,31 @@ export const translations: Record<Language, Translations> = {
       publicDesc: "Serve Deaf citizens with dignity, accuracy, and equal access to essential healthcare and services.",
       studentsTitle: "Students & Sign Learners",
       studentsDesc: "Practice Cambodian sign vocabulary, check hand shapes, and build conversational fluency.",
+    },
+    showcase: {
+      sectionBadge: "Visual Product Walkthrough",
+      sectionTitle: "Designed for Clear, Dignified Conversations",
+      sectionSubtitle: "See how the live camera, hand tracking, and instant voice output work harmoniously together.",
+      tabLive: "Live Face-to-Face",
+      tabLearn: "Sign Vocabulary & Practice",
+      tabDialogue: "Two-Way Dialogue Flow",
+      liveSubtitle: "Real-time hand configuration detected with instant spoken feedback",
+      livePartnerResponse: "Communication partner receives clear voice & text in real time",
+      accuracyBadge: "Real-Time Hand Tracking",
+      naturalVoiceBadge: "Natural Spoken Voice",
+    },
+    faq: {
+      sectionBadge: "Frequently Asked Questions",
+      sectionTitle: "Everything You Need to Know",
+      sectionSubtitle: "Simple answers about privacy, usage, and communication flow.",
+      q1: "How does SignMate enable two people to communicate?",
+      a1: "One person communicates in Khmer Sign Language in front of the camera. SignMate instantly interprets their hand gestures into written Khmer text and natural spoken audio, allowing the hearing partner to listen and reply directly.",
+      q2: "Is my camera video recorded or stored?",
+      a2: "Never. All camera processing is done in real time on your device or in memory. We never store, share, or record private video streams.",
+      q3: "Can students use SignMate to practice Khmer Sign Language?",
+      a3: "Yes! The platform includes sign references, meaning cards, and instant accuracy feedback so students and families can practice and build fluency.",
+      q4: "Do I need to install any apps or drivers?",
+      a4: "No installation is required. SignMate runs directly in any modern browser on laptops, tablets, and smartphones with camera access.",
     },
     about: {
       sectionBadge: "Human-Centered Mission",
@@ -651,6 +701,31 @@ export const translations: Record<Language, Translations> = {
       publicDesc: "ផ្តល់សេវាជូនពលរដ្ឋថ្លង់ប្រកបដោយសេចក្តីថ្លៃថ្នូរ ភាពត្រឹមត្រូវ និងសមភាពក្នុងការទទួលបានសេវាសុខាភិបាល។",
       studentsTitle: "សិស្ស និស្សិត និងអ្នករៀនភាសាសញ្ញា",
       studentsDesc: "អនុវត្តវាក្យសព្ទសញ្ញាខ្មែរ ពិនិត្យមើលរូបរាងដៃ និងពង្រឹងភាពស្ទាត់ជំនាញក្នុងការសន្ទនា។",
+    },
+    showcase: {
+      sectionBadge: "ទិដ្ឋភាពកម្មវិធីជាក់ស្តែង",
+      sectionTitle: "រចនាឡើងសម្រាប់ការសន្ទនាដ៏ថ្លៃថ្នូរ និងច្បាស់លាស់",
+      sectionSubtitle: "មើលឃើញពីរបៀបដែលកាមេរ៉ាផ្ទាល់ ការតាមដានកាយវិការដៃ និងសំឡេងអានធ្វើការយ៉ាងស៊ីចង្វាក់គ្នា។",
+      tabLive: "ការសន្ទនាផ្ទាល់ទល់មុខគ្នា",
+      tabLearn: "វាក្យសព្ទសញ្ញា & ការអនុវត្ត",
+      tabDialogue: "លំហូរសន្ទនាទៅវិញទៅមក",
+      liveSubtitle: "កាយវិការដៃត្រូវបានស្គាល់ក្នុងពេលជាក់ស្តែង រួមជាមួយសំឡេងអានភ្លាមៗ",
+      livePartnerResponse: "ដៃគូសន្ទនាទទួលបានសំឡេង និងអត្ថបទច្បាស់លាស់ក្នុងពេលដំណាលគ្នា",
+      accuracyBadge: "ការតាមដានកាយវិការដៃផ្ទាល់",
+      naturalVoiceBadge: "សំឡេងអានធម្មជាតិ",
+    },
+    faq: {
+      sectionBadge: "សំណួរដែលសួរញឹកញាប់",
+      sectionTitle: "អ្វីគ្រប់យ៉ាងដែលអ្នកចង់ដឹង",
+      sectionSubtitle: "ចម្លើយសាមញ្ញ និងច្បាស់លាស់អំពីឯកជនភាព ការប្រើប្រាស់ និងការសន្ទនា។",
+      q1: "តើ SignMate ជួយឱ្យមនុស្សពីរនាក់សន្ទនាគ្នាយ៉ាងដូចម្តេច?",
+      a1: "មនុស្សម្នាក់ធ្វើកាយវិការភាសាសញ្ញាខ្មែរនៅមុខកាមេរ៉ា។ SignMate បំប្លែងកាយវិការដៃទៅជាអក្សរខ្មែរ និងសំឡេងអានភ្លាមៗ ធ្វើឱ្យដៃគូស្តាប់ឮអាចយល់ និងឆ្លើយតបវិញបានដោយផ្ទាល់។",
+      q2: "តើវីដេអូកាមេរ៉ារបស់ខ្ញុំត្រូវបានថតទុក ឬរក្សាទុកដែរឬទេ?",
+      a2: "មិនមានការថតទុកឡើយ។ ការដំណើរការទាំងអស់ធ្វើឡើងក្នុងពេលជាក់ស្តែង។ យើងមិនដែលរក្សាទុក ចែករំលែក ឬថតវីដេអូឯកជនរបស់អ្នកឡើយ។",
+      q3: "តើសិស្សអាចប្រើប្រាស់ SignMate ដើម្បីអនុវត្តភាសាសញ្ញាខ្មែរបានទេ?",
+      a3: "បានយ៉ាងពិតប្រាកដ! កម្មវិធីមានបណ្ណាល័យសញ្ញា អត្ថន័យ និងការវាស់កម្រិតត្រឹមត្រូវ ដើម្បីឱ្យសិស្ស និងក្រុមគ្រួសារអាចអនុវត្តបានរាល់ថ្ងៃ។",
+      q4: "តើខ្ញុំចាំបាច់ត្រូវដំឡើងកម្មវិធីបន្ថែមលើទូរស័ព្ទ ឬកុំព្យូទ័រទេ?",
+      a4: "មិនចាំបាច់ដំឡើងអ្វីទាំងអស់។ SignMate ដំណើរការផ្ទាល់លើ browser ទំនើបទាំងអស់ ទាំងលើកុំព្យូទ័រ ថេប្លេត និងទូរស័ព្ទដៃ។",
     },
     about: {
       sectionBadge: "បេសកកម្មផ្តោតលើមនុស្ស",

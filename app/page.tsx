@@ -1,9 +1,19 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Separator } from "@/components/ui/separator";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
 import {
   Camera,
   ImageIcon,
@@ -25,6 +35,10 @@ import {
   Heart,
   Building2,
   GraduationCap,
+  Play,
+  HelpCircle,
+  ShieldCheck,
+  Zap,
 } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
 import { useAuth } from "@/app/auth-provider";
@@ -33,6 +47,7 @@ export default function LandingPage() {
   const { t, language } = useLanguage();
   const { isAuthenticated } = useAuth();
   const [selectedSample, setSelectedSample] = useState(0);
+  const [activeShowcaseTab, setActiveShowcaseTab] = useState("live");
 
   const sampleSigns = [
     {
@@ -73,44 +88,43 @@ export default function LandingPage() {
   const currentSample = sampleSigns[selectedSample];
 
   return (
-    <div className="min-h-screen flex flex-col bg-background text-foreground transition-colors duration-200">
-      {/* ── Full-Screen Hero Section ── */}
-      <section className="relative min-h-[calc(100vh-4rem)] flex flex-col justify-center items-center overflow-hidden px-4 py-12">
-        {/* Animated Radial Background Ambient Depth */}
+    <div className="min-h-screen flex flex-col bg-background text-foreground transition-colors duration-200 selection:bg-primary/20 selection:text-primary">
+      {/* ── Hero Section ── */}
+      <section className="relative pt-12 pb-16 md:pt-20 md:pb-24 overflow-hidden px-4">
+        {/* Ambient background aura */}
         <div className="absolute inset-0 pointer-events-none overflow-hidden">
-          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[550px] sm:w-[750px] h-[400px] bg-primary/10 dark:bg-primary/12 rounded-full blur-[130px] animate-pulse-glow" />
-          <div className="absolute top-1/4 left-1/5 w-64 h-64 bg-primary/6 rounded-full blur-[90px] animate-float" />
-          <div className="absolute bottom-1/4 right-1/5 w-72 h-72 bg-primary/6 rounded-full blur-[100px] animate-float-reverse" />
+          <div className="absolute top-12 left-1/2 -translate-x-1/2 w-[600px] sm:w-[900px] h-[450px] bg-primary/10 dark:bg-primary/15 rounded-full blur-[140px] animate-pulse-glow" />
+          <div className="absolute top-1/3 left-1/10 w-72 h-72 bg-emerald-500/8 rounded-full blur-[100px] animate-float" />
+          <div className="absolute bottom-1/4 right-1/10 w-80 h-80 bg-primary/8 rounded-full blur-[110px] animate-float-reverse" />
         </div>
 
-        {/* Hero Content Container */}
-        <div className="container relative z-10 mx-auto px-4 text-center max-w-4xl flex flex-col items-center my-auto">
-          {/* Animated Badge */}
-          <div className="animate-slide-up-1 inline-flex items-center gap-2.5 px-4 py-1.5 mb-8 rounded-full bg-primary/10 text-primary text-sm font-medium border border-primary/25 shadow-[0_0_15px_rgba(21,128,61,0.12)] backdrop-blur-sm transition-transform hover:scale-105">
+        <div className="container relative z-10 mx-auto max-w-5xl text-center flex flex-col items-center">
+          {/* Badge */}
+          <div className="animate-slide-up-1 inline-flex items-center gap-2 px-4 py-1.5 mb-6 rounded-full bg-primary/10 text-primary text-xs sm:text-sm font-semibold border border-primary/25 shadow-sm backdrop-blur-md">
             <span className="animate-wave text-base">🤝</span>
-            <span className="tracking-tight">{t.hero.badge}</span>
+            <span>{t.hero.badge}</span>
           </div>
 
-          {/* Animated Heading */}
-          <h1 className="animate-slide-up-2 text-4xl sm:text-5xl md:text-6xl lg:text-[4.5rem] font-extrabold tracking-tight leading-[1.15] mb-6 text-foreground">
+          {/* Heading */}
+          <h1 className="animate-slide-up-2 text-4xl sm:text-6xl md:text-7xl font-extrabold tracking-tight leading-[1.12] mb-6 text-foreground max-w-4xl">
             {t.hero.titlePart1}{" "}
             <span className="text-primary relative inline-block">
               {t.hero.titleHighlight}
-              <span className="absolute -bottom-1 left-0 right-0 h-1 bg-primary/30 rounded-full blur-[1px]" />
+              <span className="absolute -bottom-1.5 left-0 right-0 h-1.5 bg-primary/30 rounded-full blur-[1px]" />
             </span>
           </h1>
 
-          {/* Animated Subtitle */}
-          <p className="animate-slide-up-3 text-lg sm:text-xl md:text-2xl text-muted-foreground mb-10 max-w-2xl sm:max-w-3xl mx-auto leading-relaxed font-normal">
+          {/* Subtitle */}
+          <p className="animate-slide-up-3 text-base sm:text-xl md:text-2xl text-muted-foreground mb-9 max-w-3xl leading-relaxed font-normal">
             {t.hero.subtitle}
           </p>
 
-          {/* Animated CTA Buttons */}
-          <div className="animate-slide-up-4 flex flex-col sm:flex-row items-center justify-center gap-4 w-full sm:w-auto">
+          {/* Action CTAs */}
+          <div className="animate-slide-up-4 flex flex-col sm:flex-row items-center justify-center gap-3.5 w-full sm:w-auto mb-14">
             <Button
               asChild
               size="lg"
-              className="group h-14 px-8 text-base sm:text-lg font-semibold w-full sm:w-auto rounded-xl bg-primary text-primary-foreground hover:opacity-95 hover:scale-[1.03] active:scale-[0.98] shadow-lg shadow-primary/20 hover:shadow-primary/35 transition-all duration-200"
+              className="h-13 px-8 text-base font-semibold w-full sm:w-auto rounded-xl bg-primary text-primary-foreground hover:opacity-95 hover:scale-[1.02] active:scale-[0.98] shadow-lg shadow-primary/20 transition-all duration-200"
             >
               <Link href="/dashboard">
                 <LayoutDashboard className="mr-2 w-5 h-5 text-primary-foreground" />
@@ -123,14 +137,14 @@ export default function LandingPage() {
                     ? "ចូលកាន់ផ្ទាំងគ្រប់គ្រង"
                     : "Launch Dashboard"}
                 </span>
-                <ArrowRight className="ml-2 w-5 h-5 transition-transform duration-200 group-hover:translate-x-1.5" />
+                <ArrowRight className="ml-2 w-4 h-4" />
               </Link>
             </Button>
             <Button
               asChild
               variant="outline"
               size="lg"
-              className="h-14 px-8 text-base sm:text-lg font-medium w-full sm:w-auto rounded-xl border-border bg-card/60 hover:bg-secondary/70 hover:scale-[1.02] active:scale-[0.98] backdrop-blur-sm transition-all duration-200"
+              className="h-13 px-8 text-base font-medium w-full sm:w-auto rounded-xl border-border/80 bg-card/60 hover:bg-secondary/70 hover:scale-[1.02] active:scale-[0.98] backdrop-blur-sm transition-all duration-200"
             >
               <Link href="/translate">
                 <Camera className="mr-2 w-5 h-5 text-primary" />
@@ -138,42 +152,315 @@ export default function LandingPage() {
               </Link>
             </Button>
           </div>
-        </div>
 
-        {/* Bottom Scroll Indicator */}
-        <div className="relative z-10 mt-auto pt-6 pb-2 text-center animate-slide-up-4">
-          <Link
-            href="#demo"
-            className="inline-flex flex-col items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors group"
-          >
-            <span className="font-medium tracking-wide text-[11px] uppercase opacity-75 group-hover:opacity-100">
-              {t.hero.scrollPrompt}
-            </span>
-            <div className="p-1 rounded-full bg-secondary/50 group-hover:bg-secondary transition-colors">
-              <ChevronDown className="w-4 h-4 animate-bounce-soft text-primary" />
+          {/* ── High-Fidelity Product Window Mockup with Real Communicator Imagery ── */}
+          <div className="animate-slide-up-4 w-full max-w-4xl mx-auto rounded-2xl border border-border/80 bg-card/90 shadow-2xl overflow-hidden backdrop-blur-xl transition-all hover:border-primary/40 group">
+            {/* Window Top bar */}
+            <div className="flex items-center justify-between px-4 py-3 border-b border-border/60 bg-muted/40 text-xs text-muted-foreground">
+              <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5">
+                  <span className="w-3 h-3 rounded-full bg-rose-500/80 inline-block" />
+                  <span className="w-3 h-3 rounded-full bg-amber-500/80 inline-block" />
+                  <span className="w-3 h-3 rounded-full bg-emerald-500/80 inline-block" />
+                </div>
+                <Separator orientation="vertical" className="h-3.5 mx-1" />
+                <span className="font-mono text-[11px] text-foreground/80 hidden sm:inline-block">
+                  signmate.app/bridge/live
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                  {t.showcase.accuracyBadge}
+                </span>
+              </div>
             </div>
-          </Link>
+
+            {/* Window Content: Interactive Showcase Tabs */}
+            <div className="p-4 sm:p-6 bg-card/40">
+              <Tabs
+                defaultValue="live"
+                value={activeShowcaseTab}
+                onValueChange={setActiveShowcaseTab}
+                className="w-full"
+              >
+                <div className="flex items-center justify-center mb-6">
+                  <TabsList className="bg-muted/70 p-1 rounded-xl">
+                    <TabsTrigger
+                      value="live"
+                      className="rounded-lg text-xs sm:text-sm font-medium gap-1.5"
+                    >
+                      <Camera className="w-3.5 h-3.5" />
+                      <span>{t.showcase.tabLive}</span>
+                    </TabsTrigger>
+                    <TabsTrigger
+                      value="dialogue"
+                      className="rounded-lg text-xs sm:text-sm font-medium gap-1.5"
+                    >
+                      <Users className="w-3.5 h-3.5" />
+                      <span>{t.showcase.tabDialogue}</span>
+                    </TabsTrigger>
+                    <TabsTrigger
+                      value="practice"
+                      className="rounded-lg text-xs sm:text-sm font-medium gap-1.5"
+                    >
+                      <BookOpen className="w-3.5 h-3.5" />
+                      <span>{t.showcase.tabLearn}</span>
+                    </TabsTrigger>
+                  </TabsList>
+                </div>
+
+                {/* Tab 1: Live Face-to-Face Translation Preview */}
+                <TabsContent value="live" className="mt-0">
+                  <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-stretch">
+                    {/* Left: Communicator Video Feed Preview with Landmarked Image */}
+                    <div className="md:col-span-7 relative rounded-xl overflow-hidden border border-border/80 bg-neutral-950 aspect-[4/3] sm:aspect-[16/10] shadow-inner">
+                      <Image
+                        src="https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=800&q=80"
+                        alt="Deaf communicator signing with hands"
+                        fill
+                        className="object-cover opacity-85 group-hover:scale-105 transition-transform duration-500"
+                        sizes="(max-width: 768px) 100vw, 50vw"
+                        priority
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-neutral-950/90 via-neutral-950/20 to-neutral-950/10 pointer-events-none" />
+
+                      {/* Simulated Hand Landmark Point Overlay */}
+                      <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
+                        <svg className="w-full h-full opacity-70" viewBox="0 0 400 300">
+                          {/* Left hand landmark constellation */}
+                          <polyline
+                            points="120,180 130,160 145,150 160,165 150,195 120,180"
+                            fill="none"
+                            stroke="#15803d"
+                            strokeWidth="2"
+                            strokeDasharray="4 2"
+                          />
+                          <circle cx="120" cy="180" r="4" fill="#bbf36b" />
+                          <circle cx="130" cy="160" r="4" fill="#bbf36b" />
+                          <circle cx="145" cy="150" r="4" fill="#bbf36b" />
+                          <circle cx="160" cy="165" r="4" fill="#bbf36b" />
+                          <circle cx="150" cy="195" r="4" fill="#bbf36b" />
+
+                          {/* Right hand landmark constellation */}
+                          <polyline
+                            points="250,170 265,145 285,140 295,160 280,190 250,170"
+                            fill="none"
+                            stroke="#15803d"
+                            strokeWidth="2"
+                            strokeDasharray="4 2"
+                          />
+                          <circle cx="250" cy="170" r="4" fill="#bbf36b" />
+                          <circle cx="265" cy="145" r="4" fill="#bbf36b" />
+                          <circle cx="285" cy="140" r="4" fill="#bbf36b" />
+                          <circle cx="295" cy="160" r="4" fill="#bbf36b" />
+                          <circle cx="280" cy="190" r="4" fill="#bbf36b" />
+                        </svg>
+                      </div>
+
+                      {/* Video Live Badge Overlay */}
+                      <div className="absolute top-3 left-3 flex items-center gap-2">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-black/60 text-white backdrop-blur-md border border-white/10">
+                          <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping" />
+                          <span>{language === "kh" ? "កាមេរ៉ាផ្ទាល់" : "Live Camera"}</span>
+                        </span>
+                      </div>
+
+                      {/* Active detected phrase subtitle */}
+                      <div className="absolute bottom-3 left-3 right-3 bg-black/75 backdrop-blur-md p-3 rounded-lg border border-white/10 text-white flex items-center justify-between">
+                        <div>
+                          <div className="text-[10px] text-emerald-400 font-semibold uppercase tracking-wider">
+                            {language === "kh" ? "សញ្ញាកាយវិការស្គាល់" : "Gesture Recognized"}
+                          </div>
+                          <div className="text-base font-bold">«ជំរាបសួរ» (Formal Greeting)</div>
+                        </div>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => handleSpeak("ជំរាបសួរ")}
+                          className="h-8 px-2.5 rounded-lg text-xs gap-1.5 bg-white/20 hover:bg-white/30 text-white"
+                        >
+                          <Volume2 className="w-3.5 h-3.5" />
+                          <span>{language === "kh" ? "ស្តាប់សំឡេង" : "Play Voice"}</span>
+                        </Button>
+                      </div>
+                    </div>
+
+                    {/* Right: Partner Real-Time Voice & Dialogue Panel */}
+                    <div className="md:col-span-5 flex flex-col justify-between p-4 sm:p-5 rounded-xl border border-border/80 bg-card/60 backdrop-blur-sm space-y-4 text-left">
+                      <div>
+                        <div className="flex items-center justify-between mb-3">
+                          <span className="text-xs font-semibold text-primary uppercase tracking-wider">
+                            {t.showcase.naturalVoiceBadge}
+                          </span>
+                          <span className="text-[11px] text-muted-foreground font-mono">
+                            Khmer Audio
+                          </span>
+                        </div>
+
+                        {/* Spoken voice soundwave visualizer */}
+                        <div className="p-3.5 rounded-xl bg-secondary/40 border border-border/60 mb-4">
+                          <div className="flex items-center justify-between text-xs font-medium text-foreground mb-2">
+                            <span>{language === "kh" ? "សំឡេងនិយាយចេញ" : "Voice Output"}</span>
+                            <span className="text-primary font-bold">km-KH</span>
+                          </div>
+                          <div className="flex items-center gap-1 h-7">
+                            {[40, 70, 30, 85, 95, 60, 45, 80, 100, 75, 50, 90, 65, 35].map(
+                              (height, i) => (
+                                <span
+                                  key={i}
+                                  style={{ height: `${height}%` }}
+                                  className="w-1.5 rounded-full bg-primary/70 animate-pulse"
+                                />
+                              )
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Dialogue Thread */}
+                        <div className="space-y-2.5 text-xs">
+                          <div className="bg-primary/10 border border-primary/20 p-2.5 rounded-lg text-foreground">
+                            <span className="font-semibold text-primary block mb-0.5">
+                              {language === "kh" ? "បងប្អូនថ្លង់ (កាយវិការ):" : "Deaf Signer (Gesture):"}
+                            </span>
+                            «ជំរាបសួរ លោកគ្រូពេទ្យ»
+                          </div>
+                          <div className="bg-secondary/60 border border-border/70 p-2.5 rounded-lg text-foreground">
+                            <span className="font-semibold text-muted-foreground block mb-0.5">
+                              {language === "kh" ? "ដៃគូស្តាប់ឮ (ការឆ្លើយតប):" : "Hearing Partner (Reply):"}
+                            </span>
+                            «សួស្តីបាទ! តើថ្ងៃនេះសុខសប្បាយជាទេ?»
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="pt-3 border-t border-border/60 flex items-center justify-between text-[11px] text-muted-foreground">
+                        <span className="inline-flex items-center gap-1">
+                          <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
+                          <span>{language === "kh" ? "ដំណើរការផ្ទាល់លើឧបករណ៍" : "On-device processing"}</span>
+                        </span>
+                        <Link
+                          href="/translate"
+                          className="font-semibold text-primary hover:underline inline-flex items-center gap-1"
+                        >
+                          <span>{language === "kh" ? "សាកល្បងផ្ទាល់" : "Try live"}</span>
+                          <ArrowRight className="w-3 h-3" />
+                        </Link>
+                      </div>
+                    </div>
+                  </div>
+                </TabsContent>
+
+                {/* Tab 2: Two-Way Dialogue in Community */}
+                <TabsContent value="dialogue" className="mt-0">
+                  <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
+                    <div className="md:col-span-6 relative rounded-xl overflow-hidden border border-border/80 aspect-[16/10]">
+                      <Image
+                        src="https://images.unsplash.com/photo-1516589178581-6cd7833ae3b2?auto=format&fit=crop&w=800&q=80"
+                        alt="Warm human hands connecting with empathy"
+                        fill
+                        className="object-cover"
+                        sizes="(max-width: 768px) 100vw, 50vw"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-neutral-950/80 via-transparent to-transparent" />
+                      <div className="absolute bottom-3 left-3 text-white">
+                        <p className="text-xs font-semibold">
+                          {language === "kh"
+                            ? "ការសន្ទនាដោយក្តីស្រឡាញ់ និងការយោគយល់"
+                            : "Warm, respectful connection across daily life"}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="md:col-span-6 p-4 sm:p-5 text-left space-y-3">
+                      <h3 className="text-lg font-bold text-foreground">
+                        {language === "kh"
+                          ? "ការប្រាស្រ័យទាក់ទងដោយស្មើភាព និងឯករាជ្យ"
+                          : "Equal, Independent Everyday Conversations"}
+                      </h3>
+                      <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+                        {language === "kh"
+                          ? "SignMate ជួយឱ្យបងប្អូនថ្លង់អាចទៅផ្សារ មន្ទីរពេទ្យ ឬសាលារៀន ដោយទំនុកចិត្តខ្ពស់ អាចប្រាស្រ័យទាក់ទងជាមួយអ្នកស្តាប់ឮបានដោយរលូន មិនចាំបាច់មានអ្នកបកប្រែឈរអមដំណើរឡើយ។"
+                          : "SignMate empowers Deaf individuals to visit clinics, neighborhood markets, and offices independently, holding direct conversations with hearing staff and neighbors with complete dignity."}
+                      </p>
+                      <div className="flex flex-wrap gap-2 pt-2">
+                        <Badge variant="secondary" className="text-xs">
+                          {language === "kh" ? "🏥 មន្ទីរពេទ្យ" : "🏥 Clinics"}
+                        </Badge>
+                        <Badge variant="secondary" className="text-xs">
+                          {language === "kh" ? "🏪 ផ្សារ និងហាងទំនិញ" : "🏪 Markets"}
+                        </Badge>
+                        <Badge variant="secondary" className="text-xs">
+                          {language === "kh" ? "🏡 ក្រុមគ្រួសារ" : "🏡 Family Homes"}
+                        </Badge>
+                      </div>
+                    </div>
+                  </div>
+                </TabsContent>
+
+                {/* Tab 3: Sign Practice & Vocabulary */}
+                <TabsContent value="practice" className="mt-0">
+                  <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
+                    <div className="md:col-span-6 relative rounded-xl overflow-hidden border border-border/80 aspect-[16/10]">
+                      <Image
+                        src="https://images.unsplash.com/photo-1531545514256-b1400bc00f31?auto=format&fit=crop&w=800&q=80"
+                        alt="Student learning Khmer Sign Language"
+                        fill
+                        className="object-cover"
+                        sizes="(max-width: 768px) 100vw, 50vw"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-neutral-950/80 via-transparent to-transparent" />
+                      <div className="absolute bottom-3 left-3 text-white">
+                        <p className="text-xs font-semibold">
+                          {language === "kh"
+                            ? "ការអនុវត្តវាក្យសព្ទ និងកាយវិការដៃត្រឹមត្រូវ"
+                            : "Interactive gesture practice and feedback"}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="md:col-span-6 p-4 sm:p-5 text-left space-y-3">
+                      <h3 className="text-lg font-bold text-foreground">
+                        {language === "kh"
+                          ? "រៀន និងពង្រឹងភាពស្ទាត់ជំនាញ"
+                          : "Practice Vocabulary & Build Conversational Fluency"}
+                      </h3>
+                      <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+                        {language === "kh"
+                          ? "សិស្ស និងក្រុមគ្រួសារអាចអនុវត្តកាយវិការសញ្ញាខ្មែរនៅមុខកាមេរ៉ា ដោយទទួលបានការបញ្ជាក់ពីភាពត្រឹមត្រូវភ្លាមៗ រួមជាមួយអត្ថន័យ និងសំឡេងអាន។"
+                          : "Learners, students, and family members practice Cambodian sign gestures in front of the camera, receiving instantaneous hand-shape feedback, Khmer definitions, and accurate pronunciations."}
+                      </p>
+                      <Button asChild size="sm" className="rounded-xl mt-2 text-xs font-semibold">
+                        <Link href="/dashboard">
+                          <BookOpen className="w-3.5 h-3.5 mr-1.5" />
+                          <span>{language === "kh" ? "បើកបណ្ណាល័យសញ្ញា" : "Explore Dictionary"}</span>
+                        </Link>
+                      </Button>
+                    </div>
+                  </div>
+                </TabsContent>
+              </Tabs>
+            </div>
+          </div>
         </div>
       </section>
 
-      {/* ── Interactive Communication Bridge Demo Section ── */}
-      <section id="demo" className="py-20 bg-card/30 border-t border-border relative scroll-mt-16">
-        <div className="container mx-auto px-4 max-w-6xl">
-          <div className="text-center max-w-2xl mx-auto mb-14">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 mb-4 rounded-full bg-primary/10 text-primary text-xs font-semibold uppercase tracking-wider">
+      {/* ── Interactive Person-to-Person Communication Bridge Demo ── */}
+      <section id="demo" className="py-20 bg-card/35 border-t border-border relative scroll-mt-16">
+        <div className="container mx-auto px-4 max-w-5xl">
+          <div className="text-center max-w-2xl mx-auto mb-12">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 mb-3 rounded-full bg-primary/10 text-primary text-xs font-semibold uppercase tracking-wider">
               <Sparkles className="w-3.5 h-3.5" />
               <span>{t.demo.sectionBadge}</span>
             </div>
-            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight mb-4 text-foreground">
+            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight mb-3 text-foreground">
               {t.demo.sectionTitle}
             </h2>
-            <p className="text-muted-foreground text-base sm:text-lg">
+            <p className="text-muted-foreground text-sm sm:text-base">
               {t.demo.sectionSubtitle}
             </p>
           </div>
 
           {/* Sample Signs Selector */}
-          <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3 mb-10">
+          <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3 mb-8">
             <span className="text-xs sm:text-sm font-medium text-muted-foreground mr-1">
               {t.demo.trySample}:
             </span>
@@ -181,10 +468,10 @@ export default function LandingPage() {
               <button
                 key={item.kh}
                 onClick={() => setSelectedSample(idx)}
-                className={`px-4 py-2 rounded-full text-sm font-medium transition-all duration-200 ${
+                className={`px-4 py-2 rounded-full text-xs sm:text-sm font-medium transition-all duration-200 ${
                   selectedSample === idx
                     ? "bg-primary text-primary-foreground shadow-sm scale-105"
-                    : "bg-card border border-border hover:border-primary/50 text-foreground"
+                    : "bg-card border border-border/80 hover:border-primary/50 text-foreground"
                 }`}
               >
                 {language === "kh" ? item.kh : item.en}
@@ -193,25 +480,25 @@ export default function LandingPage() {
           </div>
 
           {/* Interactive Flow Visualizer */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch relative">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5 items-stretch relative">
             {/* Left: Deaf Signer */}
             <Card className="bg-card border-border/80 shadow-sm rounded-2xl p-6 flex flex-col justify-between hover:border-primary/40 transition-all">
               <div>
                 <div className="flex items-center justify-between mb-4">
-                  <span className="inline-flex items-center gap-2 text-xs font-semibold text-primary uppercase tracking-wider bg-primary/10 px-2.5 py-1 rounded-full">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary uppercase tracking-wider bg-primary/10 px-2.5 py-1 rounded-full">
                     <Hand className="w-3.5 h-3.5" />
                     {t.demo.signerRole}
                   </span>
                   <span className="text-2xl animate-wave">✋</span>
                 </div>
-                <h3 className="text-lg font-bold text-foreground mb-2">
+                <h3 className="text-xl font-bold text-foreground mb-2">
                   {language === "kh" ? currentSample.kh : currentSample.en}
                 </h3>
-                <p className="text-sm text-muted-foreground mb-4">
+                <p className="text-xs sm:text-sm text-muted-foreground mb-4">
                   {language === "kh" ? currentSample.descKh : currentSample.descEn}
                 </p>
               </div>
-              <div className="rounded-xl bg-secondary/50 p-4 border border-border/50 text-xs text-muted-foreground flex items-center gap-2">
+              <div className="rounded-xl bg-secondary/50 p-3.5 border border-border/50 text-xs text-muted-foreground flex items-center gap-2">
                 <Smile className="w-4 h-4 text-primary shrink-0" />
                 <span>{t.demo.signerAction}</span>
               </div>
@@ -226,14 +513,14 @@ export default function LandingPage() {
                 <h4 className="font-bold text-base text-foreground mb-1">
                   {t.demo.bridgeTitle}
                 </h4>
-                <p className="text-xs text-muted-foreground mb-6">
+                <p className="text-xs text-muted-foreground mb-5">
                   {t.demo.bridgeDesc}
                 </p>
               </div>
 
               {/* Spoken output box with TTS button */}
               <div className="bg-card rounded-xl p-4 border border-primary/25 shadow-sm text-center">
-                <div className="text-xs font-medium text-primary mb-1 uppercase tracking-wider">
+                <div className="text-[11px] font-semibold text-primary mb-1 uppercase tracking-wider">
                   {language === "kh" ? "សំឡេងអានចេញភ្លាមៗ" : "Instant Spoken Voice"}
                 </div>
                 <div className="text-2xl font-extrabold text-foreground mb-3">
@@ -250,7 +537,7 @@ export default function LandingPage() {
                 </Button>
               </div>
 
-              <div className="mt-4 text-center">
+              <div className="mt-3 text-center">
                 <span className="text-[11px] text-muted-foreground">
                   {language === "kh"
                     ? "✓ ដំណើរការផ្ទាល់ក្នុងកាមេរ៉ា · គ្មានការថតរក្សាទុក"
@@ -263,20 +550,20 @@ export default function LandingPage() {
             <Card className="bg-card border-border/80 shadow-sm rounded-2xl p-6 flex flex-col justify-between hover:border-primary/40 transition-all">
               <div>
                 <div className="flex items-center justify-between mb-4">
-                  <span className="inline-flex items-center gap-2 text-xs font-semibold text-primary uppercase tracking-wider bg-primary/10 px-2.5 py-1 rounded-full">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary uppercase tracking-wider bg-primary/10 px-2.5 py-1 rounded-full">
                     <Users className="w-3.5 h-3.5" />
                     {t.demo.partnerRole}
                   </span>
                   <span className="text-2xl">😊</span>
                 </div>
-                <h3 className="text-lg font-bold text-foreground mb-2">
+                <h3 className="text-xl font-bold text-foreground mb-2">
                   {language === "kh" ? "ស្តាប់ឮ និងឆ្លើយតបវិញ" : "Understands and Replies"}
                 </h3>
-                <p className="text-sm text-muted-foreground mb-4">
+                <p className="text-xs sm:text-sm text-muted-foreground mb-4">
                   {t.demo.partnerAction}
                 </p>
               </div>
-              <div className="rounded-xl bg-secondary/50 p-4 border border-border/50 text-xs text-muted-foreground flex items-center gap-2">
+              <div className="rounded-xl bg-secondary/50 p-3.5 border border-border/50 text-xs text-muted-foreground flex items-center gap-2">
                 <MessageSquare className="w-4 h-4 text-primary shrink-0" />
                 <span>
                   {language === "kh"
@@ -290,58 +577,58 @@ export default function LandingPage() {
       </section>
 
       {/* ── Features Section ── */}
-      <section id="features" className="py-24 bg-background border-t border-border relative scroll-mt-16">
-        <div className="container mx-auto px-4 max-w-6xl">
-          <div className="text-center max-w-2xl mx-auto mb-16">
-            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight mb-4 text-foreground">
+      <section id="features" className="py-20 bg-background border-t border-border relative scroll-mt-16">
+        <div className="container mx-auto px-4 max-w-5xl">
+          <div className="text-center max-w-2xl mx-auto mb-14">
+            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight mb-3 text-foreground">
               {t.features.sectionTitle}
             </h2>
-            <p className="text-muted-foreground text-base sm:text-lg">
+            <p className="text-muted-foreground text-sm sm:text-base">
               {t.features.sectionSubtitle}
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {/* Camera Card */}
-            <Card className="bg-card border-border/70 hover:border-primary/40 shadow-sm hover:shadow-md hover:-translate-y-1 transition-all duration-300 rounded-2xl group">
-              <CardContent className="pt-8 pb-8 px-6">
-                <div className="w-14 h-14 rounded-xl bg-primary/10 group-hover:bg-primary/20 flex items-center justify-center mb-6 transition-colors">
-                  <Camera className="w-7 h-7 text-primary transition-transform group-hover:scale-110 duration-200" />
+            <Card className="bg-card border-border/80 hover:border-primary/40 shadow-sm hover:shadow-md hover:-translate-y-1 transition-all duration-300 rounded-2xl group">
+              <CardContent className="pt-7 pb-7 px-6">
+                <div className="w-13 h-13 rounded-xl bg-primary/10 group-hover:bg-primary/20 flex items-center justify-center mb-5 transition-colors">
+                  <Camera className="w-6 h-6 text-primary transition-transform group-hover:scale-110 duration-200" />
                 </div>
-                <h3 className="text-xl font-bold mb-3 text-foreground group-hover:text-primary transition-colors">
+                <h3 className="text-lg font-bold mb-2 text-foreground group-hover:text-primary transition-colors">
                   {t.features.cameraTitle}
                 </h3>
-                <p className="text-muted-foreground leading-relaxed text-sm sm:text-base">
+                <p className="text-muted-foreground leading-relaxed text-xs sm:text-sm">
                   {t.features.cameraDesc}
                 </p>
               </CardContent>
             </Card>
 
             {/* Image Card */}
-            <Card className="bg-card border-border/70 hover:border-primary/40 shadow-sm hover:shadow-md hover:-translate-y-1 transition-all duration-300 rounded-2xl group">
-              <CardContent className="pt-8 pb-8 px-6">
-                <div className="w-14 h-14 rounded-xl bg-primary/10 group-hover:bg-primary/20 flex items-center justify-center mb-6 transition-colors">
-                  <ImageIcon className="w-7 h-7 text-primary transition-transform group-hover:scale-110 duration-200" />
+            <Card className="bg-card border-border/80 hover:border-primary/40 shadow-sm hover:shadow-md hover:-translate-y-1 transition-all duration-300 rounded-2xl group">
+              <CardContent className="pt-7 pb-7 px-6">
+                <div className="w-13 h-13 rounded-xl bg-primary/10 group-hover:bg-primary/20 flex items-center justify-center mb-5 transition-colors">
+                  <ImageIcon className="w-6 h-6 text-primary transition-transform group-hover:scale-110 duration-200" />
                 </div>
-                <h3 className="text-xl font-bold mb-3 text-foreground group-hover:text-primary transition-colors">
+                <h3 className="text-lg font-bold mb-2 text-foreground group-hover:text-primary transition-colors">
                   {t.features.imageTitle}
                 </h3>
-                <p className="text-muted-foreground leading-relaxed text-sm sm:text-base">
+                <p className="text-muted-foreground leading-relaxed text-xs sm:text-sm">
                   {t.features.imageDesc}
                 </p>
               </CardContent>
             </Card>
 
             {/* Video Card */}
-            <Card className="bg-card border-border/70 hover:border-primary/40 shadow-sm hover:shadow-md hover:-translate-y-1 transition-all duration-300 rounded-2xl group">
-              <CardContent className="pt-8 pb-8 px-6">
-                <div className="w-14 h-14 rounded-xl bg-primary/10 group-hover:bg-primary/20 flex items-center justify-center mb-6 transition-colors">
-                  <Video className="w-7 h-7 text-primary transition-transform group-hover:scale-110 duration-200" />
+            <Card className="bg-card border-border/80 hover:border-primary/40 shadow-sm hover:shadow-md hover:-translate-y-1 transition-all duration-300 rounded-2xl group">
+              <CardContent className="pt-7 pb-7 px-6">
+                <div className="w-13 h-13 rounded-xl bg-primary/10 group-hover:bg-primary/20 flex items-center justify-center mb-5 transition-colors">
+                  <Video className="w-6 h-6 text-primary transition-transform group-hover:scale-110 duration-200" />
                 </div>
-                <h3 className="text-xl font-bold mb-3 text-foreground group-hover:text-primary transition-colors">
+                <h3 className="text-lg font-bold mb-2 text-foreground group-hover:text-primary transition-colors">
                   {t.features.videoTitle}
                 </h3>
-                <p className="text-muted-foreground leading-relaxed text-sm sm:text-base">
+                <p className="text-muted-foreground leading-relaxed text-xs sm:text-sm">
                   {t.features.videoDesc}
                 </p>
               </CardContent>
@@ -350,82 +637,23 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* ── How It Works Section ── */}
-      <section id="how-it-works" className="py-24 border-t border-border relative scroll-mt-16 bg-card/25">
-        <div className="container mx-auto px-4 max-w-6xl">
-          <div className="text-center max-w-2xl mx-auto mb-16">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 mb-4 rounded-full bg-primary/10 text-primary text-xs font-semibold uppercase tracking-wider">
-              <Layers className="w-3.5 h-3.5" />
-              <span>{t.howItWorks.sectionBadge}</span>
-            </div>
-            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight mb-4 text-foreground">
-              {t.howItWorks.sectionTitle}
-            </h2>
-            <p className="text-muted-foreground text-base sm:text-lg">
-              {t.howItWorks.sectionSubtitle}
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 relative">
-            {/* Step 1 */}
-            <div className="relative flex flex-col p-8 rounded-2xl bg-card border border-border shadow-sm hover:border-primary/30 transition-all group">
-              <div className="w-12 h-12 rounded-xl bg-primary/10 text-primary flex items-center justify-center mb-6 font-bold text-lg group-hover:scale-110 transition-transform">
-                <Hand className="w-6 h-6" />
-              </div>
-              <h3 className="text-xl font-bold mb-3 text-foreground">
-                {t.howItWorks.step1Title}
-              </h3>
-              <p className="text-muted-foreground text-sm sm:text-base leading-relaxed">
-                {t.howItWorks.step1Desc}
-              </p>
-            </div>
-
-            {/* Step 2 */}
-            <div className="relative flex flex-col p-8 rounded-2xl bg-card border border-border shadow-sm hover:border-primary/30 transition-all group">
-              <div className="w-12 h-12 rounded-xl bg-primary/10 text-primary flex items-center justify-center mb-6 font-bold text-lg group-hover:scale-110 transition-transform">
-                <Volume2 className="w-6 h-6" />
-              </div>
-              <h3 className="text-xl font-bold mb-3 text-foreground">
-                {t.howItWorks.step2Title}
-              </h3>
-              <p className="text-muted-foreground text-sm sm:text-base leading-relaxed">
-                {t.howItWorks.step2Desc}
-              </p>
-            </div>
-
-            {/* Step 3 */}
-            <div className="relative flex flex-col p-8 rounded-2xl bg-card border border-border shadow-sm hover:border-primary/30 transition-all group">
-              <div className="w-12 h-12 rounded-xl bg-primary/10 text-primary flex items-center justify-center mb-6 font-bold text-lg group-hover:scale-110 transition-transform">
-                <HeartHandshake className="w-6 h-6" />
-              </div>
-              <h3 className="text-xl font-bold mb-3 text-foreground">
-                {t.howItWorks.step3Title}
-              </h3>
-              <p className="text-muted-foreground text-sm sm:text-base leading-relaxed">
-                {t.howItWorks.step3Desc}
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
       {/* ── Audience & Community Section ── */}
-      <section className="py-24 border-t border-border relative scroll-mt-16 bg-background">
-        <div className="container mx-auto px-4 max-w-6xl">
-          <div className="text-center max-w-2xl mx-auto mb-16">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 mb-4 rounded-full bg-primary/10 text-primary text-xs font-semibold uppercase tracking-wider">
+      <section className="py-20 border-t border-border relative scroll-mt-16 bg-card/25">
+        <div className="container mx-auto px-4 max-w-5xl">
+          <div className="text-center max-w-2xl mx-auto mb-14">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 mb-3 rounded-full bg-primary/10 text-primary text-xs font-semibold uppercase tracking-wider">
               <Users className="w-3.5 h-3.5" />
               <span>{t.audience.sectionBadge}</span>
             </div>
-            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight mb-4 text-foreground">
+            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight mb-3 text-foreground">
               {t.audience.sectionTitle}
             </h2>
-            <p className="text-muted-foreground text-base sm:text-lg">
+            <p className="text-muted-foreground text-sm sm:text-base">
               {t.audience.sectionSubtitle}
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
             {/* Deaf Community */}
             <Card className="bg-card border-border/80 shadow-sm rounded-2xl hover:border-primary/40 transition-all">
               <CardContent className="pt-6 pb-6 px-5">
@@ -435,7 +663,7 @@ export default function LandingPage() {
                 <h3 className="text-base font-bold mb-2 text-foreground">
                   {t.audience.deafTitle}
                 </h3>
-                <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+                <p className="text-xs text-muted-foreground leading-relaxed">
                   {t.audience.deafDesc}
                 </p>
               </CardContent>
@@ -450,7 +678,7 @@ export default function LandingPage() {
                 <h3 className="text-base font-bold mb-2 text-foreground">
                   {t.audience.familyTitle}
                 </h3>
-                <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+                <p className="text-xs text-muted-foreground leading-relaxed">
                   {t.audience.familyDesc}
                 </p>
               </CardContent>
@@ -465,7 +693,7 @@ export default function LandingPage() {
                 <h3 className="text-base font-bold mb-2 text-foreground">
                   {t.audience.publicTitle}
                 </h3>
-                <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+                <p className="text-xs text-muted-foreground leading-relaxed">
                   {t.audience.publicDesc}
                 </p>
               </CardContent>
@@ -480,7 +708,7 @@ export default function LandingPage() {
                 <h3 className="text-base font-bold mb-2 text-foreground">
                   {t.audience.studentsTitle}
                 </h3>
-                <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+                <p className="text-xs text-muted-foreground leading-relaxed">
                   {t.audience.studentsDesc}
                 </p>
               </CardContent>
@@ -489,76 +717,68 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* ── About Us Section ── */}
-      <section id="about" className="py-24 border-t border-border relative scroll-mt-16 bg-card/25">
-        <div className="container mx-auto px-4 max-w-6xl">
-          <div className="text-center max-w-2xl mx-auto mb-16">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 mb-4 rounded-full bg-primary/10 text-primary text-xs font-semibold uppercase tracking-wider">
-              <HeartHandshake className="w-3.5 h-3.5" />
-              <span>{t.about.sectionBadge}</span>
+      {/* ── Frequently Asked Questions (Accordion) ── */}
+      <section className="py-20 border-t border-border relative scroll-mt-16 bg-background">
+        <div className="container mx-auto px-4 max-w-3xl">
+          <div className="text-center mb-12">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 mb-3 rounded-full bg-primary/10 text-primary text-xs font-semibold uppercase tracking-wider">
+              <HelpCircle className="w-3.5 h-3.5" />
+              <span>{t.faq.sectionBadge}</span>
             </div>
-            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight mb-4 text-foreground">
-              {t.about.sectionTitle}
+            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight mb-3 text-foreground">
+              {t.faq.sectionTitle}
             </h2>
-            <p className="text-muted-foreground text-base sm:text-lg">
-              {t.about.sectionSubtitle}
+            <p className="text-muted-foreground text-sm sm:text-base">
+              {t.faq.sectionSubtitle}
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mb-16">
-            {/* Mission */}
-            <Card className="bg-card border-border/80 shadow-sm rounded-2xl hover:border-primary/40 transition-colors">
-              <CardContent className="pt-8 pb-8 px-6">
-                <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center mb-6 text-primary">
-                  <HeartHandshake className="w-6 h-6" />
-                </div>
-                <h3 className="text-xl font-bold mb-3 text-foreground">
-                  {t.about.missionTitle}
-                </h3>
-                <p className="text-muted-foreground text-sm sm:text-base leading-relaxed">
-                  {t.about.missionDesc}
-                </p>
-              </CardContent>
-            </Card>
+          <Accordion type="single" collapsible defaultValue="item-1" className="w-full">
+            <AccordionItem value="item-1">
+              <AccordionTrigger className="text-sm sm:text-base font-bold">
+                {t.faq.q1}
+              </AccordionTrigger>
+              <AccordionContent className="text-xs sm:text-sm">
+                {t.faq.a1}
+              </AccordionContent>
+            </AccordionItem>
+            <AccordionItem value="item-2">
+              <AccordionTrigger className="text-sm sm:text-base font-bold">
+                {t.faq.q2}
+              </AccordionTrigger>
+              <AccordionContent className="text-xs sm:text-sm">
+                {t.faq.a2}
+              </AccordionContent>
+            </AccordionItem>
+            <AccordionItem value="item-3">
+              <AccordionTrigger className="text-sm sm:text-base font-bold">
+                {t.faq.q3}
+              </AccordionTrigger>
+              <AccordionContent className="text-xs sm:text-sm">
+                {t.faq.a3}
+              </AccordionContent>
+            </AccordionItem>
+            <AccordionItem value="item-4">
+              <AccordionTrigger className="text-sm sm:text-base font-bold">
+                {t.faq.q4}
+              </AccordionTrigger>
+              <AccordionContent className="text-xs sm:text-sm">
+                {t.faq.a4}
+              </AccordionContent>
+            </AccordionItem>
+          </Accordion>
+        </div>
+      </section>
 
-            {/* Privacy */}
-            <Card className="bg-card border-border/80 shadow-sm rounded-2xl hover:border-primary/40 transition-colors">
-              <CardContent className="pt-8 pb-8 px-6">
-                <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center mb-6 text-primary">
-                  <Lock className="w-6 h-6" />
-                </div>
-                <h3 className="text-xl font-bold mb-3 text-foreground">
-                  {t.about.privacyTitle}
-                </h3>
-                <p className="text-muted-foreground text-sm sm:text-base leading-relaxed">
-                  {t.about.privacyDesc}
-                </p>
-              </CardContent>
-            </Card>
-
-            {/* Built for Cambodia */}
-            <Card className="bg-card border-border/80 shadow-sm rounded-2xl hover:border-primary/40 transition-colors">
-              <CardContent className="pt-8 pb-8 px-6">
-                <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center mb-6 text-primary">
-                  <BookOpen className="w-6 h-6" />
-                </div>
-                <h3 className="text-xl font-bold mb-3 text-foreground">
-                  {t.about.communityTitle}
-                </h3>
-                <p className="text-muted-foreground text-sm sm:text-base leading-relaxed">
-                  {t.about.communityDesc}
-                </p>
-              </CardContent>
-            </Card>
-          </div>
-
-          {/* CTA Banner */}
-          <div className="rounded-3xl bg-gradient-to-r from-primary/15 via-primary/8 to-transparent border border-primary/20 p-8 sm:p-12 flex flex-col sm:flex-row items-center justify-between gap-6 shadow-sm">
+      {/* ── Call to Action Banner ── */}
+      <section className="py-16 border-t border-border bg-card/40">
+        <div className="container mx-auto px-4 max-w-5xl">
+          <div className="rounded-3xl bg-gradient-to-r from-primary/15 via-primary/8 to-transparent border border-primary/25 p-8 sm:p-12 flex flex-col sm:flex-row items-center justify-between gap-6 shadow-sm">
             <div className="max-w-xl text-center sm:text-left">
-              <h3 className="text-2xl sm:text-3xl font-bold mb-2 text-foreground">
+              <h3 className="text-2xl sm:text-3xl font-extrabold mb-2 text-foreground">
                 {t.hero.startTranslating}
               </h3>
-              <p className="text-muted-foreground text-sm sm:text-base">
+              <p className="text-muted-foreground text-xs sm:text-sm leading-relaxed">
                 {t.hero.subtitle}
               </p>
             </div>
@@ -566,7 +786,7 @@ export default function LandingPage() {
               <Button
                 asChild
                 size="lg"
-                className="h-12 px-6 text-base font-semibold rounded-xl bg-primary text-primary-foreground hover:opacity-90 shadow-md"
+                className="h-12 px-6 text-sm font-semibold rounded-xl bg-primary text-primary-foreground hover:opacity-90 shadow-md"
               >
                 <Link href="/dashboard">
                   <LayoutDashboard className="mr-2 w-4 h-4" />
@@ -577,7 +797,7 @@ export default function LandingPage() {
                 asChild
                 variant="outline"
                 size="lg"
-                className="h-12 px-6 text-base font-medium rounded-xl border-border bg-card/80 hover:bg-secondary"
+                className="h-12 px-6 text-sm font-medium rounded-xl border-border bg-card/80 hover:bg-secondary"
               >
                 <Link href="/translate">
                   <span>{t.hero.startTranslating}</span>
@@ -590,15 +810,15 @@ export default function LandingPage() {
       </section>
 
       {/* ── Footer ── */}
-      <footer className="border-t border-border/60 py-8 bg-background text-muted-foreground text-sm">
-        <div className="container mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+      <footer className="border-t border-border/60 py-8 bg-background text-muted-foreground text-xs sm:text-sm">
+        <div className="container mx-auto px-4 max-w-5xl flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-2">
             <Hand className="h-4 w-4 text-primary" />
             <span className="font-semibold text-foreground">SignMate</span>
             <span>·</span>
             <span>{t.footer.rights}</span>
           </div>
-          <div className="flex items-center gap-1 text-xs opacity-80">
+          <div className="flex items-center gap-1.5 text-xs opacity-80">
             <Sparkles className="w-3.5 h-3.5 text-primary" />
             <span>{t.footer.tagline}</span>
           </div>
