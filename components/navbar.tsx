@@ -117,15 +117,6 @@ export function Navbar() {
 
   const navLinks = [
     {
-      id: "dashboard",
-      href: "/dashboard",
-      label: t.nav.dashboard,
-      icon: LayoutDashboard,
-      isActive: pathname === "/dashboard",
-      descEn: "Overview & Analytics",
-      descKh: "ទិដ្ឋភាពទូទៅ និងស្ថិតិ",
-    },
-    {
       id: "translate",
       href: "/translate",
       label: t.nav.translate,
@@ -339,70 +330,28 @@ export function Navbar() {
               {!isReady ? (
                 <div className="w-8 h-8 rounded-full bg-muted animate-pulse" />
               ) : isAuthenticated ? (
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      variant="ghost"
-                      className="relative h-8 w-8 rounded-full ring-2 ring-primary/20 hover:ring-primary/50 transition-all p-0"
-                    >
-                      <Avatar className="h-8 w-8">
-                        <AvatarImage
-                          src={user?.picture}
-                          alt={user?.preferred_username || "User"}
-                        />
-                        <AvatarFallback className="bg-primary/10 text-primary text-xs font-semibold">
-                          {user?.preferred_username
-                            ? user.preferred_username.slice(0, 2).toUpperCase()
-                            : <User className="h-4 w-4" />}
-                        </AvatarFallback>
-                      </Avatar>
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent className="w-56 rounded-xl p-1.5 shadow-xl" align="end">
-                    <DropdownMenuLabel className="font-normal px-2 py-1.5">
-                      <div className="flex flex-col space-y-1">
-                        <p className="text-sm font-semibold leading-none text-foreground">
-                          {user?.preferred_username || user?.name || "User"}
-                        </p>
-                        <p className="text-xs leading-none text-muted-foreground truncate">
-                          {user?.email}
-                        </p>
-                        <div className="flex flex-wrap gap-1 mt-2">
-                          {roles.slice(0, 3).map((role) => (
-                            <Badge
-                              key={role}
-                              variant="secondary"
-                              className="text-[10px] h-4 px-1.5 py-0 rounded-md"
-                            >
-                              {role}
-                            </Badge>
-                          ))}
-                        </div>
-                      </div>
-                    </DropdownMenuLabel>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem className="cursor-pointer rounded-lg text-xs p-0">
-                      <Link href="/dashboard" className="flex items-center w-full px-2 py-1.5">
-                        <LayoutDashboard className="mr-2 h-4 w-4 text-primary" />
-                        <span>{t.nav.dashboard}</span>
-                      </Link>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem className="cursor-pointer rounded-lg text-xs p-0">
-                      <Link href="/dashboard?view=profile" className="flex items-center w-full px-2 py-1.5">
-                        <User className="mr-2 h-4 w-4 text-primary" />
-                        <span>{t.dashboard.profileTitle}</span>
-                      </Link>
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem
-                      onClick={() => logout()}
-                      className="text-destructive focus:text-destructive cursor-pointer rounded-lg text-xs"
-                    >
-                      <LogOut className="mr-2 h-4 w-4" />
-                      <span>{t.nav.signOut}</span>
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
+                <Button
+                  asChild
+                  variant="ghost"
+                  className="p-0 rounded-full h-8 w-8 ring-2 ring-primary/25 hover:ring-primary transition-all active:scale-95"
+                >
+                  <Link
+                    href="/dashboard"
+                    title={language === "kh" ? "ផ្ទាំងគ្រប់គ្រង និងប្រវត្តិរូប" : "Dashboard & Profile"}
+                  >
+                    <Avatar className="h-8 w-8">
+                      <AvatarImage
+                        src={user?.picture}
+                        alt={user?.preferred_username || "User"}
+                      />
+                      <AvatarFallback className="bg-primary/10 text-primary text-xs font-semibold">
+                        {user?.preferred_username
+                          ? user.preferred_username.slice(0, 2).toUpperCase()
+                          : <User className="h-4 w-4" />}
+                      </AvatarFallback>
+                    </Avatar>
+                  </Link>
+                </Button>
               ) : (
                 <Button
                   onClick={() => login()}
@@ -602,27 +551,23 @@ export function Navbar() {
               {!isReady ? (
                 <div className="h-11 w-full rounded-xl bg-muted animate-pulse" />
               ) : isAuthenticated ? (
-                <div className="space-y-2.5">
-                  <div className="flex items-center gap-3 p-2.5 rounded-xl bg-secondary/40 border border-border/60">
-                    <Avatar className="h-9 w-9 border border-border shrink-0">
-                      <AvatarImage src={user?.picture} />
-                      <AvatarFallback className="bg-primary/10 text-primary font-bold text-xs">
-                        {user?.preferred_username?.slice(0, 2).toUpperCase() || <User className="h-4 w-4" />}
-                      </AvatarFallback>
-                    </Avatar>
-                    <div className="flex flex-col min-w-0">
-                      <span className="text-xs sm:text-sm font-semibold text-foreground truncate">
-                        {user?.name && user.name !== user.email
-                          ? user.name
-                          : user?.preferred_username && user.preferred_username !== user.email
-                          ? user.preferred_username
-                          : user?.email ? user.email.split("@")[0] : "User"}
-                      </span>
-                      <span className="text-[11px] text-muted-foreground truncate">
-                        {user?.email}
-                      </span>
-                    </div>
-                  </div>
+                <div className="space-y-2">
+                  <Button
+                    asChild
+                    variant="outline"
+                    className="w-full h-11 justify-start rounded-xl font-medium text-xs sm:text-sm border-border bg-card/60 hover:bg-secondary"
+                    onClick={closeMenu}
+                  >
+                    <Link href="/dashboard" className="flex items-center gap-2.5">
+                      <Avatar className="h-6 w-6">
+                        <AvatarImage src={user?.picture} />
+                        <AvatarFallback className="bg-primary/10 text-primary font-bold text-[10px]">
+                          {user?.preferred_username?.slice(0, 2).toUpperCase() || <User className="h-3.5 w-3.5" />}
+                        </AvatarFallback>
+                      </Avatar>
+                      <span>{language === "kh" ? "ផ្ទាំងគ្រប់គ្រង និងប្រវត្តិរូប" : "Dashboard & Profile"}</span>
+                    </Link>
+                  </Button>
                   <Button
                     variant="destructive"
                     className="w-full h-10 rounded-xl text-xs sm:text-sm font-semibold shadow-sm active:scale-[0.98]"
