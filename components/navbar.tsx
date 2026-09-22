@@ -387,6 +387,12 @@ export function Navbar() {
                         <span>{t.nav.dashboard}</span>
                       </Link>
                     </DropdownMenuItem>
+                    <DropdownMenuItem className="cursor-pointer rounded-lg text-xs p-0">
+                      <Link href="/dashboard?view=profile" className="flex items-center w-full px-2 py-1.5">
+                        <User className="mr-2 h-4 w-4 text-primary" />
+                        <span>{t.dashboard.profileTitle}</span>
+                      </Link>
+                    </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem
                       onClick={() => logout()}

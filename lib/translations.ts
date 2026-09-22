@@ -60,6 +60,21 @@ export interface Translations {
     adminJumpTitle: string;
     adminJumpDesc: string;
     goToAdmin: string;
+    profileTitle: string;
+    profileSubtitle: string;
+    viewProfile: string;
+    closeProfile: string;
+    userId: string;
+    username: string;
+    fullName: string;
+    email: string;
+    roles: string;
+    verified: string;
+    unverified: string;
+    accountActive: string;
+    sessionStatus: string;
+    signInPrompt: string;
+    signInDesc: string;
   };
   hero: {
     badge: string;
@@ -277,6 +292,21 @@ export const translations: Record<Language, Translations> = {
       adminJumpTitle: "Administration Console",
       adminJumpDesc: "Manage users, access permissions, Keycloak credentials, and AI models.",
       goToAdmin: "Open Admin Panel",
+      profileTitle: "User Profile & Account",
+      profileSubtitle: "Your verified account credentials, roles, and authentication details.",
+      viewProfile: "View Profile",
+      closeProfile: "Close Profile",
+      userId: "User ID (UUID)",
+      username: "Username",
+      fullName: "Full Name",
+      email: "Email Address",
+      roles: "Assigned Roles",
+      verified: "Verified",
+      unverified: "Unverified",
+      accountActive: "Account Active",
+      sessionStatus: "Authenticated Session",
+      signInPrompt: "Sign In to Access Your Profile",
+      signInDesc: "Log in with Keycloak to view personalized metrics and identity details.",
     },
     hero: {
       badge: "Khmer Sign Language · New foundation",
@@ -497,6 +527,21 @@ export const translations: Record<Language, Translations> = {
       adminJumpTitle: "ផ្ទាំងគ្រប់គ្រងរដ្ឋបាល",
       adminJumpDesc: "គ្រប់គ្រងអ្នកប្រើប្រាស់ សិទ្ធិចូលដំណើរការ គណនី Keycloak និងម៉ូដែល AI។",
       goToAdmin: "បើកផ្ទាំងគ្រប់គ្រង",
+      profileTitle: "ព័ត៌មានគណនី និងប្រវត្តិរូប",
+      profileSubtitle: "ព័ត៌មានអត្តសញ្ញាណគណនី តួនាទី និងស្ថានភាពផ្ទៀងផ្ទាត់របស់អ្នក។",
+      viewProfile: "មើលព័ត៌មានគណនី",
+      closeProfile: "បិទព័ត៌មានគណនី",
+      userId: "លេខសម្គាល់គណនី (UUID)",
+      username: "ឈ្មោះគណនី",
+      fullName: "ឈ្មោះពេញ",
+      email: "អាសយដ្ឋានអ៊ីមែល",
+      roles: "តួនាទីដែលបានកំណត់",
+      verified: "បានផ្ទៀងផ្ទាត់",
+      unverified: "មិនទាន់ផ្ទៀងផ្ទាត់",
+      accountActive: "គណនីសកម្ម",
+      sessionStatus: "សម័យប្រជុំមានសុពលភាព",
+      signInPrompt: "ចូលគណនីដើម្បីមើលប្រវត្តិរូប",
+      signInDesc: "ចូលប្រើជាមួយ Keycloak ដើម្បីមើលព័ត៌មានផ្ទាល់ខ្លួន និងស្ថិតិបកប្រែ។",
     },
     hero: {
       badge: "ភាសាសញ្ញាខ្មែរ · មូលដ្ឋានគ្រឹះថ្មី",

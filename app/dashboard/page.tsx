@@ -27,12 +27,19 @@ import {
   BarChart3,
   Cpu,
   Eye,
+  User,
+  X,
+  Mail,
+  Key,
+  Calendar,
+  LogOut,
+  BadgeCheck,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/app/auth-provider";
 import { useLanguage } from "@/components/language-provider";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -143,6 +150,17 @@ export default function DashboardPage() {
   const [isApiHealthy, setIsApiHealthy] = useState<boolean | null>(null);
   const [history, setHistory] = useState<HistoryItem[]>(DEFAULT_HISTORY);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
+
+  // Check URL query parameters or hash to automatically open Profile view
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const searchParams = new URLSearchParams(window.location.search);
+      if (searchParams.get("view") === "profile" || window.location.hash === "#profile") {
+        setIsProfileModalOpen(true);
+      }
+    }
+  }, []);
 
   // Check backend health
   useEffect(() => {
@@ -161,19 +179,35 @@ export default function DashboardPage() {
     };
   }, []);
 
+  // Keyboard shortcut (ESC) to close profile modal
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setIsProfileModalOpen(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
+
   const roles: string[] = user?.realm_access?.roles ?? [];
   const isAdmin = roles.includes("admin");
 
   const displayName =
-    user?.profile?.name ||
-    user?.profile?.preferred_username ||
-    user?.profile?.email?.split("@")[0] ||
+    user?.name ||
+    user?.preferred_username ||
+    user?.email?.split("@")[0] ||
     (language === "kh" ? "អ្នកប្រើប្រាស់" : "User");
+
+  const username = user?.preferred_username || "-";
+  const email = user?.email || "-";
+  const userId = user?.sub || "-";
+  const isEmailVerified = Boolean(user?.email_verified);
 
   const handleCopyText = (text: string, id: string) => {
     navigator.clipboard.writeText(text);
     setCopiedId(id);
-    toast.success(language === "kh" ? "បានចម្លងអត្ថបទ!" : "Copied to clipboard!");
+    toast.success(language === "kh" ? "បានចម្លង!" : "Copied to clipboard!");
     setTimeout(() => setCopiedId(null), 2000);
   };
 
@@ -191,18 +225,29 @@ export default function DashboardPage() {
 
   return (
     <div className="container mx-auto px-4 py-8 max-w-7xl space-y-8 animate-in">
-      {/* ── 1. Top Welcome Banner ── */}
+      {/* ── 1. Top Welcome & Identity Banner ── */}
       <div className="relative overflow-hidden rounded-3xl border border-border/80 bg-gradient-to-br from-card via-card/90 to-primary/5 p-6 sm:p-8 shadow-sm">
         <div className="absolute top-0 right-0 -mr-16 -mt-16 w-64 h-64 bg-primary/10 rounded-full blur-3xl pointer-events-none" />
 
         <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
           <div className="flex items-center gap-4 sm:gap-5">
-            <Avatar className="h-16 w-16 sm:h-20 sm:w-20 rounded-2xl border-2 border-primary/30 shadow-md">
-              <AvatarImage src={`https://api.dicebear.com/7.x/bottts/svg?seed=${displayName}`} />
-              <AvatarFallback className="text-xl font-bold bg-primary/10 text-primary">
-                {displayName.charAt(0).toUpperCase()}
-              </AvatarFallback>
-            </Avatar>
+            {/* Interactive User Avatar (Clicking opens Profile) */}
+            <button
+              type="button"
+              onClick={() => setIsProfileModalOpen(true)}
+              className="relative group focus:outline-none focus:ring-2 focus:ring-primary rounded-2xl transition-transform hover:scale-105"
+              title={language === "kh" ? "ចុចដើម្បីមើលព័ត៌មានគណនី" : "Click to view full profile"}
+            >
+              <Avatar className="h-16 w-16 sm:h-20 sm:w-20 rounded-2xl border-2 border-primary/30 shadow-md group-hover:border-primary transition-all">
+                <AvatarImage src={`https://api.dicebear.com/7.x/bottts/svg?seed=${displayName}`} />
+                <AvatarFallback className="text-xl font-bold bg-primary/10 text-primary">
+                  {displayName.charAt(0).toUpperCase()}
+                </AvatarFallback>
+              </Avatar>
+              <div className="absolute -bottom-1 -right-1 p-1 bg-primary text-primary-foreground rounded-full shadow-md text-[10px] group-hover:scale-110 transition-transform">
+                <User className="w-3 h-3" />
+              </div>
+            </button>
 
             <div className="space-y-1">
               <div className="flex flex-wrap items-center gap-2">
@@ -215,6 +260,19 @@ export default function DashboardPage() {
                   <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-500 border border-amber-500/20">
                     <Shield className="w-3 h-3" />
                     Admin
+                  </span>
+                )}
+
+                {isAuthenticated && (
+                  <span
+                    className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium border ${
+                      isEmailVerified
+                        ? "bg-emerald-500/10 text-emerald-500 border-emerald-500/20"
+                        : "bg-amber-500/10 text-amber-500 border-amber-500/20"
+                    }`}
+                  >
+                    <BadgeCheck className="w-3 h-3" />
+                    {isEmailVerified ? t.dashboard.verified : t.dashboard.unverified}
                   </span>
                 )}
 
@@ -253,13 +311,34 @@ export default function DashboardPage() {
               <h1 className="text-2xl sm:text-3xl font-extrabold text-foreground tracking-tight">
                 {t.dashboard.welcome}, {displayName} 👋
               </h1>
-              <p className="text-sm sm:text-base text-muted-foreground max-w-2xl">
-                {t.dashboard.welcomeSub}
-              </p>
+
+              <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm text-muted-foreground">
+                {isAuthenticated ? (
+                  <>
+                    <span className="font-medium text-foreground">@{username}</span>
+                    <span>·</span>
+                    <span>{email}</span>
+                  </>
+                ) : (
+                  <span>{t.dashboard.welcomeSub}</span>
+                )}
+              </div>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
+          <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
+            {/* Direct Profile View Button */}
+            <Button
+              type="button"
+              variant="outline"
+              size="lg"
+              onClick={() => setIsProfileModalOpen(true)}
+              className="rounded-xl border-border bg-card/70 hover:bg-secondary/80 font-medium gap-2 w-full sm:w-auto shadow-sm"
+            >
+              <User className="w-4 h-4 text-primary" />
+              <span>{t.dashboard.profileTitle}</span>
+            </Button>
+
             <Button
               asChild
               size="lg"
@@ -267,17 +346,16 @@ export default function DashboardPage() {
             >
               <Link href="/translate">
                 <Camera className="w-4 h-4" />
-                <span>{language === "kh" ? "ចាប់ផ្តើមបកប្រែផ្ទាល់" : "Start Live Camera"}</span>
-                <ArrowRight className="w-4 h-4 ml-1" />
+                <span>{language === "kh" ? "ចាប់ផ្តើមបកប្រែ" : "Start Translating"}</span>
+                <ArrowRight className="w-4 h-4 ml-0.5" />
               </Link>
             </Button>
 
             {!isAuthenticated && (
               <Button
                 onClick={login}
-                variant="outline"
                 size="lg"
-                className="rounded-xl border-border hover:bg-secondary w-full sm:w-auto font-medium"
+                className="rounded-xl bg-secondary text-foreground hover:bg-secondary/80 w-full sm:w-auto font-medium"
               >
                 {t.nav.signIn}
               </Button>
@@ -620,8 +698,138 @@ export default function DashboardPage() {
           </Card>
         </div>
 
-        {/* Right Column (4 cols): AI Health Diagnostics & Quick Links */}
+        {/* Right Column (4 cols): Account Card, AI Diagnostics & Quick Links */}
         <div className="lg:col-span-4 space-y-6">
+          {/* ── Prominent Profile & Account Card on Dashboard ── */}
+          <Card className="bg-card border-border/80 shadow-sm overflow-hidden">
+            <CardHeader className="pb-3 border-b border-border/50 bg-secondary/15">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <User className="w-4 h-4 text-primary" />
+                  <CardTitle className="text-base font-bold text-foreground">
+                    {t.dashboard.profileTitle}
+                  </CardTitle>
+                </div>
+                {isAuthenticated && (
+                  <Badge variant="outline" className="text-[11px] text-emerald-500 border-emerald-500/30">
+                    {t.dashboard.accountActive}
+                  </Badge>
+                )}
+              </div>
+              <CardDescription className="text-xs">
+                {isAuthenticated ? t.dashboard.profileSubtitle : t.dashboard.signInDesc}
+              </CardDescription>
+            </CardHeader>
+
+            <CardContent className="pt-4 space-y-4">
+              {isAuthenticated ? (
+                <>
+                  {/* Avatar & Summary */}
+                  <div className="flex items-center gap-3.5">
+                    <Avatar className="h-12 w-12 rounded-xl border border-primary/30">
+                      <AvatarImage src={`https://api.dicebear.com/7.x/bottts/svg?seed=${displayName}`} />
+                      <AvatarFallback className="text-sm font-bold bg-primary/10 text-primary">
+                        {displayName.charAt(0).toUpperCase()}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div className="min-w-0 flex-1">
+                      <h4 className="text-sm font-bold text-foreground truncate">{displayName}</h4>
+                      <p className="text-xs text-muted-foreground truncate">@{username}</p>
+                      <p className="text-[11px] text-muted-foreground truncate">{email}</p>
+                    </div>
+                  </div>
+
+                  {/* Account Metadata Fields */}
+                  <div className="rounded-xl bg-secondary/30 border border-border/60 p-3 space-y-2 text-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="text-muted-foreground">{t.dashboard.email}</span>
+                      <span className="inline-flex items-center gap-1 font-medium">
+                        {isEmailVerified ? (
+                          <span className="text-emerald-500 flex items-center gap-1">
+                            <CheckCircle2 className="w-3 h-3" />
+                            {t.dashboard.verified}
+                          </span>
+                        ) : (
+                          <span className="text-amber-500">{t.dashboard.unverified}</span>
+                        )}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between">
+                      <span className="text-muted-foreground">{t.dashboard.roles}</span>
+                      <div className="flex flex-wrap gap-1 justify-end max-w-[65%]">
+                        {roles.length > 0 ? (
+                          roles.slice(0, 3).map((r) => (
+                            <Badge key={r} variant="secondary" className="text-[10px] px-1.5 py-0">
+                              {r}
+                            </Badge>
+                          ))
+                        ) : (
+                          <span className="text-muted-foreground">Standard User</span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between pt-1 border-t border-border/40">
+                      <span className="text-muted-foreground">{t.dashboard.userId}</span>
+                      <div className="flex items-center gap-1">
+                        <code className="text-[10px] font-mono text-muted-foreground">
+                          {userId.slice(0, 8)}...
+                        </code>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-6 w-6 text-muted-foreground hover:text-foreground"
+                          onClick={() => handleCopyText(userId, "user-id-short")}
+                          title="Copy User UUID"
+                        >
+                          {copiedId === "user-id-short" ? (
+                            <Check className="w-3 h-3 text-emerald-500" />
+                          ) : (
+                            <Copy className="w-3 h-3" />
+                          )}
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setIsProfileModalOpen(true)}
+                    className="w-full text-xs font-semibold rounded-xl border-primary/30 text-primary hover:bg-primary/10"
+                  >
+                    <User className="w-3.5 h-3.5 mr-1.5" />
+                    {t.dashboard.viewProfile}
+                  </Button>
+                </>
+              ) : (
+                /* Guest Mode Prompt */
+                <div className="space-y-3 text-center py-2">
+                  <div className="w-10 h-10 rounded-full bg-primary/10 text-primary flex items-center justify-center mx-auto">
+                    <User className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h4 className="text-sm font-bold text-foreground">
+                      {t.dashboard.signInPrompt}
+                    </h4>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      {t.dashboard.signInDesc}
+                    </p>
+                  </div>
+                  <Button
+                    onClick={login}
+                    size="sm"
+                    className="w-full text-xs font-semibold rounded-xl bg-primary text-primary-foreground hover:opacity-90"
+                  >
+                    {t.nav.signIn}
+                  </Button>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
           {/* AI & Backend Diagnostics Card */}
           <Card className="bg-card border-border/80 shadow-sm">
             <CardHeader className="pb-3">
@@ -754,6 +962,195 @@ export default function DashboardPage() {
           )}
         </div>
       </div>
+
+      {/* ── 5. Detailed Interactive Profile Modal (Appears when clicking Profile) ── */}
+      {isProfileModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-background/80 backdrop-blur-md animate-in fade-in-50 duration-200">
+          <div
+            className="fixed inset-0"
+            onClick={() => setIsProfileModalOpen(false)}
+            aria-hidden="true"
+          />
+
+          <div className="relative z-10 w-full max-w-lg rounded-3xl border border-border bg-card p-6 sm:p-8 shadow-2xl space-y-6 animate-in zoom-in-95 duration-200">
+            {/* Modal Header */}
+            <div className="flex items-start justify-between">
+              <div className="flex items-center gap-4">
+                <Avatar className="h-16 w-16 rounded-2xl border-2 border-primary/40 shadow-md">
+                  <AvatarImage src={`https://api.dicebear.com/7.x/bottts/svg?seed=${displayName}`} />
+                  <AvatarFallback className="text-xl font-bold bg-primary/10 text-primary">
+                    {displayName.charAt(0).toUpperCase()}
+                  </AvatarFallback>
+                </Avatar>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-xl font-bold text-foreground">{displayName}</h3>
+                    {isAdmin && (
+                      <Badge className="bg-amber-500/15 text-amber-500 border border-amber-500/20 text-[10px]">
+                        Admin
+                      </Badge>
+                    )}
+                  </div>
+                  <p className="text-xs text-muted-foreground">@{username}</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">{email}</p>
+                </div>
+              </div>
+
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={() => setIsProfileModalOpen(false)}
+                className="rounded-full h-8 w-8 text-muted-foreground hover:text-foreground"
+                title="Close"
+              >
+                <X className="w-4 h-4" />
+              </Button>
+            </div>
+
+            {/* Profile Information Grid */}
+            <div className="space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="rounded-xl bg-secondary/30 p-3 border border-border/60">
+                  <span className="text-[11px] font-medium text-muted-foreground block">
+                    {t.dashboard.fullName}
+                  </span>
+                  <p className="text-sm font-semibold text-foreground mt-0.5">{displayName}</p>
+                </div>
+
+                <div className="rounded-xl bg-secondary/30 p-3 border border-border/60">
+                  <span className="text-[11px] font-medium text-muted-foreground block">
+                    {t.dashboard.username}
+                  </span>
+                  <p className="text-sm font-semibold text-foreground mt-0.5">{username}</p>
+                </div>
+              </div>
+
+              <div className="rounded-xl bg-secondary/30 p-3.5 border border-border/60 space-y-1">
+                <span className="text-[11px] font-medium text-muted-foreground block">
+                  {t.dashboard.email}
+                </span>
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-medium text-foreground">{email}</span>
+                  <span
+                    className={`inline-flex items-center gap-1 text-xs font-semibold ${
+                      isEmailVerified ? "text-emerald-500" : "text-amber-500"
+                    }`}
+                  >
+                    {isEmailVerified ? (
+                      <>
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        {t.dashboard.verified}
+                      </>
+                    ) : (
+                      t.dashboard.unverified
+                    )}
+                  </span>
+                </div>
+              </div>
+
+              <div className="rounded-xl bg-secondary/30 p-3.5 border border-border/60 space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-medium text-muted-foreground">
+                    {t.dashboard.userId}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => handleCopyText(userId, "modal-uuid")}
+                    className="h-6 px-2 text-[11px] text-primary hover:text-primary hover:bg-primary/10 gap-1"
+                  >
+                    {copiedId === "modal-uuid" ? (
+                      <>
+                        <Check className="w-3 h-3 text-emerald-500" />
+                        <span>{language === "kh" ? "បានចម្លង" : "Copied"}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3 h-3" />
+                        <span>{language === "kh" ? "ចម្លង" : "Copy"}</span>
+                      </>
+                    )}
+                  </Button>
+                </div>
+                <p className="text-xs font-mono text-foreground break-all bg-background/50 p-2 rounded-lg border border-border/40">
+                  {userId}
+                </p>
+              </div>
+
+              <div className="rounded-xl bg-secondary/30 p-3.5 border border-border/60 space-y-2">
+                <span className="text-[11px] font-medium text-muted-foreground block">
+                  {t.dashboard.roles}
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {roles.length > 0 ? (
+                    roles.map((role) => (
+                      <Badge
+                        key={role}
+                        variant="outline"
+                        className="text-xs px-2.5 py-0.5 border-border bg-card font-medium"
+                      >
+                        {role}
+                      </Badge>
+                    ))
+                  ) : (
+                    <span className="text-xs text-muted-foreground">Standard User</span>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Modal Actions */}
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-border/60">
+              <div className="flex items-center gap-2">
+                {isAdmin && (
+                  <Button asChild variant="outline" size="sm" className="rounded-xl text-xs">
+                    <Link href="/admin">
+                      <Shield className="w-3.5 h-3.5 mr-1.5 text-amber-500" />
+                      <span>{t.dashboard.goToAdmin}</span>
+                    </Link>
+                  </Button>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setIsProfileModalOpen(false)}
+                  className="rounded-xl text-xs"
+                >
+                  {t.dashboard.closeProfile}
+                </Button>
+
+                {isAuthenticated ? (
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    size="sm"
+                    onClick={() => logout()}
+                    className="rounded-xl text-xs gap-1.5"
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                    <span>{t.nav.signOut}</span>
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={login}
+                    className="rounded-xl text-xs bg-primary text-primary-foreground gap-1.5"
+                  >
+                    {t.nav.signIn}
+                  </Button>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
