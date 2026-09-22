@@ -1,4 +1,7 @@
-export type SpeechController = Pick<SpeechSynthesis, "getVoices" | "cancel" | "speak" | "addEventListener" | "removeEventListener">;
+export type SpeechController = Pick<
+  SpeechSynthesis,
+  "getVoices" | "cancel" | "speak" | "addEventListener" | "removeEventListener"
+>;
 
 type SpeakTranslationOptions = {
   text: string;
@@ -10,6 +13,33 @@ type SpeakTranslationOptions = {
   onError?: (message: string) => void;
   voiceLoadTimeoutMs?: number;
 };
+
+export function playAudioChime(): void {
+  try {
+    if (typeof window === "undefined") return;
+    const AudioContextClass =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (!AudioContextClass) return;
+    const ctx = new AudioContextClass();
+    if (ctx.state === "suspended") {
+      void ctx.resume();
+    }
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(523.25, ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(659.25, ctx.currentTime + 0.12);
+    gain.gain.setValueAtTime(0.18, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.35);
+  } catch {
+    // AudioContext blocked or not supported
+  }
+}
 
 function isKhmerVoice(voice: SpeechSynthesisVoice) {
   const label = `${voice.lang} ${voice.name}`.toLowerCase();
@@ -49,6 +79,15 @@ export async function speakTranslation({
     return "unsupported";
   }
 
+  // Ensure Chromium speechSynthesis is not stuck in suspended/paused state
+  if (typeof window !== "undefined" && "speechSynthesis" in window) {
+    try {
+      window.speechSynthesis.resume();
+    } catch {
+      // Ignored
+    }
+  }
+
   const voices = await waitForVoices(controller, voiceLoadTimeoutMs);
   if (voices.length === 0) {
     onError?.("No text-to-speech voice is available. Install a system voice and try again.");
@@ -56,7 +95,11 @@ export async function speakTranslation({
   }
 
   const khmerVoice = preferKhmer ? voices.find(isKhmerVoice) : undefined;
-  const voice = khmerVoice ?? voices.find((candidate) => candidate.lang.toLowerCase().startsWith("en")) ?? voices[0];
+  const voice =
+    khmerVoice ??
+    voices.find((candidate) => candidate.lang.toLowerCase().startsWith("en")) ??
+    voices[0];
+
   if (preferKhmer && !khmerVoice) onKhmerUnavailable?.();
 
   controller.cancel();
@@ -67,4 +110,3 @@ export async function speakTranslation({
   controller.speak(utterance);
   return "spoken";
 }
-

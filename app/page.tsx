@@ -40,6 +40,8 @@ import {
   Activity,
   Compass,
 } from "lucide-react";
+import { toast } from "sonner";
+import { speakTranslation, playAudioChime } from "@/lib/speech";
 import { useLanguage } from "@/components/language-provider";
 import { useAuth } from "@/app/auth-provider";
 
@@ -83,12 +85,37 @@ export default function LandingPage() {
     },
   ];
 
-  const handleSpeak = (text: string) => {
-    if (typeof window !== "undefined" && "speechSynthesis" in window) {
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = language === "kh" ? "km-KH" : "en-US";
-      window.speechSynthesis.speak(utterance);
+  const handleSpeak = async (khmerText: string, englishText: string) => {
+    // 1. Play immediate pleasant Web Audio chime so user hears audio feedback right away
+    playAudioChime();
+
+    // 2. Perform speech synthesis with graceful English fallback if Khmer voice pack is not installed
+    const result = await speakTranslation({
+      text: khmerText,
+      english: englishText,
+      preferKhmer: language === "kh",
+      onKhmerUnavailable: () => {
+        toast.info(
+          language === "kh"
+            ? `រកមិនឃើញសម្លេងខ្មែរលើឧបករណ៍នេះទេ។ កំពុងអានអត្ថន័យ "${englishText}"។`
+            : `Khmer voice not installed on device; speaking "${englishText}".`
+        );
+      },
+      onError: (msg) => {
+        toast.error(
+          language === "kh"
+            ? "មិនអាចចាក់សម្លេងបានទេ។ សូមពិនិត្យមើលសម្លេងឧបករណ៍របស់អ្នក។"
+            : msg
+        );
+      },
+    });
+
+    if (result === "spoken") {
+      toast.success(
+        language === "kh"
+          ? `កំពុងចាក់សម្លេង: "${khmerText}"`
+          : `Playing pronunciation for "${khmerText}"`
+      );
     }
   };
 
@@ -240,7 +267,7 @@ export default function LandingPage() {
                       <Button
                         size="sm"
                         variant="secondary"
-                        onClick={() => handleSpeak(currentSample.kh)}
+                        onClick={() => void handleSpeak(currentSample.kh, currentSample.en)}
                         className="rounded-lg text-xs gap-1.5 bg-white/20 hover:bg-white/30 text-white shadow-sm"
                       >
                         <Volume2 className="w-3.5 h-3.5" />
@@ -310,11 +337,16 @@ export default function LandingPage() {
                 </div>
 
                 <div className="pt-3 border-t border-border/60 flex items-center justify-between text-[11px] text-muted-foreground">
-                  <span className="inline-flex items-center gap-1">
-                    <Volume2 className="w-3.5 h-3.5 text-primary" />
-                    <span>{language === "kh" ? "បញ្ចេញសំឡេងច្បាស់" : "Clear Voice Output"}</span>
-                  </span>
-                  <span className="text-primary font-semibold">Web Speech API</span>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => void handleSpeak(currentSample.kh, currentSample.en)}
+                    className="h-7 text-xs gap-1.5 rounded-lg border-primary/30 text-primary hover:bg-primary/10"
+                  >
+                    <Volume2 className="w-3.5 h-3.5" />
+                    <span>{language === "kh" ? "សាកល្បងសំឡេង" : "Test Sound"}</span>
+                  </Button>
+                  <span className="text-primary font-semibold text-[10px]">Web Speech API</span>
                 </div>
               </div>
 

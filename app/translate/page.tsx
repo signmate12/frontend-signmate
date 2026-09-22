@@ -12,6 +12,7 @@ import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { Camera, ImageIcon, Video, Upload, Loader2, Copy, Check, Clock, AlertCircle, Volume2, Trash2, Sparkles } from "lucide-react";
+import { speakTranslation, playAudioChime } from "@/lib/speech";
 
 const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
@@ -49,27 +50,47 @@ export default function TranslatePage() {
     }
   };
 
-  const speakText = (text: string, lang = "en-US") => {
-    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
-      toast.error("Text-to-Speech is not supported in this browser.");
-      return;
+  const speakText = async (khmerText: string, englishText: string) => {
+    playAudioChime();
+    setIsSpeaking(true);
+    try {
+      const result = await speakTranslation({
+        text: khmerText,
+        english: englishText,
+        preferKhmer: language === "kh",
+        onKhmerUnavailable: () => {
+          toast.info(
+            language === "kh"
+              ? `រកមិនឃើញសំឡេងខ្មែរលើឧបករណ៍នេះទេ។ កំពុងអានអត្ថន័យ "${englishText}"។`
+              : `Khmer voice not installed on device; speaking "${englishText}".`
+          );
+        },
+        onError: (msg) => {
+          toast.error(msg);
+        },
+      });
+
+      if (result === "spoken") {
+        toast.success(
+          language === "kh"
+            ? `កំពុងចាក់សំឡេង: "${khmerText || englishText}"`
+            : `Playing audio for "${englishText || khmerText}"`
+        );
+      }
+    } finally {
+      setIsSpeaking(false);
     }
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = lang;
-    utterance.rate = 0.9;
-    utterance.onstart = () => setIsSpeaking(true);
-    utterance.onend = () => setIsSpeaking(false);
-    utterance.onerror = () => setIsSpeaking(false);
-    window.speechSynthesis.speak(utterance);
   };
 
   const speakSentence = () => {
     if (sentenceWords.length === 0) return;
-    const fullText = sentenceWords
-      .map((w) => (language === "kh" && w.khmer_text ? w.khmer_text : w.text))
+    const khmerSentence = sentenceWords
+      .map((w) => w.khmer_text || w.text)
       .join(" ");
-    speakText(fullText, language === "kh" ? "km-KH" : "en-US");
+    const englishSentence = sentenceWords
+      .map((w) => w.text || w.khmer_text)
+      .join(" ");
+    void speakText(khmerSentence, englishSentence);
   };
 
   const clearSentence = () => {
@@ -309,8 +330,7 @@ export default function TranslatePage() {
                         size="icon"
                         className="h-8 w-8 text-muted-foreground hover:text-primary transition-colors"
                         onClick={() => {
-                          const toSpeak = language === "kh" && prediction.khmer_text ? prediction.khmer_text : prediction.text;
-                          speakText(toSpeak, language === "kh" ? "km-KH" : "en-US");
+                          void speakText(prediction.khmer_text || prediction.text, prediction.text);
                         }}
                         title={t.translate.speak}
                       >
