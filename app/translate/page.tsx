@@ -4,6 +4,7 @@ import { useState, useRef, ChangeEvent } from "react";
 import { useAuth } from "@/app/auth-provider";
 import { useLanguage } from "@/components/language-provider";
 import { Prediction, predictMediaFile } from "@/lib/api";
+import { PredictionEventGate } from "@/lib/recognition";
 import { CameraPredictor } from "@/components/camera-predictor";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
@@ -31,6 +32,7 @@ export default function TranslatePage() {
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
+  const eventGateRef = useRef(new PredictionEventGate());
 
   const addToHistory = (result: Prediction) => {
     setHistory((prev) => {
@@ -48,6 +50,13 @@ export default function TranslatePage() {
         return [...prev, result];
       });
     }
+  };
+
+  const acceptPrediction = (result: Prediction): boolean => {
+    if (!eventGateRef.current.accept(result, Date.now())) return false;
+    setPrediction(result);
+    addToHistory(result);
+    return true;
   };
 
   const speakText = async (
@@ -105,6 +114,7 @@ export default function TranslatePage() {
   };
 
   const clearSentence = () => {
+    eventGateRef.current.reset();
     setSentenceWords([]);
     toast.info(language === "kh" ? "បានលុបប្រយោគ" : "Sentence cleared");
   };
@@ -127,8 +137,7 @@ export default function TranslatePage() {
     setUploadStatus(t.translate.uploading);
     try {
       const result = await predictMediaFile(apiUrl, file, type, fetch, token);
-      setPrediction(result);
-      addToHistory(result);
+      acceptPrediction(result);
       setUploadStatus(t.translate.complete);
       setStatus(t.translate.complete);
     } catch (error) {
@@ -208,9 +217,9 @@ export default function TranslatePage() {
                     apiUrl={apiUrl}
                     accessToken={token}
                     onPrediction={(result) => {
-                      setPrediction(result);
-                      addToHistory(result);
-                      setStatus("Live camera prediction received.");
+                      if (acceptPrediction(result)) {
+                        setStatus("Live camera prediction received.");
+                      }
                     }}
                     onStatus={setStatus}
                   />
