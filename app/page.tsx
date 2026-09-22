@@ -214,11 +214,11 @@ export default function LandingPage() {
                     </div>
                   </div>
 
-                    {/* Photo of human hands performing sign language gestures */}
+                    {/* Genuine Signing Hands Photography */}
                     <div className="relative rounded-xl overflow-hidden border border-border/80 bg-neutral-950 aspect-[16/10] sm:aspect-[16/9] shadow-inner">
                       <Image
-                        src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=1000&q=80"
-                        alt="Human hands communicating in Cambodian Sign Language"
+                        src="https://images.unsplash.com/photo-1516726817505-f5ed825624d8?auto=format&fit=crop&w=1000&q=80"
+                        alt="Close up of hands performing sign language gestures"
                         fill
                         className="object-cover opacity-90 hover:scale-105 transition-transform duration-500"
                         sizes="(max-width: 768px) 100vw, 60vw"
