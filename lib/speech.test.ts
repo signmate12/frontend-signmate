@@ -56,10 +56,11 @@ describe("speakTranslation", () => {
     expect(controller.utterances[0]).toMatchObject({ text: "Hello", lang: "en-US", voice: englishVoice });
   });
 
-  it("reports an actionable error when no voice is available", async () => {
+  it("speaks fallback utterance when voices list is empty", async () => {
     const controller = createController([]);
-    const Utterance = vi.fn() as unknown as typeof SpeechSynthesisUtterance;
-    const onError = vi.fn();
+    const Utterance = vi.fn(function (this: SpeechSynthesisUtterance, text: string) {
+      Object.assign(this, { text, lang: "", rate: 1 });
+    }) as unknown as typeof SpeechSynthesisUtterance;
 
     await speakTranslation({
       text: "ជំរាបសួរ",
@@ -67,11 +68,10 @@ describe("speakTranslation", () => {
       preferKhmer: true,
       controller,
       Utterance,
-      onError,
     });
 
-    expect(onError).toHaveBeenCalledOnce();
-    expect(controller.speak).not.toHaveBeenCalled();
+    expect(controller.cancel).toHaveBeenCalledOnce();
+    expect(controller.utterances[0]).toMatchObject({ text: "Hello", lang: "en-US" });
   });
 
   it("safely handles playAudioChime when AudioContext is undefined or present", () => {

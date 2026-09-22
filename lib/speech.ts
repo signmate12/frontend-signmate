@@ -30,8 +30,8 @@ export function playAudioChime(): void {
     osc.type = "sine";
     osc.frequency.setValueAtTime(523.25, ctx.currentTime);
     osc.frequency.exponentialRampToValueAtTime(659.25, ctx.currentTime + 0.12);
-    gain.gain.setValueAtTime(0.18, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+    gain.gain.setValueAtTime(0.25, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.35);
     osc.connect(gain);
     gain.connect(ctx.destination);
     osc.start();
@@ -41,27 +41,29 @@ export function playAudioChime(): void {
   }
 }
 
-function isKhmerVoice(voice: SpeechSynthesisVoice) {
-  const label = `${voice.lang} ${voice.name}`.toLowerCase();
-  return label.includes("km") || label.includes("khmer") || label.includes("cambodian");
+function isKhmerVoice(voice: SpeechSynthesisVoice): boolean {
+  const lang = (voice.lang || "").toLowerCase();
+  const name = (voice.name || "").toLowerCase();
+  return (
+    lang.startsWith("km") ||
+    lang.includes("khmer") ||
+    name.includes("khmer") ||
+    name.includes("cambod")
+  );
 }
 
-function waitForVoices(controller: SpeechController, timeoutMs: number) {
-  const voices = controller.getVoices();
-  if (voices.length > 0) return Promise.resolve(voices);
+function isEnglishVoice(voice: SpeechSynthesisVoice): boolean {
+  const lang = (voice.lang || "").toLowerCase();
+  const name = (voice.name || "").toLowerCase();
+  return lang.startsWith("en") || name.includes("english") || name.includes("us") || name.includes("uk");
+}
 
-  return new Promise<SpeechSynthesisVoice[]>((resolve) => {
-    let settled = false;
-    const finish = () => {
-      if (settled) return;
-      settled = true;
-      controller.removeEventListener("voiceschanged", finish);
-      resolve(controller.getVoices());
-    };
-
-    controller.addEventListener("voiceschanged", finish);
-    globalThis.setTimeout(finish, timeoutMs);
-  });
+function getSystemVoices(controller: SpeechController): SpeechSynthesisVoice[] {
+  try {
+    return controller.getVoices() || [];
+  } catch {
+    return [];
+  }
 }
 
 export async function speakTranslation({
@@ -72,7 +74,6 @@ export async function speakTranslation({
   Utterance = typeof window !== "undefined" ? window.SpeechSynthesisUtterance : undefined,
   onKhmerUnavailable,
   onError,
-  voiceLoadTimeoutMs = 1500,
 }: SpeakTranslationOptions): Promise<"spoken" | "unsupported" | "unavailable"> {
   if (!controller || !Utterance) {
     onError?.("Text-to-speech is not supported in this browser.");
@@ -80,35 +81,56 @@ export async function speakTranslation({
   }
 
   // Ensure Chromium speechSynthesis is not stuck in suspended/paused state
-  if (typeof window !== "undefined" && "speechSynthesis" in window) {
-    try {
+  try {
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
       window.speechSynthesis.resume();
-    } catch {
-      // Ignored
     }
+  } catch {
+    // Ignored
   }
 
-  const voices = await waitForVoices(controller, voiceLoadTimeoutMs);
-  if (voices.length === 0) {
-    onError?.("No text-to-speech voice is available. Install a system voice and try again.");
+  const voices = getSystemVoices(controller);
+
+  // If voices list is already populated or empty (some browsers don't load async), proceed
+  const khmerVoice = preferKhmer ? voices.find(isKhmerVoice) : undefined;
+  const englishVoice = voices.find(isEnglishVoice);
+  const voice = khmerVoice ?? englishVoice ?? voices[0];
+
+  const speechText = khmerVoice ? text : (english || text);
+
+  if (preferKhmer && !khmerVoice && english) {
+    onKhmerUnavailable?.();
+  }
+
+  try {
+    controller.cancel();
+  } catch {
+    // Ignore cancel errors
+  }
+
+  const utterance = new Utterance(speechText);
+  if (voice) {
+    utterance.voice = voice;
+    utterance.lang = voice.lang || (khmerVoice ? "km-KH" : "en-US");
+  } else {
+    utterance.lang = preferKhmer && !english ? "km-KH" : "en-US";
+  }
+
+  utterance.rate = 0.95;
+  utterance.volume = 1.0;
+
+  try {
+    controller.speak(utterance);
+    // Double-check resume for Chrome on Windows
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.resume();
+    }
+    return "spoken";
+  } catch (err) {
+    const errorMsg = err instanceof Error ? err.message : "Speech playback failed";
+    onError?.(errorMsg);
     return "unavailable";
   }
-
-  const khmerVoice = preferKhmer ? voices.find(isKhmerVoice) : undefined;
-  const voice =
-    khmerVoice ??
-    voices.find((candidate) => candidate.lang.toLowerCase().startsWith("en")) ??
-    voices[0];
-
-  if (preferKhmer && !khmerVoice) onKhmerUnavailable?.();
-
-  controller.cancel();
-  const utterance = new Utterance(khmerVoice ? text : preferKhmer ? english : text);
-  utterance.voice = voice;
-  utterance.lang = voice.lang || (khmerVoice ? "km-KH" : "en-US");
-  utterance.rate = 0.9;
-  controller.speak(utterance);
-  return "spoken";
 }
 
 export default speakTranslation;
