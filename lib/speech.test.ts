@@ -35,7 +35,7 @@ describe("speakTranslation", () => {
     expect(controller.utterances[0]).toMatchObject({ text: "ជំរាបសួរ", lang: "km-KH", voice: khmerVoice });
   });
 
-  it("speaks the English meaning and reports an informational fallback when Khmer is unavailable", async () => {
+  it("speaks the phonetic Khmer pronunciation and reports an informational fallback when Khmer voice is unavailable", async () => {
     const englishVoice = { lang: "en-US", name: "English voice" } as SpeechSynthesisVoice;
     const controller = createController([englishVoice]);
     const Utterance = vi.fn(function (this: SpeechSynthesisUtterance, text: string) {
@@ -53,7 +53,7 @@ describe("speakTranslation", () => {
     });
 
     expect(onFallback).toHaveBeenCalledOnce();
-    expect(controller.utterances[0]).toMatchObject({ text: "Hello", lang: "en-US", voice: englishVoice });
+    expect(controller.utterances[0]).toMatchObject({ text: "Jom reab sour", lang: "en-US", voice: englishVoice });
   });
 
   it("speaks fallback utterance when voices list is empty", async () => {
@@ -71,7 +71,7 @@ describe("speakTranslation", () => {
     });
 
     expect(controller.cancel).toHaveBeenCalledOnce();
-    expect(controller.utterances[0]).toMatchObject({ text: "Hello", lang: "en-US" });
+    expect(controller.utterances[0]).toMatchObject({ text: "Jom reab sour", lang: "en-US" });
   });
 
   it("speaks English directly when langMode is english", async () => {

@@ -41,6 +41,51 @@ export function playAudioChime(): void {
   }
 }
 
+const KHMER_PHONETIC_MAP: Record<string, string> = {
+  "ជំរាបសួរ": "Jom reab sour",
+  "ជម្រាបសួរ": "Jom reab sour",
+  "សួស្តី": "Sous-dey",
+  "សួស្ដី": "Sous-dey",
+  "អរគុណ": "Or-koon",
+  "អរគុណច្រើន": "Or-koon chran",
+  "សុខសប្បាយ": "Sok sabay",
+  "សុខសប្បាយទេ": "Sok sabay tey",
+  "សុំទោស": "Som toh",
+  "ជួយខ្ញុំ": "Juoy khnhom",
+  "ជួយខ្ញុំផង": "Juoy khnhom phorng",
+  "ស្រឡាញ់": "Srolanh",
+  "ស្រលាញ់": "Srolanh",
+  "បាទ": "Baht",
+  "ចាស": "Chaa",
+  "ចាស៎": "Chaa",
+  "ទេ": "Tey",
+  "លាហើយ": "Lea heuy",
+  "ជួបគ្នាថ្ងៃក្រោយ": "Juob knea thngai kraoy",
+  "ឃ្លាន": "Khlean",
+  "ហត់": "Hort",
+  "ឈឺ": "Chheu",
+  "គ្រូពេទ្យ": "Kru peyd",
+  "មន្ទីរពេទ្យ": "Mon-ti peyd",
+  "សាលារៀន": "Sala rean",
+  "ផ្ទះ": "Phteah",
+};
+
+export function toKhmerPhoneticPronunciation(khmerText: string): string {
+  const clean = khmerText.trim();
+  if (KHMER_PHONETIC_MAP[clean]) {
+    return KHMER_PHONETIC_MAP[clean];
+  }
+
+  // Check if phrase contains known phrases or signs
+  for (const [key, phonetic] of Object.entries(KHMER_PHONETIC_MAP)) {
+    if (clean.includes(key)) {
+      return clean.replaceAll(key, phonetic);
+    }
+  }
+
+  return clean;
+}
+
 function isKhmerVoice(voice: SpeechSynthesisVoice): boolean {
   const lang = (voice.lang || "").toLowerCase();
   const name = (voice.name || "").toLowerCase();
@@ -150,16 +195,18 @@ export async function speakTranslation({
         utterance.volume = 1.0;
         controller.speak(utterance);
       } else {
-        // Fallback: speak english meaning if khmer voice is absent
+        // When device has no native Khmer voice engine, speak the romanized Khmer pronunciation
+        // (e.g. "Jom reab sour" for "ជំរាបសួរ") so the user clearly hears the Khmer word spoken!
         if (english) onKhmerUnavailable?.();
-        const fallbackUtterance = new Utterance(english || text);
+        const phoneticKhmer = toKhmerPhoneticPronunciation(text);
+        const fallbackUtterance = new Utterance(phoneticKhmer || english || text);
         if (englishVoice) {
           fallbackUtterance.voice = englishVoice;
           fallbackUtterance.lang = englishVoice.lang || "en-US";
         } else {
           fallbackUtterance.lang = "en-US";
         }
-        fallbackUtterance.rate = 0.95;
+        fallbackUtterance.rate = 0.88; // Slightly deliberate pace for clear Khmer phonetics
         fallbackUtterance.volume = 1.0;
         controller.speak(fallbackUtterance);
       }
