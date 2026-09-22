@@ -312,6 +312,76 @@ export default function DashboardPage() {
       setIsSavingProfile(false);
     }
   };
+
+  // ── Authentication Gate (Guests cannot view or click dashboard content) ──
+  if (!isReady) {
+    return (
+      <div className="min-h-[calc(100vh-8rem)] flex flex-col items-center justify-center p-4">
+        <Loader2 className="w-8 h-8 text-primary animate-spin mb-3" />
+        <p className="text-xs text-muted-foreground">{t.dashboard.sessionStatus}…</p>
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return (
+      <div className="min-h-[calc(100vh-8rem)] flex items-center justify-center px-4 py-12">
+        <div className="w-full max-w-md text-center animate-in fade-in zoom-in-95 duration-200">
+          <Card className="border-border/80 bg-card/90 shadow-2xl rounded-3xl p-8 backdrop-blur-xl relative overflow-hidden">
+            <div className="absolute top-0 right-0 -mr-12 -mt-12 w-48 h-48 bg-primary/10 rounded-full blur-3xl pointer-events-none" />
+
+            <div className="w-16 h-16 rounded-2xl bg-primary/10 text-primary flex items-center justify-center mx-auto mb-6 shadow-sm border border-primary/20">
+              <Shield className="w-8 h-8" />
+            </div>
+
+            <h2 className="text-2xl font-bold tracking-tight text-foreground mb-2">
+              {t.dashboard.authRequiredTitle}
+            </h2>
+            <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed mb-6">
+              {t.dashboard.authRequiredDesc}
+            </p>
+
+            <div className="rounded-2xl bg-secondary/40 border border-border/60 p-4 mb-6 text-left space-y-2.5 text-xs">
+              <div className="flex items-center gap-2.5 text-foreground font-medium">
+                <CheckCircle2 className="w-4 h-4 text-primary shrink-0" />
+                <span>{language === "kh" ? "ប្រវត្តិនៃការសន្ទនាផ្ទាល់ខ្លួន" : "Personal conversation history"}</span>
+              </div>
+              <div className="flex items-center gap-2.5 text-foreground font-medium">
+                <CheckCircle2 className="w-4 h-4 text-primary shrink-0" />
+                <span>{language === "kh" ? "វាក្យសព្ទសញ្ញាដែលបានរក្សាទុក" : "Saved Cambodian sign vocabulary"}</span>
+              </div>
+              <div className="flex items-center gap-2.5 text-foreground font-medium">
+                <CheckCircle2 className="w-4 h-4 text-primary shrink-0" />
+                <span>{language === "kh" ? "ព័ត៌មានគណនី និងប្រវត្តិរូបផ្ទាល់ខ្លួន" : "Account identity & verified profile"}</span>
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-3">
+              <Button
+                onClick={login}
+                size="lg"
+                className="w-full h-12 rounded-xl bg-primary text-primary-foreground font-semibold shadow-md shadow-primary/20 hover:opacity-95"
+              >
+                <Key className="w-4 h-4 mr-2" />
+                <span>{t.nav.signIn}</span>
+              </Button>
+              <Button
+                asChild
+                variant="outline"
+                size="lg"
+                className="w-full h-12 rounded-xl border-border hover:bg-secondary text-xs sm:text-sm font-medium"
+              >
+                <Link href="/">
+                  {t.dashboard.returnHome}
+                </Link>
+              </Button>
+            </div>
+          </Card>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="container mx-auto px-4 py-8 max-w-7xl space-y-8 animate-in">
       {/* ── 1. Top Welcome & Identity Banner ── */}
@@ -402,15 +472,9 @@ export default function DashboardPage() {
               </h1>
 
               <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm text-muted-foreground">
-                {isAuthenticated ? (
-                  <>
-                    <span className="font-medium text-foreground">@{username}</span>
-                    <span>·</span>
-                    <span>{email}</span>
-                  </>
-                ) : (
-                  <span>{t.dashboard.welcomeSub}</span>
-                )}
+                <span className="font-medium text-foreground">@{username}</span>
+                <span>·</span>
+                <span>{email}</span>
               </div>
             </div>
           </div>
@@ -439,16 +503,6 @@ export default function DashboardPage() {
                 <ArrowRight className="w-4 h-4 ml-0.5" />
               </Link>
             </Button>
-
-            {!isAuthenticated && (
-              <Button
-                onClick={login}
-                size="lg"
-                className="rounded-xl bg-secondary text-foreground hover:bg-secondary/80 w-full sm:w-auto font-medium"
-              >
-                {t.nav.signIn}
-              </Button>
-            )}
           </div>
         </div>
       </div>
@@ -799,123 +853,95 @@ export default function DashboardPage() {
                     {t.dashboard.profileTitle}
                   </CardTitle>
                 </div>
-                {isAuthenticated && (
-                  <Badge variant="outline" className="text-[11px] text-emerald-500 border-emerald-500/30">
-                    {t.dashboard.accountActive}
-                  </Badge>
-                )}
+                <Badge variant="outline" className="text-[11px] text-emerald-500 border-emerald-500/30">
+                  {t.dashboard.accountActive}
+                </Badge>
               </div>
               <CardDescription className="text-xs">
-                {isAuthenticated ? t.dashboard.profileSubtitle : t.dashboard.signInDesc}
+                {t.dashboard.profileSubtitle}
               </CardDescription>
             </CardHeader>
 
             <CardContent className="pt-4 space-y-4">
-              {isAuthenticated ? (
-                <>
-                  {/* Avatar & Summary */}
-                  <div className="flex items-center gap-3.5">
-                    <Avatar className="h-12 w-12 rounded-xl border border-primary/30">
-                      <AvatarImage src={profileImageUrl} />
-                      <AvatarFallback className="text-sm font-bold bg-primary/10 text-primary">
-                        {displayName.charAt(0).toUpperCase()}
-                      </AvatarFallback>
-                    </Avatar>
-                    <div className="min-w-0 flex-1">
-                      <h4 className="text-sm font-bold text-foreground truncate">{displayName}</h4>
-                      <p className="text-xs text-muted-foreground truncate">@{username}</p>
-                      <p className="text-[11px] text-muted-foreground truncate">{email}</p>
-                    </div>
-                  </div>
-
-                  {/* Account Metadata Fields */}
-                  <div className="rounded-xl bg-secondary/30 border border-border/60 p-3 space-y-2 text-xs">
-                    <div className="flex items-center justify-between">
-                      <span className="text-muted-foreground">{t.dashboard.email}</span>
-                      <span className="inline-flex items-center gap-1 font-medium">
-                        {isEmailVerified ? (
-                          <span className="text-emerald-500 flex items-center gap-1">
-                            <CheckCircle2 className="w-3 h-3" />
-                            {t.dashboard.verified}
-                          </span>
-                        ) : (
-                          <span className="text-amber-500">{t.dashboard.unverified}</span>
-                        )}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center justify-between">
-                      <span className="text-muted-foreground">{t.dashboard.roles}</span>
-                      <div className="flex flex-wrap gap-1 justify-end max-w-[65%]">
-                        {roles.length > 0 ? (
-                          roles.slice(0, 3).map((r) => (
-                            <Badge key={r} variant="secondary" className="text-[10px] px-1.5 py-0">
-                              {r}
-                            </Badge>
-                          ))
-                        ) : (
-                          <span className="text-muted-foreground">Standard User</span>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="flex items-center justify-between pt-1 border-t border-border/40">
-                      <span className="text-muted-foreground">{t.dashboard.userId}</span>
-                      <div className="flex items-center gap-1">
-                        <code className="text-[10px] font-mono text-muted-foreground">
-                          {userId.slice(0, 8)}...
-                        </code>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-6 w-6 text-muted-foreground hover:text-foreground"
-                          onClick={() => handleCopyText(userId, "user-id-short")}
-                          title="Copy User UUID"
-                        >
-                          {copiedId === "user-id-short" ? (
-                            <Check className="w-3 h-3 text-emerald-500" />
-                          ) : (
-                            <Copy className="w-3 h-3" />
-                          )}
-                        </Button>
-                      </div>
-                    </div>
-                  </div>
-
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setIsProfileModalOpen(true)}
-                    className="w-full text-xs font-semibold rounded-xl border-primary/30 text-primary hover:bg-primary/10"
-                  >
-                    <User className="w-3.5 h-3.5 mr-1.5" />
-                    {t.dashboard.viewProfile}
-                  </Button>
-                </>
-              ) : (
-                /* Guest Mode Prompt */
-                <div className="space-y-3 text-center py-2">
-                  <div className="w-10 h-10 rounded-full bg-primary/10 text-primary flex items-center justify-center mx-auto">
-                    <User className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h4 className="text-sm font-bold text-foreground">
-                      {t.dashboard.signInPrompt}
-                    </h4>
-                    <p className="text-xs text-muted-foreground mt-1">
-                      {t.dashboard.signInDesc}
-                    </p>
-                  </div>
-                  <Button
-                    onClick={login}
-                    size="sm"
-                    className="w-full text-xs font-semibold rounded-xl bg-primary text-primary-foreground hover:opacity-90"
-                  >
-                    {t.nav.signIn}
-                  </Button>
+              {/* Avatar & Summary */}
+              <div className="flex items-center gap-3.5">
+                <Avatar className="h-12 w-12 rounded-xl border border-primary/30">
+                  <AvatarImage src={profileImageUrl} />
+                  <AvatarFallback className="text-sm font-bold bg-primary/10 text-primary">
+                    {displayName.charAt(0).toUpperCase()}
+                  </AvatarFallback>
+                </Avatar>
+                <div className="min-w-0 flex-1">
+                  <h4 className="text-sm font-bold text-foreground truncate">{displayName}</h4>
+                  <p className="text-xs text-muted-foreground truncate">@{username}</p>
+                  <p className="text-[11px] text-muted-foreground truncate">{email}</p>
                 </div>
-              )}
+              </div>
+
+              {/* Account Metadata Fields */}
+              <div className="rounded-xl bg-secondary/30 border border-border/60 p-3 space-y-2 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground">{t.dashboard.email}</span>
+                  <span className="inline-flex items-center gap-1 font-medium">
+                    {isEmailVerified ? (
+                      <span className="text-emerald-500 flex items-center gap-1">
+                        <CheckCircle2 className="w-3 h-3" />
+                        {t.dashboard.verified}
+                      </span>
+                    ) : (
+                      <span className="text-amber-500">{t.dashboard.unverified}</span>
+                    )}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground">{t.dashboard.roles}</span>
+                  <div className="flex flex-wrap gap-1 justify-end max-w-[65%]">
+                    {roles.length > 0 ? (
+                      roles.slice(0, 3).map((r) => (
+                        <Badge key={r} variant="secondary" className="text-[10px] px-1.5 py-0">
+                          {r}
+                        </Badge>
+                      ))
+                    ) : (
+                      <span className="text-muted-foreground">Standard User</span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between pt-1 border-t border-border/40">
+                  <span className="text-muted-foreground">{t.dashboard.userId}</span>
+                  <div className="flex items-center gap-1">
+                    <code className="text-[10px] font-mono text-muted-foreground">
+                      {userId.slice(0, 8)}...
+                    </code>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-6 w-6 text-muted-foreground hover:text-foreground"
+                      onClick={() => handleCopyText(userId, "user-id-short")}
+                      title="Copy User UUID"
+                    >
+                      {copiedId === "user-id-short" ? (
+                        <Check className="w-3 h-3 text-emerald-500" />
+                      ) : (
+                        <Copy className="w-3 h-3" />
+                      )}
+                    </Button>
+                  </div>
+                </div>
+              </div>
+
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setIsProfileModalOpen(true)}
+                className="w-full text-xs font-semibold rounded-xl border-primary/30 text-primary hover:bg-primary/10"
+              >
+                <User className="w-3.5 h-3.5 mr-1.5" />
+                {t.dashboard.viewProfile}
+              </Button>
             </CardContent>
           </Card>
 

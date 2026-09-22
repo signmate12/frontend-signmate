@@ -75,6 +75,9 @@ export interface Translations {
     sessionStatus: string;
     signInPrompt: string;
     signInDesc: string;
+    authRequiredTitle: string;
+    authRequiredDesc: string;
+    returnHome: string;
   };
   hero: {
     badge: string;
@@ -357,6 +360,9 @@ export const translations: Record<Language, Translations> = {
       sessionStatus: "Active Session",
       signInPrompt: "Sign In to Connect",
       signInDesc: "Log in with Keycloak to view your personal conversation history and profile.",
+      authRequiredTitle: "Sign In Required to Access Dashboard",
+      authRequiredDesc: "Please sign in with your account to access your personal dashboard, communication history, saved signs, and profile.",
+      returnHome: "Return to Home",
     },
     hero: {
       badge: "Person-to-Person Communication · Khmer Sign Language",
@@ -642,6 +648,9 @@ export const translations: Record<Language, Translations> = {
       sessionStatus: "សម័យប្រជុំមានសុពលភាព",
       signInPrompt: "ចូលគណនីដើម្បីមើលប្រវត្តិរូប",
       signInDesc: "ចូលប្រើជាមួយ Keycloak ដើម្បីមើលព័ត៌មានផ្ទាល់ខ្លួន និងស្ថិតិបកប្រែ។",
+      authRequiredTitle: "តម្រូវឱ្យចូលគណនីដើម្បីប្រើប្រាស់ផ្ទាំងគ្រប់គ្រង",
+      authRequiredDesc: "សូមចូលគណនីរបស់អ្នក ដើម្បីចូលមើលផ្ទាំងគ្រប់គ្រងផ្ទាល់ខ្លួន ប្រវត្តិនៃការសន្ទនា វាក្យសព្ទដែលបានរក្សាទុក និងព័ត៌មានគណនី។",
+      returnHome: "ត្រឡប់ទៅទំព័រដើម",
     },
     hero: {
       badge: "ភាសាសញ្ញាខ្មែរ · ស្ពានភ្ជាប់ទំនាក់ទំនងមនុស្ស",
