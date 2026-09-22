@@ -248,17 +248,35 @@ export default function LandingPage() {
                       </div>
                     </div>
 
-                    {/* Genuine Hand Gesture with 21-point MediaPipe Skeleton */}
-                    <div className="relative rounded-xl overflow-hidden border border-border/80 bg-slate-950 aspect-[16/10] shadow-inner flex items-center justify-center">
-                      <Image
-                        src="/demo-hand-landmarks.png"
-                        alt="Authentic hand gesture capture with 21 MediaPipe landmark points"
-                        fill
-                        className="object-cover object-center scale-[1.18] hover:scale-[1.22] transition-transform duration-500"
-                        sizes="(max-width: 768px) 100vw, 45vw"
-                        priority
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-neutral-950/85 via-transparent to-neutral-950/20 pointer-events-none" />
+                    {/* 3D Glowing Holographic Hand Landmark Projection (Matching user hologram video) */}
+                    <div className="relative rounded-xl overflow-hidden border border-emerald-500/30 bg-black aspect-[16/10] shadow-inner flex items-center justify-center group">
+                      <video
+                        autoPlay
+                        loop
+                        muted
+                        playsInline
+                        className="w-full h-full object-cover object-center scale-105"
+                      >
+                        <source src="/hologram-hand.mp4" type="video/mp4" />
+                        <img
+                          src="/demo-hand-landmarks.png"
+                          alt="3D Holographic Hand Projection"
+                          className="w-full h-full object-cover"
+                        />
+                      </video>
+
+                      {/* Hologram Depth & Cyber Scanline Overlays */}
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-transparent to-black/20 pointer-events-none" />
+                      <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(16,185,129,0.14)_0%,transparent_75%)] pointer-events-none" />
+                      <div className="absolute inset-0 pointer-events-none opacity-20 bg-[linear-gradient(rgba(16,185,129,0.25)_1px,transparent_1px)] bg-[size:100%_4px]" />
+
+                      {/* Cyber Hologram Status Badge */}
+                      <div className="absolute top-2.5 left-2.5 pointer-events-none flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-black/60 border border-emerald-500/30 backdrop-blur-md">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                        <span className="font-mono text-[9px] text-emerald-400 font-semibold tracking-wider uppercase">
+                          HOLO-PROJECTION 3D
+                        </span>
+                      </div>
 
                       {/* Detected Subtitle Pill with Instant Audio Player */}
                       <div className="absolute bottom-2.5 left-2.5 right-2.5 bg-neutral-900/90 backdrop-blur-md p-2.5 sm:p-3 rounded-xl border border-white/10 text-white flex items-center justify-between shadow-lg">
@@ -802,15 +820,23 @@ export default function LandingPage() {
             </div>
 
             {/* Modal Gesture Visual Area */}
-            <div className="relative aspect-[16/10] sm:aspect-[16/9] w-full bg-slate-950 flex items-center justify-center overflow-hidden">
-              <Image
-                src="/demo-hand-landmarks.png"
-                alt="Full Screen MediaPipe Gesture Capture"
-                fill
-                className="object-contain scale-105"
-                priority
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-neutral-950/80 via-transparent to-neutral-950/20 pointer-events-none" />
+            <div className="relative aspect-[16/10] sm:aspect-[16/9] w-full bg-black flex items-center justify-center overflow-hidden">
+              <video
+                autoPlay
+                loop
+                muted
+                playsInline
+                className="w-full h-full object-contain scale-100"
+              >
+                <source src="/hologram-hand.mp4" type="video/mp4" />
+                <img
+                  src="/demo-hand-landmarks.png"
+                  alt="Full Screen MediaPipe Gesture Capture"
+                  className="w-full h-full object-contain"
+                />
+              </video>
+              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/20 pointer-events-none" />
+              <div className="absolute inset-0 pointer-events-none opacity-20 bg-[linear-gradient(rgba(16,185,129,0.25)_1px,transparent_1px)] bg-[size:100%_4px]" />
 
               {/* Subtitle floating pill */}
               <div className="absolute bottom-4 left-4 right-4 bg-neutral-900/90 backdrop-blur-md p-4 rounded-xl border border-white/10 text-white flex items-center justify-between shadow-2xl">
