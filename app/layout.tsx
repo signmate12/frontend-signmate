@@ -1,7 +1,15 @@
 import type { Metadata } from "next";
+import { Kantumruy_Pro } from "next/font/google";
 import "./globals.css";
 import { Providers } from "@/components/providers";
 import { Navbar } from "@/components/navbar";
+
+const kantumruyPro = Kantumruy_Pro({
+  subsets: ["khmer", "latin"],
+  weight: ["300", "400", "500", "600", "700"],
+  variable: "--font-kantumruy",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: "SignMate | Khmer Sign Language Translation",
@@ -41,11 +49,11 @@ const themeScript = `
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" suppressHydrationWarning className="dark">
+    <html lang="en" suppressHydrationWarning className={`dark ${kantumruyPro.variable}`}>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
-      <body>
+      <body className={kantumruyPro.className}>
         <Providers>
           <Navbar />
           <main className="min-h-screen pt-16">

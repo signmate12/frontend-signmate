@@ -3,7 +3,7 @@
 
 /* ── SignMate design tokens ── */
 @theme inline {
-  --font-sans: "Kantumruy Pro", sans-serif;
+  --font-sans: var(--font-kantumruy), "Kantumruy Pro", system-ui, -apple-system, sans-serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -94,7 +94,7 @@ html {
 
 body {
   @apply bg-background text-foreground antialiased;
-  font-family: "Kantumruy Pro", system-ui, -apple-system, sans-serif;
+  font-family: var(--font-kantumruy), "Kantumruy Pro", system-ui, -apple-system, sans-serif;
   margin: 0;
   transition: background-color 0.25s ease, color 0.25s ease;
 }

@@ -214,17 +214,17 @@ export default function LandingPage() {
                     </div>
                   </div>
 
-                  {/* Photo with glowing hand landmarks */}
-                  <div className="relative rounded-xl overflow-hidden border border-border/80 bg-neutral-950 aspect-[16/10] sm:aspect-[16/9] shadow-inner">
-                    <Image
-                      src="https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=900&q=80"
-                      alt="Communicator signing Cambodian Sign Language"
-                      fill
-                      className="object-cover opacity-85 hover:scale-105 transition-transform duration-500"
-                      sizes="(max-width: 768px) 100vw, 60vw"
-                      priority
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-neutral-950/90 via-neutral-950/25 to-transparent pointer-events-none" />
+                    {/* Photo of human hands performing sign language gestures */}
+                    <div className="relative rounded-xl overflow-hidden border border-border/80 bg-neutral-950 aspect-[16/10] sm:aspect-[16/9] shadow-inner">
+                      <Image
+                        src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=1000&q=80"
+                        alt="Human hands communicating in Cambodian Sign Language"
+                        fill
+                        className="object-cover opacity-90 hover:scale-105 transition-transform duration-500"
+                        sizes="(max-width: 768px) 100vw, 60vw"
+                        priority
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-neutral-950/90 via-neutral-950/20 to-transparent pointer-events-none" />
 
                     {/* MediaPipe Hand Skeleton Overlay Graphic */}
                     <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
