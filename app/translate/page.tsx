@@ -3,7 +3,7 @@
 import { useState, useRef, ChangeEvent } from "react";
 import { useAuth } from "@/app/auth-provider";
 import { useLanguage } from "@/components/language-provider";
-import { Prediction } from "@/lib/api";
+import { Prediction, predictMediaFile } from "@/lib/api";
 import { CameraPredictor } from "@/components/camera-predictor";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
@@ -110,27 +110,12 @@ export default function TranslatePage() {
     }
   };
 
-  async function handleFileUpload(file: File, endpoint: string) {
+  async function handleFileUpload(file: File, type: "image" | "video") {
     if (!token) return;
     setIsUploading(true);
     setUploadStatus(t.translate.uploading);
     try {
-      const formData = new FormData();
-      formData.append("file", file);
-      const response = await fetch(`${apiUrl}${endpoint}`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}` },
-        body: formData,
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.detail || "Upload failed");
-      const result: Prediction = {
-        text: data.data.text,
-        khmer_text: data.data.khmer_text || "",
-        category: data.data.category || "",
-        confidence: data.data.confidence,
-        model: data.data.model || "signmate-v1",
-      };
+      const result = await predictMediaFile(apiUrl, file, type, fetch, token);
       setPrediction(result);
       addToHistory(result);
       setUploadStatus(t.translate.complete);
@@ -147,13 +132,13 @@ export default function TranslatePage() {
 
   const onImageUpload = (e: ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
-      handleFileUpload(e.target.files[0], "/api/v1/predictions/image");
+      handleFileUpload(e.target.files[0], "image");
     }
   };
 
   const onVideoUpload = (e: ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
-      handleFileUpload(e.target.files[0], "/api/v1/predictions/video");
+      handleFileUpload(e.target.files[0], "video");
     }
   };
 

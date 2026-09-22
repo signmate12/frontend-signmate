@@ -43,6 +43,7 @@ import { toast } from "sonner";
 import { useAuth } from "@/app/auth-provider";
 import { updateMyProfile } from "@/lib/profile";
 import { speakTranslation } from "@/lib/speech";
+import { checkHealth, getActiveModel, type ActiveModelInfo } from "@/lib/api";
 import { useLanguage } from "@/components/language-provider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
@@ -155,6 +156,7 @@ export default function DashboardPage() {
   const { language, t } = useLanguage();
 
   const [isApiHealthy, setIsApiHealthy] = useState<boolean | null>(null);
+  const [activeModel, setActiveModel] = useState<ActiveModelInfo | null>(null);
   const [history, setHistory] = useState<HistoryItem[]>(DEFAULT_HISTORY);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
@@ -175,22 +177,28 @@ export default function DashboardPage() {
     }
   }, []);
 
-  // Check backend health
+  // Check backend health & active AI model info via API endpoints
   useEffect(() => {
     let mounted = true;
-    const checkApi = async () => {
-      try {
-        const res = await fetch(`${apiUrl}/api/v1/health`, { cache: "no-store" });
-        if (mounted) setIsApiHealthy(res.ok);
-      } catch {
-        if (mounted) setIsApiHealthy(false);
+    const loadDiagnostics = async () => {
+      const healthy = await checkHealth(apiUrl);
+      if (!mounted) return;
+      setIsApiHealthy(healthy);
+
+      if (healthy && token) {
+        try {
+          const modelData = await getActiveModel(apiUrl, fetch, token);
+          if (mounted) setActiveModel(modelData);
+        } catch {
+          // Model info is optional diagnostic metadata
+        }
       }
     };
-    checkApi();
+    void loadDiagnostics();
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [token]);
 
   // Keyboard shortcut (ESC) to close profile modal
   useEffect(() => {
@@ -990,15 +998,21 @@ export default function DashboardPage() {
               <div className="p-3 rounded-xl bg-muted/30 border border-border/60 space-y-2">
                 <div className="flex items-center justify-between text-xs font-medium">
                   <span className="text-muted-foreground">{t.dashboard.modelEngine}</span>
-                  <span className="text-emerald-500 font-semibold">Active · WASM</span>
+                  <span className="text-emerald-500 font-semibold">
+                    {activeModel ? `${activeModel.model_version} · Active` : "Active · WASM"}
+                  </span>
                 </div>
                 <div className="flex items-center justify-between text-xs text-muted-foreground">
-                  <span>Hand Tracking</span>
-                  <span className="font-medium text-foreground">21 Landmarks / 60 FPS</span>
+                  <span>{language === "kh" ? "កាយវិការដែលស្គាល់" : "Recognized Vocabulary"}</span>
+                  <span className="font-medium text-foreground">
+                    {activeModel?.num_classes ? `${activeModel.num_classes} signs` : "21 Landmarks / 60 FPS"}
+                  </span>
                 </div>
                 <div className="flex items-center justify-between text-xs text-muted-foreground">
                   <span>Inference Mode</span>
-                  <span className="font-medium text-foreground">Client-Side Accelerated</span>
+                  <span className="font-medium text-foreground">
+                    {activeModel?.frame_window ? `${activeModel.frame_window}-frame temporal window` : "Client-Side Accelerated"}
+                  </span>
                 </div>
               </div>
 
