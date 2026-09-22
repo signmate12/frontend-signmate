@@ -1,3 +1,5 @@
+import type { RecognitionRules } from "./recognition";
+
 export type Prediction = {
   text: string;
   khmer_text?: string;
@@ -7,6 +9,25 @@ export type Prediction = {
 };
 
 type Fetcher = typeof fetch;
+export async function getRecognitionRules(
+  baseUrl: string,
+  fetcher: Fetcher = fetch,
+  accessToken?: string,
+): Promise<RecognitionRules> {
+  const headers: HeadersInit = {};
+  if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+  const response = await fetcher(`${baseUrl.replace(/\/$/, "")}/api/v1/predictions/rules`, {
+    method: "GET",
+    headers,
+  });
+
+  const payload = (await response.json()) as { data?: RecognitionRules; detail?: string };
+  if (!response.ok) {
+    throw new Error(payload.detail || "Recognition rules request failed");
+  }
+  if (!payload.data) throw new Error("Recognition rules response is invalid");
+  return payload.data;
+}
 
 export async function predictLandmarks(
   baseUrl: string,

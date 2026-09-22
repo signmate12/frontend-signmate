@@ -5,8 +5,9 @@ import { FilesetResolver, HandLandmarker } from "@mediapipe/tasks-vision";
 import { Camera, Loader2, StopCircle, Play, AlertCircle, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 
-import { predictLandmarks, type Prediction } from "@/lib/api";
+import { getRecognitionRules, predictLandmarks, type Prediction } from "@/lib/api";
 import { buildPredictionSequence, type DetectedHand } from "@/lib/camera";
+import { GestureTransitionTracker, type RecognitionRules } from "@/lib/recognition";
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/components/language-provider";
 
@@ -17,7 +18,6 @@ type Props = {
   onStatus: (status: string) => void;
 };
 
-const MIN_REQUEST_INTERVAL = 800;
 const MODEL_URL =
   "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
 const LOCAL_WASM_PATH = "/mediapipe/wasm";
@@ -36,6 +36,8 @@ export function CameraPredictor({
   const frameRef = useRef<number | null>(null);
   const lastRequestRef = useRef(0);
   const requestingRef = useRef(false);
+  const rulesRef = useRef<RecognitionRules | null>(null);
+  const trackerRef = useRef<GestureTransitionTracker | null>(null);
 
   const [running, setRunning] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -51,6 +53,8 @@ export function CameraPredictor({
     if (videoRef.current) videoRef.current.srcObject = null;
     landmarkerRef.current?.close();
     landmarkerRef.current = null;
+    trackerRef.current?.reset();
+    rulesRef.current = null;
     setRunning(false);
     onStatus(language === "kh" ? "កាមេរ៉ាត្រូវបានបញ្ឈប់។" : "Camera stopped.");
   }
@@ -61,6 +65,10 @@ export function CameraPredictor({
     onStatus(language === "kh" ? "កំពុងស្នើសុំការអនុញ្ញាតកាមេរ៉ា…" : "Requesting camera permission…");
 
     try {
+      const rules = await getRecognitionRules(apiUrl, fetch, accessToken);
+      rulesRef.current = rules;
+      trackerRef.current = new GestureTransitionTracker(rules);
+
       // 1. Check browser mediaDevices support
       if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
         throw new Error(
@@ -173,8 +181,10 @@ export function CameraPredictor({
   function processFrame() {
     const video = videoRef.current;
     const landmarker = landmarkerRef.current;
+    const rules = rulesRef.current;
+    const tracker = trackerRef.current;
 
-    if (!video || !landmarker || video.readyState < 2) {
+    if (!video || !landmarker || !rules || !tracker || video.readyState < 2) {
       frameRef.current = requestAnimationFrame(processFrame);
       return;
     }
@@ -187,15 +197,18 @@ export function CameraPredictor({
       }));
 
       const now = Date.now();
+      tracker.observeHandPresence(hands.length > 0, now);
       if (
         hands.length &&
         !requestingRef.current &&
-        now - lastRequestRef.current >= MIN_REQUEST_INTERVAL
+        now - lastRequestRef.current >= rules.request_interval_ms
       ) {
         requestingRef.current = true;
         lastRequestRef.current = now;
         predictLandmarks(apiUrl, buildPredictionSequence(hands), fetch, accessToken)
-          .then(onPrediction)
+          .then((result) =>
+            tracker.accept(result, Date.now()) && onPrediction(result)
+          )
           .catch((error) =>
             onStatus(
               error instanceof Error ? error.message : "Prediction request failed"
