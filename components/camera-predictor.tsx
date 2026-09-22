@@ -230,27 +230,34 @@ export function CameraPredictor({
   return (
     <div className="space-y-4">
       {/* Video preview container */}
-      <div className="relative overflow-hidden rounded-2xl border border-border bg-black/40 min-h-[360px] sm:min-h-[420px] flex items-center justify-center shadow-inner">
+      <div className="relative overflow-hidden rounded-2xl border border-border bg-neutral-950 min-h-[360px] sm:min-h-[440px] aspect-video w-full flex items-center justify-center shadow-md">
         <video
           ref={videoRef}
-          className="camera-preview w-full h-full min-h-[360px] sm:min-h-[420px] object-cover"
+          className="camera-preview w-full h-full object-cover"
           muted
           playsInline
         />
 
         {/* Idle prompt state */}
         {!running && !errorMessage && !loading && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 text-muted-foreground p-6 text-center">
-            <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center text-primary">
-              <Camera className="h-8 w-8" />
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-gradient-to-b from-neutral-900/90 via-neutral-950/95 to-neutral-950 p-6 text-center z-10 select-none">
+            {/* Ambient inner glow */}
+            <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(21,128,61,0.15)_0%,transparent_70%)] pointer-events-none" />
+
+            <div className="relative z-10 w-20 h-20 rounded-2xl bg-primary/15 border border-primary/30 flex items-center justify-center text-primary shadow-lg shadow-primary/10">
+              <Camera className="h-10 w-10 text-emerald-400" />
             </div>
-            <div className="max-w-sm">
-              <p className="text-base font-semibold text-foreground mb-1">
+            <div className="relative z-10 max-w-sm">
+              <p className="text-lg font-bold text-white mb-1.5">
                 {t.translate.tabCamera}
               </p>
-              <p className="text-sm text-muted-foreground">
+              <p className="text-xs sm:text-sm text-neutral-300 leading-relaxed">
                 {t.translate.cameraPrompt}
               </p>
+            </div>
+            <div className="relative z-10 inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] text-neutral-300 backdrop-blur-sm mt-1">
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+              <span>{language === "kh" ? "ត្រៀមស្គាល់កាយវិការដៃ ២១ ចំណុច" : "Ready for 21 Hand Landmarks"}</span>
             </div>
           </div>
         )}
