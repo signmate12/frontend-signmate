@@ -216,6 +216,7 @@ export default function TranslatePage() {
                   <CameraPredictor
                     apiUrl={apiUrl}
                     accessToken={token}
+                    eventGate={eventGateRef.current}
                     onPrediction={(result) => {
                       if (acceptPrediction(result)) {
                         setStatus("Live camera prediction received.");

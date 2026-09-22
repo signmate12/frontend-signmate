@@ -7,13 +7,14 @@ import { toast } from "sonner";
 
 import { getRecognitionRules, predictLandmarks, type Prediction } from "@/lib/api";
 import { buildPredictionSequence, type DetectedHand } from "@/lib/camera";
-import { GestureTransitionTracker, type RecognitionRules } from "@/lib/recognition";
+import { PredictionEventGate, type RecognitionRules } from "@/lib/recognition";
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/components/language-provider";
 
 type Props = {
   apiUrl: string;
   accessToken: string;
+  eventGate: PredictionEventGate;
   onPrediction: (prediction: Prediction) => void;
   onStatus: (status: string) => void;
 };
@@ -27,6 +28,7 @@ const CDN_WASM_URL =
 export function CameraPredictor({
   apiUrl,
   accessToken,
+  eventGate,
   onPrediction,
   onStatus,
 }: Props) {
@@ -37,7 +39,7 @@ export function CameraPredictor({
   const lastRequestRef = useRef(0);
   const requestingRef = useRef(false);
   const rulesRef = useRef<RecognitionRules | null>(null);
-  const trackerRef = useRef<GestureTransitionTracker | null>(null);
+
 
   const [running, setRunning] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -53,7 +55,7 @@ export function CameraPredictor({
     if (videoRef.current) videoRef.current.srcObject = null;
     landmarkerRef.current?.close();
     landmarkerRef.current = null;
-    trackerRef.current?.reset();
+    eventGate.reset();
     rulesRef.current = null;
     setRunning(false);
     onStatus(language === "kh" ? "កាមេរ៉ាត្រូវបានបញ្ឈប់។" : "Camera stopped.");
@@ -67,7 +69,8 @@ export function CameraPredictor({
     try {
       const rules = await getRecognitionRules(apiUrl, fetch, accessToken);
       rulesRef.current = rules;
-      trackerRef.current = new GestureTransitionTracker(rules);
+      eventGate.updateRules(rules);
+      eventGate.reset();
 
       // 1. Check browser mediaDevices support
       if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
@@ -182,9 +185,9 @@ export function CameraPredictor({
     const video = videoRef.current;
     const landmarker = landmarkerRef.current;
     const rules = rulesRef.current;
-    const tracker = trackerRef.current;
 
-    if (!video || !landmarker || !rules || !tracker || video.readyState < 2) {
+
+    if (!video || !landmarker || !rules || video.readyState < 2) {
       frameRef.current = requestAnimationFrame(processFrame);
       return;
     }
@@ -197,7 +200,7 @@ export function CameraPredictor({
       }));
 
       const now = Date.now();
-      tracker.observeHandPresence(hands.length > 0, now);
+      eventGate.observeHandPresence(hands.length > 0, now);
       if (
         hands.length &&
         !requestingRef.current &&
@@ -207,7 +210,7 @@ export function CameraPredictor({
         lastRequestRef.current = now;
         predictLandmarks(apiUrl, buildPredictionSequence(hands), fetch, accessToken)
           .then((result) =>
-            tracker.accept(result, Date.now()) && onPrediction(result)
+            onPrediction(result)
           )
           .catch((error) =>
             onStatus(
