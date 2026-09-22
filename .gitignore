@@ -23,6 +23,10 @@ coverage/
 *.pt
 *.pth
 *.bin
+*.svg
+*.ico
+*.wasm
+public/mediapipe/
 .idea/
 .vscode/
 *.swp
