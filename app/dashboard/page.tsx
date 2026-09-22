@@ -243,13 +243,27 @@ export default function DashboardPage() {
     setTimeout(() => setCopiedId(null), 2000);
   };
 
-  const handleSpeakText = async (text: string, english: string) => {
+  const handleSpeakText = async (
+    text: string,
+    english: string,
+    mode: "khmer" | "english" | "both" = language === "kh" ? "khmer" : "english"
+  ) => {
     await speakTranslation({
       text,
       english,
-      preferKhmer: language === "kh",
-      onKhmerUnavailable: () => toast.info(language === "kh" ? "រកមិនឃើញសម្លេងខ្មែរ។ កំពុងអានអត្ថន័យជាភាសាអង់គ្លេស។" : "A Khmer voice is unavailable, so the English meaning will be spoken."),
-      onError: (message) => toast.error(language === "kh" ? "មិនអាចចាក់សម្លេងបានទេ។ សូមពិនិត្យសម្លេងរបស់ឧបករណ៍។" : message),
+      langMode: mode,
+      onKhmerUnavailable: () =>
+        toast.info(
+          language === "kh"
+            ? "រកមិនឃើញសម្លេងខ្មែរ។ កំពុងអានអត្ថន័យជាភាសាអង់គ្លេស។"
+            : "A Khmer voice is unavailable, so the English meaning will be spoken."
+        ),
+      onError: (message) =>
+        toast.error(
+          language === "kh"
+            ? "មិនអាចចាក់សម្លេងបានទេ។ សូមពិនិត្យសម្លេងរបស់ឧបករណ៍។"
+            : message
+        ),
     });
   };
 
@@ -770,13 +784,24 @@ export default function DashboardPage() {
                         <td className="py-3.5 px-4 text-right">
                           <div className="flex items-center justify-end gap-1">
                             <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-8 w-8 text-muted-foreground hover:text-foreground"
-                              onClick={() => void handleSpeakText(item.khmer, item.english)}
-                              title="Pronounce sign"
+                              variant="outline"
+                              size="sm"
+                              className="h-7 px-1.5 text-xs gap-1 border-border text-foreground hover:text-primary hover:border-primary/50"
+                              onClick={() => void handleSpeakText(item.khmer, item.english, "khmer")}
+                              title="Pronounce in Khmer"
                             >
-                              <Volume2 className="w-4 h-4" />
+                              <Volume2 className="w-3.5 h-3.5 text-emerald-500" />
+                              <span className="text-[10px] font-semibold">ខ្មែរ</span>
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="h-7 px-1.5 text-xs gap-1 border-border text-foreground hover:text-primary hover:border-primary/50"
+                              onClick={() => void handleSpeakText(item.khmer, item.english, "english")}
+                              title="Pronounce in English"
+                            >
+                              <Volume2 className="w-3.5 h-3.5 text-primary" />
+                              <span className="text-[10px] font-semibold">EN</span>
                             </Button>
                             <Button
                               variant="ghost"

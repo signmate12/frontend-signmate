@@ -74,6 +74,45 @@ describe("speakTranslation", () => {
     expect(controller.utterances[0]).toMatchObject({ text: "Hello", lang: "en-US" });
   });
 
+  it("speaks English directly when langMode is english", async () => {
+    const englishVoice = { lang: "en-US", name: "English voice" } as SpeechSynthesisVoice;
+    const controller = createController([englishVoice]);
+    const Utterance = vi.fn(function (this: SpeechSynthesisUtterance, text: string) {
+      Object.assign(this, { text, lang: "", rate: 1 });
+    }) as unknown as typeof SpeechSynthesisUtterance;
+
+    await speakTranslation({
+      text: "ជំរាបសួរ",
+      english: "Hello",
+      langMode: "english",
+      controller,
+      Utterance,
+    });
+
+    expect(controller.utterances[0]).toMatchObject({ text: "Hello", lang: "en-US", voice: englishVoice });
+  });
+
+  it("speaks both Khmer and English when langMode is both and voice is present", async () => {
+    const khmerVoice = { lang: "km-KH", name: "Khmer voice" } as SpeechSynthesisVoice;
+    const englishVoice = { lang: "en-US", name: "English voice" } as SpeechSynthesisVoice;
+    const controller = createController([khmerVoice, englishVoice]);
+    const Utterance = vi.fn(function (this: SpeechSynthesisUtterance, text: string) {
+      Object.assign(this, { text, lang: "", rate: 1 });
+    }) as unknown as typeof SpeechSynthesisUtterance;
+
+    await speakTranslation({
+      text: "ជំរាបសួរ",
+      english: "Hello",
+      langMode: "both",
+      controller,
+      Utterance,
+    });
+
+    expect(controller.utterances.length).toBe(2);
+    expect(controller.utterances[0]).toMatchObject({ text: "ជំរាបសួរ", lang: "km-KH" });
+    expect(controller.utterances[1]).toMatchObject({ text: "Hello", lang: "en-US" });
+  });
+
   it("safely handles playAudioChime when AudioContext is undefined or present", () => {
     expect(() => playAudioChime()).not.toThrow();
   });

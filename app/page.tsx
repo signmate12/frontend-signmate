@@ -85,7 +85,11 @@ export default function LandingPage() {
     },
   ];
 
-  const handleSpeak = async (khmerText: string, englishText: string) => {
+  const handleSpeak = async (
+    khmerText: string,
+    englishText: string,
+    mode: "khmer" | "english" | "both" = "both"
+  ) => {
     // 1. Play immediate pleasant Web Audio chime so user hears audio feedback right away
     playAudioChime();
 
@@ -93,7 +97,7 @@ export default function LandingPage() {
     const result = await speakTranslation({
       text: khmerText,
       english: englishText,
-      preferKhmer: language === "kh",
+      langMode: mode,
       onKhmerUnavailable: () => {
         toast.info(
           language === "kh"
@@ -111,10 +115,11 @@ export default function LandingPage() {
     });
 
     if (result === "spoken") {
+      const modeLabel = mode === "both" ? "Khmer + English" : mode === "khmer" ? "Khmer" : "English";
       toast.success(
         language === "kh"
-          ? `កំពុងចាក់សម្លេង: "${khmerText}"`
-          : `Playing pronunciation for "${khmerText}"`
+          ? `កំពុងចាក់សម្លេង (${modeLabel}): "${khmerText}" / "${englishText}"`
+          : `Playing sound (${modeLabel}): "${khmerText}" / "${englishText}"`
       );
     }
   };
@@ -264,15 +269,28 @@ export default function LandingPage() {
                           «{currentSample.kh}» ({currentSample.en})
                         </div>
                       </div>
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        onClick={() => void handleSpeak(currentSample.kh, currentSample.en)}
-                        className="rounded-lg text-xs gap-1.5 bg-white/20 hover:bg-white/30 text-white shadow-sm"
-                      >
-                        <Volume2 className="w-3.5 h-3.5" />
-                        <span>{language === "kh" ? "ចាក់សំឡេង" : "Play Voice"}</span>
-                      </Button>
+                      <div className="flex items-center gap-1.5">
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => void handleSpeak(currentSample.kh, currentSample.en, "khmer")}
+                          className="rounded-lg text-xs gap-1 bg-white/20 hover:bg-white/30 text-white shadow-sm px-2.5 h-8"
+                          title="Play Khmer Voice"
+                        >
+                          <Volume2 className="w-3.5 h-3.5 text-emerald-400" />
+                          <span>ខ្មែរ</span>
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => void handleSpeak(currentSample.kh, currentSample.en, "english")}
+                          className="rounded-lg text-xs gap-1 bg-white/20 hover:bg-white/30 text-white shadow-sm px-2.5 h-8"
+                          title="Play English Voice"
+                        >
+                          <Volume2 className="w-3.5 h-3.5 text-primary" />
+                          <span>English</span>
+                        </Button>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -337,15 +355,28 @@ export default function LandingPage() {
                 </div>
 
                 <div className="pt-3 border-t border-border/60 flex items-center justify-between text-[11px] text-muted-foreground">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => void handleSpeak(currentSample.kh, currentSample.en)}
-                    className="h-7 text-xs gap-1.5 rounded-lg border-primary/30 text-primary hover:bg-primary/10"
-                  >
-                    <Volume2 className="w-3.5 h-3.5" />
-                    <span>{language === "kh" ? "សាកល្បងសំឡេង" : "Test Sound"}</span>
-                  </Button>
+                  <div className="flex items-center gap-1.5">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => void handleSpeak(currentSample.kh, currentSample.en, "khmer")}
+                      className="h-7 text-xs gap-1 rounded-lg border-primary/30 text-primary hover:bg-primary/10 px-2"
+                      title="Test Khmer Voice"
+                    >
+                      <Volume2 className="w-3.5 h-3.5 text-emerald-500" />
+                      <span>ខ្មែរ</span>
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => void handleSpeak(currentSample.kh, currentSample.en, "english")}
+                      className="h-7 text-xs gap-1 rounded-lg border-primary/30 text-primary hover:bg-primary/10 px-2"
+                      title="Test English Voice"
+                    >
+                      <Volume2 className="w-3.5 h-3.5 text-primary" />
+                      <span>English</span>
+                    </Button>
+                  </div>
                   <span className="text-primary font-semibold text-[10px]">Web Speech API</span>
                 </div>
               </div>

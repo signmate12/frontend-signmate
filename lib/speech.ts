@@ -6,12 +6,12 @@ export type SpeechController = Pick<
 type SpeakTranslationOptions = {
   text: string;
   english: string;
-  preferKhmer: boolean;
+  preferKhmer?: boolean;
+  langMode?: "khmer" | "english" | "both";
   controller?: SpeechController;
   Utterance?: typeof SpeechSynthesisUtterance;
   onKhmerUnavailable?: () => void;
   onError?: (message: string) => void;
-  voiceLoadTimeoutMs?: number;
 };
 
 export function playAudioChime(): void {
@@ -69,7 +69,8 @@ function getSystemVoices(controller: SpeechController): SpeechSynthesisVoice[] {
 export async function speakTranslation({
   text,
   english,
-  preferKhmer,
+  preferKhmer = true,
+  langMode,
   controller = typeof window !== "undefined" ? window.speechSynthesis : undefined,
   Utterance = typeof window !== "undefined" ? window.SpeechSynthesisUtterance : undefined,
   onKhmerUnavailable,
@@ -90,17 +91,10 @@ export async function speakTranslation({
   }
 
   const voices = getSystemVoices(controller);
+  const khmerVoice = voices.find(isKhmerVoice);
+  const englishVoice = voices.find(isEnglishVoice) ?? voices[0];
 
-  // If voices list is already populated or empty (some browsers don't load async), proceed
-  const khmerVoice = preferKhmer ? voices.find(isKhmerVoice) : undefined;
-  const englishVoice = voices.find(isEnglishVoice);
-  const voice = khmerVoice ?? englishVoice ?? voices[0];
-
-  const speechText = khmerVoice ? text : (english || text);
-
-  if (preferKhmer && !khmerVoice && english) {
-    onKhmerUnavailable?.();
-  }
+  const mode = langMode ?? (preferKhmer ? "khmer" : "english");
 
   try {
     controller.cancel();
@@ -108,20 +102,69 @@ export async function speakTranslation({
     // Ignore cancel errors
   }
 
-  const utterance = new Utterance(speechText);
-  if (voice) {
-    utterance.voice = voice;
-    utterance.lang = voice.lang || (khmerVoice ? "km-KH" : "en-US");
-  } else {
-    utterance.lang = preferKhmer && !english ? "km-KH" : "en-US";
-  }
-
-  utterance.rate = 0.95;
-  utterance.volume = 1.0;
-
   try {
-    controller.speak(utterance);
-    // Double-check resume for Chrome on Windows
+    if (mode === "english") {
+      // Speak English text using English voice
+      const utterance = new Utterance(english || text);
+      if (englishVoice) {
+        utterance.voice = englishVoice;
+        utterance.lang = englishVoice.lang || "en-US";
+      } else {
+        utterance.lang = "en-US";
+      }
+      utterance.rate = 0.95;
+      utterance.volume = 1.0;
+      controller.speak(utterance);
+    } else if (mode === "both") {
+      // Speak Khmer first (or notify fallback) then speak English
+      if (khmerVoice) {
+        const uKhmer = new Utterance(text);
+        uKhmer.voice = khmerVoice;
+        uKhmer.lang = khmerVoice.lang || "km-KH";
+        uKhmer.rate = 0.95;
+        uKhmer.volume = 1.0;
+        controller.speak(uKhmer);
+      } else {
+        onKhmerUnavailable?.();
+      }
+
+      if (english) {
+        const uEng = new Utterance(english);
+        if (englishVoice) {
+          uEng.voice = englishVoice;
+          uEng.lang = englishVoice.lang || "en-US";
+        } else {
+          uEng.lang = "en-US";
+        }
+        uEng.rate = 0.95;
+        uEng.volume = 1.0;
+        controller.speak(uEng);
+      }
+    } else {
+      // mode === "khmer"
+      if (khmerVoice) {
+        const utterance = new Utterance(text);
+        utterance.voice = khmerVoice;
+        utterance.lang = khmerVoice.lang || "km-KH";
+        utterance.rate = 0.95;
+        utterance.volume = 1.0;
+        controller.speak(utterance);
+      } else {
+        // Fallback: speak english meaning if khmer voice is absent
+        if (english) onKhmerUnavailable?.();
+        const fallbackUtterance = new Utterance(english || text);
+        if (englishVoice) {
+          fallbackUtterance.voice = englishVoice;
+          fallbackUtterance.lang = englishVoice.lang || "en-US";
+        } else {
+          fallbackUtterance.lang = "en-US";
+        }
+        fallbackUtterance.rate = 0.95;
+        fallbackUtterance.volume = 1.0;
+        controller.speak(fallbackUtterance);
+      }
+    }
+
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       window.speechSynthesis.resume();
     }

@@ -50,14 +50,18 @@ export default function TranslatePage() {
     }
   };
 
-  const speakText = async (khmerText: string, englishText: string) => {
+  const speakText = async (
+    khmerText: string,
+    englishText: string,
+    mode: "khmer" | "english" | "both" = language === "kh" ? "khmer" : "english"
+  ) => {
     playAudioChime();
     setIsSpeaking(true);
     try {
       const result = await speakTranslation({
         text: khmerText,
         english: englishText,
-        preferKhmer: language === "kh",
+        langMode: mode,
         onKhmerUnavailable: () => {
           toast.info(
             language === "kh"
@@ -71,10 +75,17 @@ export default function TranslatePage() {
       });
 
       if (result === "spoken") {
+        const label =
+          mode === "both"
+            ? `${khmerText} · ${englishText}`
+            : mode === "english"
+            ? englishText || khmerText
+            : khmerText || englishText;
+
         toast.success(
           language === "kh"
-            ? `កំពុងចាក់សំឡេង: "${khmerText || englishText}"`
-            : `Playing audio for "${englishText || khmerText}"`
+            ? `កំពុងចាក់សំឡេង (${mode === "khmer" ? "ខ្មែរ" : mode === "english" ? "English" : "ទាំងពីរ"}): "${label}"`
+            : `Playing ${mode === "khmer" ? "Khmer" : mode === "english" ? "English" : "Bilingual"} audio: "${label}"`
         );
       }
     } finally {
@@ -82,7 +93,7 @@ export default function TranslatePage() {
     }
   };
 
-  const speakSentence = () => {
+  const speakSentence = (mode: "khmer" | "english" | "both" = language === "kh" ? "khmer" : "english") => {
     if (sentenceWords.length === 0) return;
     const khmerSentence = sentenceWords
       .map((w) => w.khmer_text || w.text)
@@ -90,7 +101,7 @@ export default function TranslatePage() {
     const englishSentence = sentenceWords
       .map((w) => w.text || w.khmer_text)
       .join(" ");
-    void speakText(khmerSentence, englishSentence);
+    void speakText(khmerSentence, englishSentence, mode);
   };
 
   const clearSentence = () => {
@@ -310,16 +321,32 @@ export default function TranslatePage() {
                   <h3 className="text-sm font-medium text-muted-foreground">{t.translate.predictedText}</h3>
                   {prediction && (
                     <div className="flex items-center gap-1">
+                      {/* Khmer Sound Button */}
                       <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8 text-muted-foreground hover:text-primary transition-colors"
+                        variant="outline"
+                        size="sm"
+                        className="h-7 px-2 text-xs gap-1 border-border text-foreground hover:text-primary hover:border-primary/50"
                         onClick={() => {
-                          void speakText(prediction.khmer_text || prediction.text, prediction.text);
+                          void speakText(prediction.khmer_text || prediction.text, prediction.text, "khmer");
                         }}
-                        title={t.translate.speak}
+                        title="Play Khmer sound"
                       >
-                        <Volume2 className={`h-4 w-4 ${isSpeaking ? "text-primary animate-pulse" : ""}`} />
+                        <Volume2 className="h-3.5 w-3.5 text-emerald-500" />
+                        <span className="font-semibold text-[11px]">ខ្មែរ</span>
+                      </Button>
+
+                      {/* English Sound Button */}
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-7 px-2 text-xs gap-1 border-border text-foreground hover:text-primary hover:border-primary/50"
+                        onClick={() => {
+                          void speakText(prediction.khmer_text || prediction.text, prediction.text, "english");
+                        }}
+                        title="Play English sound"
+                      >
+                        <Volume2 className="h-3.5 w-3.5 text-primary" />
+                        <span className="font-semibold text-[11px]">EN</span>
                       </Button>
                       <Button
                         variant="ghost"
@@ -390,13 +417,24 @@ export default function TranslatePage() {
                   {sentenceWords.length > 0 && (
                     <div className="flex items-center gap-1">
                       <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-7 w-7 text-muted-foreground hover:text-primary"
-                        onClick={speakSentence}
-                        title={t.translate.speakSentence}
+                        variant="outline"
+                        size="sm"
+                        className="h-6 px-1.5 text-[11px] gap-1 border-border text-foreground hover:text-primary hover:border-primary/50"
+                        onClick={() => speakSentence("khmer")}
+                        title="Speak Sentence in Khmer"
                       >
-                        <Volume2 className="h-3.5 w-3.5" />
+                        <Volume2 className="h-3 w-3 text-emerald-500" />
+                        <span>ខ្មែរ</span>
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-6 px-1.5 text-[11px] gap-1 border-border text-foreground hover:text-primary hover:border-primary/50"
+                        onClick={() => speakSentence("english")}
+                        title="Speak Sentence in English"
+                      >
+                        <Volume2 className="h-3 w-3 text-primary" />
+                        <span>EN</span>
                       </Button>
                       <Button
                         variant="ghost"
