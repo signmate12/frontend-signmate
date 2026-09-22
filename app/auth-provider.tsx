@@ -1,15 +1,22 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { KeycloakInstance, KeycloakTokenParsed } from "keycloak-js";
 
 import { getKeycloak } from "../lib/keycloak";
+import { getMyProfile, type Profile } from "../lib/profile";
+
+const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
 type AuthContextValue = {
   keycloak: KeycloakInstance;
   isReady: boolean;
   isAuthenticated: boolean;
   user: KeycloakTokenParsed | null;
+  profile: Profile | null;
+  profileLoading: boolean;
+  profileError: string | null;
+  refreshProfile: (profileOverride?: Profile) => Promise<Profile | null>;
   login: () => void;
   logout: () => void;
   token: string | undefined;
@@ -24,30 +31,81 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [user, setUser] = useState<KeycloakTokenParsed | null>(null);
   const [token, setToken] = useState<string>();
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [profileLoading, setProfileLoading] = useState(false);
+  const [profileError, setProfileError] = useState<string | null>(null);
+
+  const refreshProfile = useCallback(async (profileOverride?: Profile) => {
+    if (profileOverride) {
+      setProfile(profileOverride);
+      setProfileError(null);
+      return profileOverride;
+    }
+
+    if (!keycloak.token) {
+      setProfile(null);
+      return null;
+    }
+
+    setProfileLoading(true);
+    setProfileError(null);
+    try {
+      const nextProfile = await getMyProfile(apiUrl, keycloak.token);
+      setProfile(nextProfile);
+      return nextProfile;
+    } catch (error) {
+      setProfileError(error instanceof Error ? error.message : "Unable to load profile");
+      return null;
+    } finally {
+      setProfileLoading(false);
+    }
+  }, [keycloak]);
 
   useEffect(() => {
     let active = true;
-    initialization ??= keycloak.init({ onLoad: "check-sso", pkceMethod: "S256", silentCheckSsoRedirectUri: `${window.location.origin}/silent-check-sso.html` });
+    initialization ??= keycloak.init({
+      onLoad: "check-sso",
+      pkceMethod: "S256",
+      silentCheckSsoRedirectUri: window.location.origin + "/silent-check-sso.html",
+    });
+
     initialization
-      .then((authenticated) => {
+      .then(async (authenticated) => {
         if (!active) return;
         setIsAuthenticated(authenticated);
         setUser(authenticated ? keycloak.tokenParsed ?? null : null);
         setToken(keycloak.token);
+        if (authenticated) await refreshProfile();
+        else setProfile(null);
         setIsReady(true);
       })
       .catch(() => active && setIsReady(true));
 
     const refresh = window.setInterval(() => {
-      if (keycloak.authenticated) keycloak.updateToken(30).then(() => setToken(keycloak.token)).catch(() => undefined);
+      if (keycloak.authenticated) {
+        keycloak.updateToken(30).then(() => setToken(keycloak.token)).catch(() => undefined);
+      }
     }, 10000);
-    return () => { active = false; window.clearInterval(refresh); };
-  }, [keycloak]);
+
+    return () => {
+      active = false;
+      window.clearInterval(refresh);
+    };
+  }, [keycloak, refreshProfile]);
 
   const value = useMemo(() => ({
-    keycloak, isReady, isAuthenticated, user, token,
-    login: () => keycloak.login(), logout: () => keycloak.logout({ redirectUri: window.location.origin }),
-  }), [keycloak, isReady, isAuthenticated, user, token]);
+    keycloak,
+    isReady,
+    isAuthenticated,
+    user,
+    profile,
+    profileLoading,
+    profileError,
+    refreshProfile,
+    token,
+    login: () => keycloak.login(),
+    logout: () => keycloak.logout({ redirectUri: window.location.origin }),
+  }), [keycloak, isReady, isAuthenticated, user, profile, profileLoading, profileError, refreshProfile, token]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

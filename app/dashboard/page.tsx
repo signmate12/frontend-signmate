@@ -34,14 +34,21 @@ import {
   Calendar,
   LogOut,
   BadgeCheck,
+  Pencil,
+  Save,
+  Loader2,
+  ImagePlus,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/app/auth-provider";
+import { updateMyProfile } from "@/lib/profile";
+import { speakTranslation } from "@/lib/speech";
 import { useLanguage } from "@/components/language-provider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
+import { Input } from "@/components/ui/input";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 
 const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
@@ -144,13 +151,19 @@ const KHMER_ESSENTIAL_SIGNS = [
 ];
 
 export default function DashboardPage() {
-  const { isReady, isAuthenticated, user, login, logout } = useAuth();
+  const { isReady, isAuthenticated, user, profile, profileLoading, profileError, refreshProfile, login, logout, token } = useAuth();
   const { language, t } = useLanguage();
 
   const [isApiHealthy, setIsApiHealthy] = useState<boolean | null>(null);
   const [history, setHistory] = useState<HistoryItem[]>(DEFAULT_HISTORY);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
+  const [isEditingProfile, setIsEditingProfile] = useState(false);
+  const [draftDisplayName, setDraftDisplayName] = useState("");
+  const [selectedProfileImage, setSelectedProfileImage] = useState<File>();
+  const [profileImagePreview, setProfileImagePreview] = useState<string>();
+  const [profileFormError, setProfileFormError] = useState<string | null>(null);
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
 
   // Check URL query parameters or hash to automatically open Profile view
   useEffect(() => {
@@ -190,20 +203,31 @@ export default function DashboardPage() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
-  const roles: string[] = user?.realm_access?.roles ?? [];
+  const roles: string[] = profile?.roles ?? user?.realm_access?.roles ?? [];
   const isAdmin = roles.includes("admin");
 
   const displayName =
+    profile?.name?.trim() ||
     user?.name ||
     user?.preferred_username ||
     user?.email?.split("@")[0] ||
     (language === "kh" ? "អ្នកប្រើប្រាស់" : "User");
 
-  const username = user?.preferred_username || "-";
-  const email = user?.email || "-";
-  const userId = user?.sub || "-";
-  const isEmailVerified = Boolean(user?.email_verified);
+  const username = profile?.username || user?.preferred_username || "-";
+  const email = profile?.email || user?.email || "-";
+  const userId = profile?.id || user?.sub || "-";
+  const isEmailVerified = profile?.emailVerified ?? Boolean(user?.email_verified);
+  const profileImageUrl =
+    profileImagePreview ||
+    profile?.imageUrl ||
+    (typeof user?.picture === "string" ? user.picture : undefined) ||
+    "https://api.dicebear.com/7.x/bottts/svg?seed=" + encodeURIComponent(displayName);
 
+  useEffect(() => {
+    return () => {
+      if (profileImagePreview?.startsWith("blob:")) URL.revokeObjectURL(profileImagePreview);
+    };
+  }, [profileImagePreview]);
   const handleCopyText = (text: string, id: string) => {
     navigator.clipboard.writeText(text);
     setCopiedId(id);
@@ -211,18 +235,83 @@ export default function DashboardPage() {
     setTimeout(() => setCopiedId(null), 2000);
   };
 
-  const handleSpeakText = (text: string) => {
-    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
-      toast.error("Text-to-speech is not supported in this browser.");
-      return;
-    }
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = language === "kh" ? "km-KH" : "en-US";
-    utterance.rate = 0.9;
-    window.speechSynthesis.speak(utterance);
+  const handleSpeakText = async (text: string, english: string) => {
+    await speakTranslation({
+      text,
+      english,
+      preferKhmer: language === "kh",
+      onKhmerUnavailable: () => toast.info(language === "kh" ? "រកមិនឃើញសម្លេងខ្មែរ។ កំពុងអានអត្ថន័យជាភាសាអង់គ្លេស។" : "A Khmer voice is unavailable, so the English meaning will be spoken."),
+      onError: (message) => toast.error(language === "kh" ? "មិនអាចចាក់សម្លេងបានទេ។ សូមពិនិត្យសម្លេងរបស់ឧបករណ៍។" : message),
+    });
   };
 
+  const beginProfileEdit = () => {
+    setDraftDisplayName(displayName);
+    setSelectedProfileImage(undefined);
+    setProfileImagePreview(undefined);
+    setProfileFormError(null);
+    setIsEditingProfile(true);
+  };
+
+  const cancelProfileEdit = () => {
+    setSelectedProfileImage(undefined);
+    setProfileImagePreview(undefined);
+    setProfileFormError(null);
+    setIsEditingProfile(false);
+  };
+
+  const handleProfileImageChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+    const maxImageBytes = 5 * 1024 * 1024;
+    if (!allowedTypes.includes(file.type)) {
+      setProfileFormError(language === "kh" ? "សូមជ្រើសរើសរូបភាព JPG, PNG ឬ WEBP។" : "Choose a JPG, PNG, or WEBP image.");
+      event.target.value = "";
+      return;
+    }
+    if (file.size > maxImageBytes) {
+      setProfileFormError(language === "kh" ? "រូបភាពត្រូវមានទំហំតិចជាង ៥MB។" : "Profile images must be smaller than 5 MB.");
+      event.target.value = "";
+      return;
+    }
+
+    setProfileFormError(null);
+    setSelectedProfileImage(file);
+    setProfileImagePreview(URL.createObjectURL(file));
+  };
+
+  const handleSaveProfile = async () => {
+    const nextName = draftDisplayName.trim();
+    if (!nextName) {
+      setProfileFormError(language === "kh" ? "សូមបញ្ចូលឈ្មោះរបស់អ្នក។" : "Enter a display name.");
+      return;
+    }
+    if (nextName.length > 120) {
+      setProfileFormError(language === "kh" ? "ឈ្មោះត្រូវមានប្រវែងមិនលើស ១២០ តួអក្សរ។" : "Display names must be 120 characters or fewer.");
+      return;
+    }
+    if (!token) {
+      setProfileFormError(language === "kh" ? "សូមចូលគណនីម្តងទៀត។" : "Please sign in again before saving your profile.");
+      return;
+    }
+
+    setIsSavingProfile(true);
+    setProfileFormError(null);
+    try {
+      const updated = await updateMyProfile(apiUrl, token, nextName, selectedProfileImage);
+      await refreshProfile(updated);
+      setIsEditingProfile(false);
+      setSelectedProfileImage(undefined);
+      setProfileImagePreview(undefined);
+      toast.success(language === "kh" ? "បានរក្សាទុកព័ត៌មានប្រវត្តិរូប។" : "Profile updated successfully.");
+    } catch (error) {
+      setProfileFormError(error instanceof Error ? error.message : (language === "kh" ? "មិនអាចរក្សាទុកព័ត៌មានបានទេ។" : "Unable to save your profile."));
+    } finally {
+      setIsSavingProfile(false);
+    }
+  };
   return (
     <div className="container mx-auto px-4 py-8 max-w-7xl space-y-8 animate-in">
       {/* ── 1. Top Welcome & Identity Banner ── */}
@@ -239,7 +328,7 @@ export default function DashboardPage() {
               title={language === "kh" ? "ចុចដើម្បីមើលព័ត៌មានគណនី" : "Click to view full profile"}
             >
               <Avatar className="h-16 w-16 sm:h-20 sm:w-20 rounded-2xl border-2 border-primary/30 shadow-md group-hover:border-primary transition-all">
-                <AvatarImage src={`https://api.dicebear.com/7.x/bottts/svg?seed=${displayName}`} />
+                <AvatarImage src={profileImageUrl} />
                 <AvatarFallback className="text-xl font-bold bg-primary/10 text-primary">
                   {displayName.charAt(0).toUpperCase()}
                 </AvatarFallback>
@@ -622,7 +711,7 @@ export default function DashboardPage() {
                               variant="ghost"
                               size="icon"
                               className="h-8 w-8 text-muted-foreground hover:text-foreground"
-                              onClick={() => handleSpeakText(item.khmer)}
+                              onClick={() => void handleSpeakText(item.khmer, item.english)}
                               title="Pronounce sign"
                             >
                               <Volume2 className="w-4 h-4" />
@@ -727,7 +816,7 @@ export default function DashboardPage() {
                   {/* Avatar & Summary */}
                   <div className="flex items-center gap-3.5">
                     <Avatar className="h-12 w-12 rounded-xl border border-primary/30">
-                      <AvatarImage src={`https://api.dicebear.com/7.x/bottts/svg?seed=${displayName}`} />
+                      <AvatarImage src={profileImageUrl} />
                       <AvatarFallback className="text-sm font-bold bg-primary/10 text-primary">
                         {displayName.charAt(0).toUpperCase()}
                       </AvatarFallback>
@@ -830,11 +919,11 @@ export default function DashboardPage() {
             </CardContent>
           </Card>
 
-          {/* AI & Backend Diagnostics Card */}
+          {/* Communication & System Status Card */}
           <Card className="bg-card border-border/80 shadow-sm">
             <CardHeader className="pb-3">
               <div className="flex items-center gap-2">
-                <Cpu className="w-5 h-5 text-primary" />
+                <Activity className="w-5 h-5 text-primary" />
                 <CardTitle className="text-base font-bold text-foreground">
                   {t.dashboard.systemStatusTitle}
                 </CardTitle>
@@ -977,7 +1066,7 @@ export default function DashboardPage() {
             <div className="flex items-start justify-between">
               <div className="flex items-center gap-4">
                 <Avatar className="h-16 w-16 rounded-2xl border-2 border-primary/40 shadow-md">
-                  <AvatarImage src={`https://api.dicebear.com/7.x/bottts/svg?seed=${displayName}`} />
+                  <AvatarImage src={profileImageUrl} />
                   <AvatarFallback className="text-xl font-bold bg-primary/10 text-primary">
                     {displayName.charAt(0).toUpperCase()}
                   </AvatarFallback>
@@ -1008,143 +1097,104 @@ export default function DashboardPage() {
               </Button>
             </div>
 
-            {/* Profile Information Grid */}
-            <div className="space-y-3">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="rounded-xl bg-secondary/30 p-3 border border-border/60">
-                  <span className="text-[11px] font-medium text-muted-foreground block">
-                    {t.dashboard.fullName}
-                  </span>
-                  <p className="text-sm font-semibold text-foreground mt-0.5">{displayName}</p>
+            {profileLoading && !profile ? (
+              <div className="rounded-xl border border-border/60 bg-secondary/20 p-5 text-sm text-muted-foreground flex items-center gap-2">
+                <Loader2 className="w-4 h-4 animate-spin" />
+                {language === "kh" ? "កំពុងផ្ទុកព័ត៌មានប្រវត្តិរូប…" : "Loading profile…"}
+              </div>
+            ) : isEditingProfile ? (
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <label htmlFor="profile-display-name" className="text-xs font-medium text-muted-foreground">{t.dashboard.fullName}</label>
+                  <Input id="profile-display-name" value={draftDisplayName} onChange={(event) => setDraftDisplayName(event.target.value)} maxLength={120} autoFocus disabled={isSavingProfile} className="h-10 rounded-xl" />
                 </div>
-
-                <div className="rounded-xl bg-secondary/30 p-3 border border-border/60">
-                  <span className="text-[11px] font-medium text-muted-foreground block">
-                    {t.dashboard.username}
-                  </span>
-                  <p className="text-sm font-semibold text-foreground mt-0.5">{username}</p>
+                <div className="space-y-2">
+                  <label htmlFor="profile-image" className="text-xs font-medium text-muted-foreground">{language === "kh" ? "រូបភាពប្រវត្តិរូប" : "Profile image"}</label>
+                  <Input id="profile-image" type="file" accept="image/jpeg,image/png,image/webp" onChange={handleProfileImageChange} disabled={isSavingProfile} className="h-11 rounded-xl file:mr-3 file:rounded-lg file:bg-primary/10 file:px-3 file:py-1.5 file:font-medium file:text-primary" />
+                  <p className="text-[11px] text-muted-foreground">{language === "kh" ? "JPG, PNG ឬ WEBP · តិចជាង ៥MB" : "JPG, PNG, or WEBP · smaller than 5 MB"}</p>
+                </div>
+                {(profileImagePreview || profile?.imageUrl) && (
+                  <div className="flex items-center gap-3 rounded-xl border border-border/60 bg-secondary/20 p-3">
+                    <Avatar className="h-14 w-14 rounded-xl border border-primary/30">
+                      <AvatarImage src={profileImagePreview || profile?.imageUrl || undefined} />
+                      <AvatarFallback>{displayName.charAt(0).toUpperCase()}</AvatarFallback>
+                    </Avatar>
+                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                      <ImagePlus className="h-4 w-4 text-primary" />
+                      {language === "kh" ? "ការមើលជាមុនរូបភាព" : "Image preview"}
+                    </div>
+                  </div>
+                )}
+                {(profileFormError || profileError) && <p role="alert" className="rounded-lg bg-rose-500/10 px-3 py-2 text-xs text-rose-500">{profileFormError || profileError}</p>}
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {profileError && <p role="status" className="rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-600">{language === "kh" ? "មិនអាចផ្ទុកព័ត៌មានថ្មីបានទេ។ កំពុងបង្ហាញព័ត៌មានពីសម័យប្រជុំ។" : "Could not load the latest profile. Showing session information instead."}</p>}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="rounded-xl bg-secondary/30 p-3 border border-border/60">
+                    <span className="text-[11px] font-medium text-muted-foreground block">{t.dashboard.fullName}</span>
+                    <p className="text-sm font-semibold text-foreground mt-0.5">{displayName}</p>
+                  </div>
+                  <div className="rounded-xl bg-secondary/30 p-3 border border-border/60">
+                    <span className="text-[11px] font-medium text-muted-foreground block">{t.dashboard.username}</span>
+                    <p className="text-sm font-semibold text-foreground mt-0.5">{username}</p>
+                  </div>
+                </div>
+                <div className="rounded-xl bg-secondary/30 p-3.5 border border-border/60 space-y-1">
+                  <span className="text-[11px] font-medium text-muted-foreground block">{t.dashboard.email}</span>
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-sm font-medium text-foreground break-all">{email}</span>
+                    <span className={isEmailVerified ? "inline-flex items-center gap-1 text-xs font-semibold text-emerald-500" : "inline-flex items-center gap-1 text-xs font-semibold text-amber-500"}>
+                      {isEmailVerified ? <><CheckCircle2 className="w-3.5 h-3.5" />{t.dashboard.verified}</> : t.dashboard.unverified}
+                    </span>
+                  </div>
+                </div>
+                <div className="rounded-xl bg-secondary/30 p-3.5 border border-border/60 space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-medium text-muted-foreground">{t.dashboard.userId}</span>
+                    <Button type="button" variant="ghost" size="sm" onClick={() => handleCopyText(userId, "modal-uuid")} className="h-6 px-2 text-[11px] text-primary hover:text-primary hover:bg-primary/10 gap-1">
+                      {copiedId === "modal-uuid" ? <><Check className="w-3 h-3 text-emerald-500" /><span>{language === "kh" ? "បានចម្លង" : "Copied"}</span></> : <><Copy className="w-3 h-3" /><span>{language === "kh" ? "ចម្លង" : "Copy"}</span></>}
+                    </Button>
+                  </div>
+                  <p className="text-xs font-mono text-foreground break-all bg-background/50 p-2 rounded-lg border border-border/40">{userId}</p>
+                </div>
+                <div className="rounded-xl bg-secondary/30 p-3.5 border border-border/60 space-y-2">
+                  <span className="text-[11px] font-medium text-muted-foreground block">{t.dashboard.roles}</span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {roles.length > 0 ? roles.map((role) => <Badge key={role} variant="outline" className="text-xs px-2.5 py-0.5 border-border bg-card font-medium">{role}</Badge>) : <span className="text-xs text-muted-foreground">Standard User</span>}
+                  </div>
                 </div>
               </div>
-
-              <div className="rounded-xl bg-secondary/30 p-3.5 border border-border/60 space-y-1">
-                <span className="text-[11px] font-medium text-muted-foreground block">
-                  {t.dashboard.email}
-                </span>
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-medium text-foreground">{email}</span>
-                  <span
-                    className={`inline-flex items-center gap-1 text-xs font-semibold ${
-                      isEmailVerified ? "text-emerald-500" : "text-amber-500"
-                    }`}
-                  >
-                    {isEmailVerified ? (
-                      <>
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                        {t.dashboard.verified}
-                      </>
-                    ) : (
-                      t.dashboard.unverified
-                    )}
-                  </span>
-                </div>
-              </div>
-
-              <div className="rounded-xl bg-secondary/30 p-3.5 border border-border/60 space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-medium text-muted-foreground">
-                    {t.dashboard.userId}
-                  </span>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => handleCopyText(userId, "modal-uuid")}
-                    className="h-6 px-2 text-[11px] text-primary hover:text-primary hover:bg-primary/10 gap-1"
-                  >
-                    {copiedId === "modal-uuid" ? (
-                      <>
-                        <Check className="w-3 h-3 text-emerald-500" />
-                        <span>{language === "kh" ? "បានចម្លង" : "Copied"}</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="w-3 h-3" />
-                        <span>{language === "kh" ? "ចម្លង" : "Copy"}</span>
-                      </>
-                    )}
-                  </Button>
-                </div>
-                <p className="text-xs font-mono text-foreground break-all bg-background/50 p-2 rounded-lg border border-border/40">
-                  {userId}
-                </p>
-              </div>
-
-              <div className="rounded-xl bg-secondary/30 p-3.5 border border-border/60 space-y-2">
-                <span className="text-[11px] font-medium text-muted-foreground block">
-                  {t.dashboard.roles}
-                </span>
-                <div className="flex flex-wrap gap-1.5">
-                  {roles.length > 0 ? (
-                    roles.map((role) => (
-                      <Badge
-                        key={role}
-                        variant="outline"
-                        className="text-xs px-2.5 py-0.5 border-border bg-card font-medium"
-                      >
-                        {role}
-                      </Badge>
-                    ))
-                  ) : (
-                    <span className="text-xs text-muted-foreground">Standard User</span>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {/* Modal Actions */}
+            )}
             <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-border/60">
               <div className="flex items-center gap-2">
                 {isAdmin && (
                   <Button asChild variant="outline" size="sm" className="rounded-xl text-xs">
-                    <Link href="/admin">
-                      <Shield className="w-3.5 h-3.5 mr-1.5 text-amber-500" />
-                      <span>{t.dashboard.goToAdmin}</span>
-                    </Link>
+                    <Link href="/admin"><Shield className="w-3.5 h-3.5 mr-1.5 text-amber-500" /><span>{t.dashboard.goToAdmin}</span></Link>
                   </Button>
                 )}
               </div>
-
               <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setIsProfileModalOpen(false)}
-                  className="rounded-xl text-xs"
-                >
-                  {t.dashboard.closeProfile}
-                </Button>
-
-                {isAuthenticated ? (
-                  <Button
-                    type="button"
-                    variant="destructive"
-                    size="sm"
-                    onClick={() => logout()}
-                    className="rounded-xl text-xs gap-1.5"
-                  >
-                    <LogOut className="w-3.5 h-3.5" />
-                    <span>{t.nav.signOut}</span>
+                {isAuthenticated && !isEditingProfile && (
+                  <Button type="button" variant="outline" size="sm" onClick={beginProfileEdit} className="rounded-xl text-xs gap-1.5">
+                    <Pencil className="w-3.5 h-3.5" />{language === "kh" ? "កែព័ត៌មាន" : "Edit profile"}
                   </Button>
+                )}
+                {isEditingProfile ? (
+                  <>
+                    <Button type="button" variant="outline" size="sm" onClick={cancelProfileEdit} disabled={isSavingProfile} className="rounded-xl text-xs">{language === "kh" ? "បោះបង់" : "Cancel"}</Button>
+                    <Button type="button" size="sm" onClick={() => void handleSaveProfile()} disabled={isSavingProfile} className="rounded-xl text-xs gap-1.5">
+                      {isSavingProfile ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                      {isSavingProfile ? (language === "kh" ? "កំពុងរក្សាទុក…" : "Saving…") : (language === "kh" ? "រក្សាទុក" : "Save")}
+                    </Button>
+                  </>
                 ) : (
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={login}
-                    className="rounded-xl text-xs bg-primary text-primary-foreground gap-1.5"
-                  >
-                    {t.nav.signIn}
-                  </Button>
+                  <Button type="button" variant="outline" size="sm" onClick={() => setIsProfileModalOpen(false)} className="rounded-xl text-xs">{t.dashboard.closeProfile}</Button>
+                )}
+                {isAuthenticated ? (
+                  <Button type="button" variant="destructive" size="sm" onClick={() => logout()} className="rounded-xl text-xs gap-1.5"><LogOut className="w-3.5 h-3.5" /><span>{t.nav.signOut}</span></Button>
+                ) : (
+                  <Button type="button" size="sm" onClick={login} className="rounded-xl text-xs bg-primary text-primary-foreground gap-1.5">{t.nav.signIn}</Button>
                 )}
               </div>
             </div>

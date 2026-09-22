@@ -42,7 +42,7 @@ const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
 export function Navbar() {
   const pathname = usePathname();
-  const { isReady, isAuthenticated, user, login, logout } = useAuth();
+  const { isReady, isAuthenticated, user, profile, login, logout } = useAuth();
   const { theme, setTheme, toggleTheme } = useTheme();
   const { language, setLanguage, t } = useLanguage();
 
@@ -109,6 +109,9 @@ export function Navbar() {
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
+
+  const profileImage = profile?.imageUrl || user?.picture;
+  const profileName = profile?.name || user?.preferred_username || "User";
 
   const roles: string[] = user?.realm_access?.roles ?? [];
   const isAdmin = roles.includes("admin");
@@ -336,13 +339,13 @@ export function Navbar() {
                   className="p-0 rounded-full h-8 w-8 ring-2 ring-primary/25 hover:ring-primary transition-all active:scale-95"
                 >
                   <Link
-                    href="/dashboard"
+                    href="/dashboard?view=profile"
                     title={language === "kh" ? "ផ្ទាំងគ្រប់គ្រង និងប្រវត្តិរូប" : "Dashboard & Profile"}
                   >
                     <Avatar className="h-8 w-8">
                       <AvatarImage
-                        src={user?.picture}
-                        alt={user?.preferred_username || "User"}
+                        src={profileImage}
+                        alt={profileName}
                       />
                       <AvatarFallback className="bg-primary/10 text-primary text-xs font-semibold">
                         {user?.preferred_username
@@ -558,11 +561,11 @@ export function Navbar() {
                     className="w-full h-11 justify-start rounded-xl font-medium text-xs sm:text-sm border-border bg-card/60 hover:bg-secondary"
                     onClick={closeMenu}
                   >
-                    <Link href="/dashboard" className="flex items-center gap-2.5">
+                    <Link href="/dashboard?view=profile" className="flex items-center gap-2.5">
                       <Avatar className="h-6 w-6">
-                        <AvatarImage src={user?.picture} />
+                        <AvatarImage src={profileImage} />
                         <AvatarFallback className="bg-primary/10 text-primary font-bold text-[10px]">
-                          {user?.preferred_username?.slice(0, 2).toUpperCase() || <User className="h-3.5 w-3.5" />}
+                          {profileName !== "User" ? profileName.slice(0, 2).toUpperCase() : <User className="h-3.5 w-3.5" />}
                         </AvatarFallback>
                       </Avatar>
                       <span>{language === "kh" ? "ផ្ទាំងគ្រប់គ្រង និងប្រវត្តិរូប" : "Dashboard & Profile"}</span>

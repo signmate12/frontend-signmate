@@ -1,0 +1,76 @@
+import { describe, expect, it, vi } from "vitest";
+
+import { speakTranslation, type SpeechController } from "./speech";
+
+function createController(voices: SpeechSynthesisVoice[]): SpeechController & { utterances: SpeechSynthesisUtterance[] } {
+  const utterances: SpeechSynthesisUtterance[] = [];
+  const controller = {
+    utterances,
+    getVoices: vi.fn(() => voices),
+    cancel: vi.fn(),
+    speak: vi.fn((utterance: SpeechSynthesisUtterance) => utterances.push(utterance)),
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  } as unknown as SpeechController & { utterances: SpeechSynthesisUtterance[] };
+  return controller;
+}
+
+describe("speakTranslation", () => {
+  it("uses a loaded Khmer voice and cancels previous speech", async () => {
+    const khmerVoice = { lang: "km-KH", name: "Khmer voice" } as SpeechSynthesisVoice;
+    const controller = createController([khmerVoice]);
+    const Utterance = vi.fn(function (this: SpeechSynthesisUtterance, text: string) {
+      Object.assign(this, { text, lang: "", rate: 1 });
+    }) as unknown as typeof SpeechSynthesisUtterance;
+
+    await speakTranslation({
+      text: "ជំរាបសួរ",
+      english: "Hello",
+      preferKhmer: true,
+      controller,
+      Utterance,
+    });
+
+    expect(controller.cancel).toHaveBeenCalledOnce();
+    expect(controller.utterances[0]).toMatchObject({ text: "ជំរាបសួរ", lang: "km-KH", voice: khmerVoice });
+  });
+
+  it("speaks the English meaning and reports an informational fallback when Khmer is unavailable", async () => {
+    const englishVoice = { lang: "en-US", name: "English voice" } as SpeechSynthesisVoice;
+    const controller = createController([englishVoice]);
+    const Utterance = vi.fn(function (this: SpeechSynthesisUtterance, text: string) {
+      Object.assign(this, { text, lang: "", rate: 1 });
+    }) as unknown as typeof SpeechSynthesisUtterance;
+    const onFallback = vi.fn();
+
+    await speakTranslation({
+      text: "ជំរាបសួរ",
+      english: "Hello",
+      preferKhmer: true,
+      controller,
+      Utterance,
+      onKhmerUnavailable: onFallback,
+    });
+
+    expect(onFallback).toHaveBeenCalledOnce();
+    expect(controller.utterances[0]).toMatchObject({ text: "Hello", lang: "en-US", voice: englishVoice });
+  });
+
+  it("reports an actionable error when no voice is available", async () => {
+    const controller = createController([]);
+    const Utterance = vi.fn() as unknown as typeof SpeechSynthesisUtterance;
+    const onError = vi.fn();
+
+    await speakTranslation({
+      text: "ជំរាបសួរ",
+      english: "Hello",
+      preferKhmer: true,
+      controller,
+      Utterance,
+      onError,
+    });
+
+    expect(onError).toHaveBeenCalledOnce();
+    expect(controller.speak).not.toHaveBeenCalled();
+  });
+});
