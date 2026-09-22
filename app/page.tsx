@@ -43,6 +43,7 @@ import {
 import { toast } from "sonner";
 import { speakTranslation, playAudioChime } from "@/lib/speech";
 import { useLanguage } from "@/components/language-provider";
+import { ScrollReveal } from "@/components/scroll-reveal";
 import { useAuth } from "@/app/auth-provider";
 
 export default function LandingPage() {
@@ -375,95 +376,101 @@ export default function LandingPage() {
           {/* ── Feature Highlight Bar (Two-Way Dialogue, Practice, Privacy) ── */}
           <div className="mt-10 lg:mt-14 grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5 text-left">
             {/* Bento Tile 3: Two-Way Conversational Dialogue */}
-            <div className="rounded-2xl border border-border/80 glass-card p-5 sm:p-6 bento-glow flex flex-col justify-between shadow-xl">
-              <div>
-                <div className="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center mb-3">
-                  <Users className="w-5 h-5" />
-                </div>
-                <h3 className="text-base font-bold text-foreground mb-1">
-                  {t.showcase.tabDialogue}
-                </h3>
-                <p className="text-xs text-muted-foreground mb-4">
-                  {t.showcase.livePartnerResponse}
-                </p>
+            <ScrollReveal variant="up" delay={0} className="h-full">
+              <div className="h-full rounded-2xl border border-border/80 glass-card p-5 sm:p-6 bento-glow flex flex-col justify-between shadow-xl">
+                <div>
+                  <div className="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center mb-3">
+                    <Users className="w-5 h-5" />
+                  </div>
+                  <h3 className="text-base font-bold text-foreground mb-1">
+                    {t.showcase.tabDialogue}
+                  </h3>
+                  <p className="text-xs text-muted-foreground mb-4">
+                    {t.showcase.livePartnerResponse}
+                  </p>
 
-                <div className="space-y-2 text-xs">
-                  <div className="bg-primary/10 border border-primary/20 p-2.5 rounded-lg text-foreground">
-                    <span className="font-semibold text-primary block text-[10px] uppercase tracking-wider mb-0.5">
-                      {language === "kh" ? "បងប្អូនថ្លង់ (កាយវិការ):" : "Deaf Signer (Gesture):"}
-                    </span>
-                    «ជំរាបសួរ លោកគ្រូពេទ្យ»
+                  <div className="space-y-2 text-xs">
+                    <div className="bg-primary/10 border border-primary/20 p-2.5 rounded-lg text-foreground">
+                      <span className="font-semibold text-primary block text-[10px] uppercase tracking-wider mb-0.5">
+                        {language === "kh" ? "បងប្អូនថ្លង់ (កាយវិការ):" : "Deaf Signer (Gesture):"}
+                      </span>
+                      «ជំរាបសួរ លោកគ្រូពេទ្យ»
+                    </div>
+                    <div className="bg-secondary/60 border border-border/70 p-2.5 rounded-lg text-foreground">
+                      <span className="font-semibold text-muted-foreground block text-[10px] uppercase tracking-wider mb-0.5">
+                        {language === "kh" ? "ដៃគូស្តាប់ឮ (ការឆ្លើយតប):" : "Hearing Partner (Reply):"}
+                      </span>
+                      «សួស្តីបាទ! តើថ្ងៃនេះសុខសប្បាយជាទេ?»
+                    </div>
                   </div>
-                  <div className="bg-secondary/60 border border-border/70 p-2.5 rounded-lg text-foreground">
-                    <span className="font-semibold text-muted-foreground block text-[10px] uppercase tracking-wider mb-0.5">
-                      {language === "kh" ? "ដៃគូស្តាប់ឮ (ការឆ្លើយតប):" : "Hearing Partner (Reply):"}
-                    </span>
-                    «សួស្តីបាទ! តើថ្ងៃនេះសុខសប្បាយជាទេ?»
-                  </div>
+                </div>
+
+                <div className="pt-3 border-t border-border/60 text-[11px] text-muted-foreground flex items-center gap-1.5">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+                  <span>{language === "kh" ? "ការសន្ទនាផ្ទាល់គ្មានឧបសគ្គ" : "Direct 2-way dialogue"}</span>
                 </div>
               </div>
-
-              <div className="pt-3 border-t border-border/60 text-[11px] text-muted-foreground flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-                <span>{language === "kh" ? "ការសន្ទនាផ្ទាល់គ្មានឧបសគ្គ" : "Direct 2-way dialogue"}</span>
-              </div>
-            </div>
+            </ScrollReveal>
 
             {/* Bento Tile 4: Sign Practice & Daily Learning */}
-            <div className="rounded-2xl border border-border/80 glass-card p-5 sm:p-6 bento-glow flex flex-col justify-between shadow-xl">
-              <div>
-                <div className="w-9 h-9 rounded-xl bg-amber-500/10 text-amber-500 flex items-center justify-center mb-3">
-                  <BookOpen className="w-5 h-5" />
-                </div>
-                <h3 className="text-base font-bold text-foreground mb-1">
-                  {t.showcase.tabLearn}
-                </h3>
-                <p className="text-xs text-muted-foreground mb-4">
-                  {language === "kh"
-                    ? "អនុវត្តវាក្យសព្ទសញ្ញាខ្មែរ រូបរាងដៃ និងពង្រឹងភាពស្ទាត់ជំនាញ។"
-                    : "Practice Cambodian sign vocabulary, hand shapes, and fluency."}
-                </p>
-
-                <div className="p-3 rounded-xl bg-secondary/40 border border-border/60 flex items-center justify-between">
-                  <div>
-                    <div className="text-[10px] font-semibold text-primary uppercase">
-                      {language === "kh" ? "សញ្ញាប្រចាំថ្ងៃ" : "Sign of the Day"}
-                    </div>
-                    <div className="text-base font-bold text-foreground">«អរគុណ» (Thank you)</div>
+            <ScrollReveal variant="up" delay={120} className="h-full">
+              <div className="h-full rounded-2xl border border-border/80 glass-card p-5 sm:p-6 bento-glow flex flex-col justify-between shadow-xl">
+                <div>
+                  <div className="w-9 h-9 rounded-xl bg-amber-500/10 text-amber-500 flex items-center justify-center mb-3">
+                    <BookOpen className="w-5 h-5" />
                   </div>
-                  <Badge variant="outline" className="text-xs border-emerald-500/30 text-emerald-500">
-                    95% Match
-                  </Badge>
+                  <h3 className="text-base font-bold text-foreground mb-1">
+                    {t.showcase.tabLearn}
+                  </h3>
+                  <p className="text-xs text-muted-foreground mb-4">
+                    {language === "kh"
+                      ? "អនុវត្តវាក្យសព្ទសញ្ញាខ្មែរ រូបរាងដៃ និងពង្រឹងភាពស្ទាត់ជំនាញ។"
+                      : "Practice Cambodian sign vocabulary, hand shapes, and fluency."}
+                  </p>
+
+                  <div className="p-3 rounded-xl bg-secondary/40 border border-border/60 flex items-center justify-between">
+                    <div>
+                      <div className="text-[10px] font-semibold text-primary uppercase">
+                        {language === "kh" ? "សញ្ញាប្រចាំថ្ងៃ" : "Sign of the Day"}
+                      </div>
+                      <div className="text-base font-bold text-foreground">«អរគុណ» (Thank you)</div>
+                    </div>
+                    <Badge variant="outline" className="text-xs border-emerald-500/30 text-emerald-500">
+                      95% Match
+                    </Badge>
+                  </div>
+                </div>
+
+                <div className="pt-3 border-t border-border/60 flex items-center justify-between text-[11px]">
+                  <Link href="/translate" className="text-primary font-semibold hover:underline inline-flex items-center gap-1">
+                    <span>{language === "kh" ? "អនុវត្តឥឡូវនេះ" : "Practice now"}</span>
+                    <ArrowRight className="w-3 h-3" />
+                  </Link>
                 </div>
               </div>
-
-              <div className="pt-3 border-t border-border/60 flex items-center justify-between text-[11px]">
-                <Link href="/translate" className="text-primary font-semibold hover:underline inline-flex items-center gap-1">
-                  <span>{language === "kh" ? "អនុវត្តឥឡូវនេះ" : "Practice now"}</span>
-                  <ArrowRight className="w-3 h-3" />
-                </Link>
-              </div>
-            </div>
+            </ScrollReveal>
 
             {/* Bento Tile 5: On-Device Privacy Guarantee */}
-            <div className="rounded-2xl border border-border/80 glass-card p-5 sm:p-6 bento-glow flex flex-col justify-between shadow-xl">
-              <div>
-                <div className="w-9 h-9 rounded-xl bg-emerald-500/10 text-emerald-500 flex items-center justify-center mb-3">
-                  <ShieldCheck className="w-5 h-5" />
+            <ScrollReveal variant="up" delay={240} className="h-full">
+              <div className="h-full rounded-2xl border border-border/80 glass-card p-5 sm:p-6 bento-glow flex flex-col justify-between shadow-xl">
+                <div>
+                  <div className="w-9 h-9 rounded-xl bg-emerald-500/10 text-emerald-500 flex items-center justify-center mb-3">
+                    <ShieldCheck className="w-5 h-5" />
+                  </div>
+                  <h3 className="text-base font-bold text-foreground mb-1">
+                    {t.about.privacyTitle}
+                  </h3>
+                  <p className="text-xs text-muted-foreground leading-relaxed mb-4">
+                    {t.about.privacyDesc}
+                  </p>
                 </div>
-                <h3 className="text-base font-bold text-foreground mb-1">
-                  {t.about.privacyTitle}
-                </h3>
-                <p className="text-xs text-muted-foreground leading-relaxed mb-4">
-                  {t.about.privacyDesc}
-                </p>
-              </div>
 
-              <div className="pt-3 border-t border-border/60 flex items-center gap-2 text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">
-                <Lock className="w-3.5 h-3.5" />
-                <span>{language === "kh" ? "គ្មានការថតរក្សាទុកវីដេអូ" : "Zero video recordings saved"}</span>
+                <div className="pt-3 border-t border-border/60 flex items-center gap-2 text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">
+                  <Lock className="w-3.5 h-3.5" />
+                  <span>{language === "kh" ? "គ្មានការថតរក្សាទុកវីដេអូ" : "Zero video recordings saved"}</span>
+                </div>
               </div>
-            </div>
+            </ScrollReveal>
           </div>
         </div>
       </section>
@@ -471,78 +478,86 @@ export default function LandingPage() {
       {/* ── Ways to Communicate Bento Cards ── */}
       <section id="features" className="py-20 bg-card/25 border-t border-border relative scroll-mt-16">
         <div className="container mx-auto px-4 max-w-5xl">
-          <div className="text-center max-w-2xl mx-auto mb-14">
-            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight mb-3 text-foreground">
-              {t.features.sectionTitle}
-            </h2>
-            <p className="text-muted-foreground text-sm sm:text-base">
-              {t.features.sectionSubtitle}
-            </p>
-          </div>
+          <ScrollReveal variant="up">
+            <div className="text-center max-w-2xl mx-auto mb-14">
+              <h2 className="text-3xl sm:text-4xl font-bold tracking-tight mb-3 text-foreground">
+                {t.features.sectionTitle}
+              </h2>
+              <p className="text-muted-foreground text-sm sm:text-base">
+                {t.features.sectionSubtitle}
+              </p>
+            </div>
+          </ScrollReveal>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {/* Camera Card */}
-            <div className="p-7 rounded-2xl border border-border/80 glass-card bento-glow hover:border-primary/50 shadow-sm flex flex-col justify-between">
-              <div>
-                <div className="w-13 h-13 rounded-xl bg-primary/15 text-primary flex items-center justify-center mb-5">
-                  <Camera className="w-6 h-6" />
+            <ScrollReveal variant="up" delay={0} className="h-full">
+              <div className="h-full p-7 rounded-2xl border border-border/80 glass-card bento-glow hover:border-primary/50 shadow-sm flex flex-col justify-between">
+                <div>
+                  <div className="w-13 h-13 rounded-xl bg-primary/15 text-primary flex items-center justify-center mb-5">
+                    <Camera className="w-6 h-6" />
+                  </div>
+                  <h3 className="text-lg font-bold mb-2 text-foreground">
+                    {t.features.cameraTitle}
+                  </h3>
+                  <p className="text-muted-foreground leading-relaxed text-xs sm:text-sm">
+                    {t.features.cameraDesc}
+                  </p>
                 </div>
-                <h3 className="text-lg font-bold mb-2 text-foreground">
-                  {t.features.cameraTitle}
-                </h3>
-                <p className="text-muted-foreground leading-relaxed text-xs sm:text-sm">
-                  {t.features.cameraDesc}
-                </p>
+                <div className="mt-6 pt-4 border-t border-border/50 flex items-center text-xs font-semibold text-primary">
+                  <Link href="/translate" className="inline-flex items-center gap-1.5 hover:underline">
+                    <span>{t.dashboard.startNow}</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </Link>
+                </div>
               </div>
-              <div className="mt-6 pt-4 border-t border-border/50 flex items-center text-xs font-semibold text-primary">
-                <Link href="/translate" className="inline-flex items-center gap-1.5 hover:underline">
-                  <span>{t.dashboard.startNow}</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </Link>
-              </div>
-            </div>
+            </ScrollReveal>
 
             {/* Image Card */}
-            <div className="p-7 rounded-2xl border border-border/80 glass-card bento-glow hover:border-primary/50 shadow-sm flex flex-col justify-between">
-              <div>
-                <div className="w-13 h-13 rounded-xl bg-primary/15 text-primary flex items-center justify-center mb-5">
-                  <ImageIcon className="w-6 h-6" />
+            <ScrollReveal variant="up" delay={120} className="h-full">
+              <div className="h-full p-7 rounded-2xl border border-border/80 glass-card bento-glow hover:border-primary/50 shadow-sm flex flex-col justify-between">
+                <div>
+                  <div className="w-13 h-13 rounded-xl bg-primary/15 text-primary flex items-center justify-center mb-5">
+                    <ImageIcon className="w-6 h-6" />
+                  </div>
+                  <h3 className="text-lg font-bold mb-2 text-foreground">
+                    {t.features.imageTitle}
+                  </h3>
+                  <p className="text-muted-foreground leading-relaxed text-xs sm:text-sm">
+                    {t.features.imageDesc}
+                  </p>
                 </div>
-                <h3 className="text-lg font-bold mb-2 text-foreground">
-                  {t.features.imageTitle}
-                </h3>
-                <p className="text-muted-foreground leading-relaxed text-xs sm:text-sm">
-                  {t.features.imageDesc}
-                </p>
+                <div className="mt-6 pt-4 border-t border-border/50 flex items-center text-xs font-semibold text-primary">
+                  <Link href="/translate" className="inline-flex items-center gap-1.5 hover:underline">
+                    <span>{t.dashboard.startNow}</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </Link>
+                </div>
               </div>
-              <div className="mt-6 pt-4 border-t border-border/50 flex items-center text-xs font-semibold text-primary">
-                <Link href="/translate" className="inline-flex items-center gap-1.5 hover:underline">
-                  <span>{t.dashboard.startNow}</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </Link>
-              </div>
-            </div>
+            </ScrollReveal>
 
             {/* Video Card */}
-            <div className="p-7 rounded-2xl border border-border/80 glass-card bento-glow hover:border-primary/50 shadow-sm flex flex-col justify-between">
-              <div>
-                <div className="w-13 h-13 rounded-xl bg-primary/15 text-primary flex items-center justify-center mb-5">
-                  <Video className="w-6 h-6" />
+            <ScrollReveal variant="up" delay={240} className="h-full">
+              <div className="h-full p-7 rounded-2xl border border-border/80 glass-card bento-glow hover:border-primary/50 shadow-sm flex flex-col justify-between">
+                <div>
+                  <div className="w-13 h-13 rounded-xl bg-primary/15 text-primary flex items-center justify-center mb-5">
+                    <Video className="w-6 h-6" />
+                  </div>
+                  <h3 className="text-lg font-bold mb-2 text-foreground">
+                    {t.features.videoTitle}
+                  </h3>
+                  <p className="text-muted-foreground leading-relaxed text-xs sm:text-sm">
+                    {t.features.videoDesc}
+                  </p>
                 </div>
-                <h3 className="text-lg font-bold mb-2 text-foreground">
-                  {t.features.videoTitle}
-                </h3>
-                <p className="text-muted-foreground leading-relaxed text-xs sm:text-sm">
-                  {t.features.videoDesc}
-                </p>
+                <div className="mt-6 pt-4 border-t border-border/50 flex items-center text-xs font-semibold text-primary">
+                  <Link href="/translate" className="inline-flex items-center gap-1.5 hover:underline">
+                    <span>{t.dashboard.startNow}</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </Link>
+                </div>
               </div>
-              <div className="mt-6 pt-4 border-t border-border/50 flex items-center text-xs font-semibold text-primary">
-                <Link href="/translate" className="inline-flex items-center gap-1.5 hover:underline">
-                  <span>{t.dashboard.startNow}</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </Link>
-              </div>
-            </div>
+            </ScrollReveal>
           </div>
         </div>
       </section>
@@ -550,71 +565,81 @@ export default function LandingPage() {
       {/* ── Audience & Community Section ── */}
       <section className="py-20 border-t border-border relative scroll-mt-16 bg-background">
         <div className="container mx-auto px-4 max-w-5xl">
-          <div className="text-center max-w-2xl mx-auto mb-14">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 mb-3 rounded-full bg-primary/10 text-primary text-xs font-semibold uppercase tracking-wider">
-              <Users className="w-3.5 h-3.5" />
-              <span>{t.audience.sectionBadge}</span>
+          <ScrollReveal variant="up">
+            <div className="text-center max-w-2xl mx-auto mb-14">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 mb-3 rounded-full bg-primary/10 text-primary text-xs font-semibold uppercase tracking-wider">
+                <Users className="w-3.5 h-3.5" />
+                <span>{t.audience.sectionBadge}</span>
+              </div>
+              <h2 className="text-3xl sm:text-4xl font-bold tracking-tight mb-3 text-foreground">
+                {t.audience.sectionTitle}
+              </h2>
+              <p className="text-muted-foreground text-sm sm:text-base">
+                {t.audience.sectionSubtitle}
+              </p>
             </div>
-            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight mb-3 text-foreground">
-              {t.audience.sectionTitle}
-            </h2>
-            <p className="text-muted-foreground text-sm sm:text-base">
-              {t.audience.sectionSubtitle}
-            </p>
-          </div>
+          </ScrollReveal>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
             {/* Deaf Community */}
-            <div className="p-5 rounded-2xl border border-border/80 glass-card bento-glow">
-              <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center mb-4 text-primary">
-                <Hand className="w-5 h-5" />
+            <ScrollReveal variant="scale" delay={0} className="h-full">
+              <div className="h-full p-5 rounded-2xl border border-border/80 glass-card bento-glow">
+                <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center mb-4 text-primary">
+                  <Hand className="w-5 h-5" />
+                </div>
+                <h3 className="text-base font-bold mb-2 text-foreground">
+                  {t.audience.deafTitle}
+                </h3>
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  {t.audience.deafDesc}
+                </p>
               </div>
-              <h3 className="text-base font-bold mb-2 text-foreground">
-                {t.audience.deafTitle}
-              </h3>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                {t.audience.deafDesc}
-              </p>
-            </div>
+            </ScrollReveal>
 
             {/* Families */}
-            <div className="p-5 rounded-2xl border border-border/80 glass-card bento-glow">
-              <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center mb-4 text-primary">
-                <Heart className="w-5 h-5" />
+            <ScrollReveal variant="scale" delay={100} className="h-full">
+              <div className="h-full p-5 rounded-2xl border border-border/80 glass-card bento-glow">
+                <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center mb-4 text-primary">
+                  <Heart className="w-5 h-5" />
+                </div>
+                <h3 className="text-base font-bold mb-2 text-foreground">
+                  {t.audience.familyTitle}
+                </h3>
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  {t.audience.familyDesc}
+                </p>
               </div>
-              <h3 className="text-base font-bold mb-2 text-foreground">
-                {t.audience.familyTitle}
-              </h3>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                {t.audience.familyDesc}
-              </p>
-            </div>
+            </ScrollReveal>
 
             {/* Public Desks & Clinics */}
-            <div className="p-5 rounded-2xl border border-border/80 glass-card bento-glow">
-              <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center mb-4 text-primary">
-                <Building2 className="w-5 h-5" />
+            <ScrollReveal variant="scale" delay={200} className="h-full">
+              <div className="h-full p-5 rounded-2xl border border-border/80 glass-card bento-glow">
+                <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center mb-4 text-primary">
+                  <Building2 className="w-5 h-5" />
+                </div>
+                <h3 className="text-base font-bold mb-2 text-foreground">
+                  {t.audience.publicTitle}
+                </h3>
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  {t.audience.publicDesc}
+                </p>
               </div>
-              <h3 className="text-base font-bold mb-2 text-foreground">
-                {t.audience.publicTitle}
-              </h3>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                {t.audience.publicDesc}
-              </p>
-            </div>
+            </ScrollReveal>
 
             {/* Students */}
-            <div className="p-5 rounded-2xl border border-border/80 glass-card bento-glow">
-              <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center mb-4 text-primary">
-                <GraduationCap className="w-5 h-5" />
+            <ScrollReveal variant="scale" delay={300} className="h-full">
+              <div className="h-full p-5 rounded-2xl border border-border/80 glass-card bento-glow">
+                <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center mb-4 text-primary">
+                  <GraduationCap className="w-5 h-5" />
+                </div>
+                <h3 className="text-base font-bold mb-2 text-foreground">
+                  {t.audience.studentsTitle}
+                </h3>
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  {t.audience.studentsDesc}
+                </p>
               </div>
-              <h3 className="text-base font-bold mb-2 text-foreground">
-                {t.audience.studentsTitle}
-              </h3>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                {t.audience.studentsDesc}
-              </p>
-            </div>
+            </ScrollReveal>
           </div>
         </div>
       </section>
@@ -622,94 +647,100 @@ export default function LandingPage() {
       {/* ── Frequently Asked Questions (Shadcn Accordion) ── */}
       <section className="py-20 border-t border-border relative scroll-mt-16 bg-card/25">
         <div className="container mx-auto px-4 max-w-3xl">
-          <div className="text-center mb-12">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 mb-3 rounded-full bg-primary/10 text-primary text-xs font-semibold uppercase tracking-wider">
-              <HelpCircle className="w-3.5 h-3.5" />
-              <span>{t.faq.sectionBadge}</span>
+          <ScrollReveal variant="up">
+            <div className="text-center mb-12">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 mb-3 rounded-full bg-primary/10 text-primary text-xs font-semibold uppercase tracking-wider">
+                <HelpCircle className="w-3.5 h-3.5" />
+                <span>{t.faq.sectionBadge}</span>
+              </div>
+              <h2 className="text-3xl sm:text-4xl font-bold tracking-tight mb-3 text-foreground">
+                {t.faq.sectionTitle}
+              </h2>
+              <p className="text-muted-foreground text-sm sm:text-base">
+                {t.faq.sectionSubtitle}
+              </p>
             </div>
-            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight mb-3 text-foreground">
-              {t.faq.sectionTitle}
-            </h2>
-            <p className="text-muted-foreground text-sm sm:text-base">
-              {t.faq.sectionSubtitle}
-            </p>
-          </div>
+          </ScrollReveal>
 
-          <div className="rounded-2xl border border-border/80 glass-card p-6 shadow-sm">
-            <Accordion type="single" collapsible defaultValue="item-1" className="w-full">
-              <AccordionItem value="item-1">
-                <AccordionTrigger className="text-sm sm:text-base font-bold text-foreground">
-                  {t.faq.q1}
-                </AccordionTrigger>
-                <AccordionContent className="text-xs sm:text-sm text-muted-foreground">
-                  {t.faq.a1}
-                </AccordionContent>
-              </AccordionItem>
-              <AccordionItem value="item-2">
-                <AccordionTrigger className="text-sm sm:text-base font-bold text-foreground">
-                  {t.faq.q2}
-                </AccordionTrigger>
-                <AccordionContent className="text-xs sm:text-sm text-muted-foreground">
-                  {t.faq.a2}
-                </AccordionContent>
-              </AccordionItem>
-              <AccordionItem value="item-3">
-                <AccordionTrigger className="text-sm sm:text-base font-bold text-foreground">
-                  {t.faq.q3}
-                </AccordionTrigger>
-                <AccordionContent className="text-xs sm:text-sm text-muted-foreground">
-                  {t.faq.a3}
-                </AccordionContent>
-              </AccordionItem>
-              <AccordionItem value="item-4">
-                <AccordionTrigger className="text-sm sm:text-base font-bold text-foreground">
-                  {t.faq.q4}
-                </AccordionTrigger>
-                <AccordionContent className="text-xs sm:text-sm text-muted-foreground">
-                  {t.faq.a4}
-                </AccordionContent>
-              </AccordionItem>
-            </Accordion>
-          </div>
+          <ScrollReveal variant="up" delay={120}>
+            <div className="rounded-2xl border border-border/80 glass-card p-6 shadow-sm">
+              <Accordion type="single" collapsible defaultValue="item-1" className="w-full">
+                <AccordionItem value="item-1">
+                  <AccordionTrigger className="text-sm sm:text-base font-bold text-foreground">
+                    {t.faq.q1}
+                  </AccordionTrigger>
+                  <AccordionContent className="text-xs sm:text-sm text-muted-foreground">
+                    {t.faq.a1}
+                  </AccordionContent>
+                </AccordionItem>
+                <AccordionItem value="item-2">
+                  <AccordionTrigger className="text-sm sm:text-base font-bold text-foreground">
+                    {t.faq.q2}
+                  </AccordionTrigger>
+                  <AccordionContent className="text-xs sm:text-sm text-muted-foreground">
+                    {t.faq.a2}
+                  </AccordionContent>
+                </AccordionItem>
+                <AccordionItem value="item-3">
+                  <AccordionTrigger className="text-sm sm:text-base font-bold text-foreground">
+                    {t.faq.q3}
+                  </AccordionTrigger>
+                  <AccordionContent className="text-xs sm:text-sm text-muted-foreground">
+                    {t.faq.a3}
+                  </AccordionContent>
+                </AccordionItem>
+                <AccordionItem value="item-4">
+                  <AccordionTrigger className="text-sm sm:text-base font-bold text-foreground">
+                    {t.faq.q4}
+                  </AccordionTrigger>
+                  <AccordionContent className="text-xs sm:text-sm text-muted-foreground">
+                    {t.faq.a4}
+                  </AccordionContent>
+                </AccordionItem>
+              </Accordion>
+            </div>
+          </ScrollReveal>
         </div>
       </section>
 
       {/* ── Call to Action Banner ── */}
       <section className="py-16 border-t border-border bg-background">
         <div className="container mx-auto px-4 max-w-5xl">
-          <div className="rounded-3xl bg-gradient-to-r from-primary/15 via-primary/8 to-transparent border border-primary/25 p-8 sm:p-12 flex flex-col sm:flex-row items-center justify-between gap-6 shadow-sm glass-panel">
-            <div className="max-w-xl text-center sm:text-left">
-              <h3 className="text-2xl sm:text-3xl font-extrabold mb-2 text-foreground">
-                {t.hero.startTranslating}
-              </h3>
-              <p className="text-muted-foreground text-xs sm:text-sm leading-relaxed">
-                {t.hero.subtitle}
-              </p>
+          <ScrollReveal variant="scale">
+            <div className="rounded-3xl bg-gradient-to-r from-primary/15 via-primary/8 to-transparent border border-primary/25 p-8 sm:p-12 flex flex-col sm:flex-row items-center justify-between gap-6 shadow-sm glass-panel">
+              <div className="max-w-xl text-center sm:text-left">
+                <h3 className="text-2xl sm:text-3xl font-extrabold mb-2 text-foreground">
+                  {t.hero.startTranslating}
+                </h3>
+                <p className="text-muted-foreground text-xs sm:text-sm leading-relaxed">
+                  {t.hero.subtitle}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center justify-center sm:justify-end gap-3 shrink-0">
+                <Button
+                  asChild
+                  size="lg"
+                  className="h-12 px-6 text-sm font-semibold rounded-xl bg-primary text-primary-foreground hover:opacity-90 shadow-md"
+                >
+                  <Link href="/dashboard">
+                    <LayoutDashboard className="mr-2 w-4 h-4" />
+                    <span>{t.nav.dashboard}</span>
+                  </Link>
+                </Button>
+                <Button
+                  asChild
+                  variant="outline"
+                  size="lg"
+                  className="h-12 px-6 text-sm font-medium rounded-xl border-border/80 glass-card hover:bg-secondary"
+                >
+                  <Link href="/translate">
+                    <span>{t.hero.startTranslating}</span>
+                    <ArrowRight className="ml-2 w-4 h-4" />
+                  </Link>
+                </Button>
+              </div>
             </div>
-            <div className="flex flex-wrap items-center justify-center sm:justify-end gap-3 shrink-0">
-              <Button
-                asChild
-                size="lg"
-                className="h-12 px-6 text-sm font-semibold rounded-xl bg-primary text-primary-foreground hover:opacity-90 shadow-md"
-              >
-                <Link href="/dashboard">
-                  <LayoutDashboard className="mr-2 w-4 h-4" />
-                  <span>{t.nav.dashboard}</span>
-                </Link>
-              </Button>
-              <Button
-                asChild
-                variant="outline"
-                size="lg"
-                className="h-12 px-6 text-sm font-medium rounded-xl border-border/80 glass-card hover:bg-secondary"
-              >
-                <Link href="/translate">
-                  <span>{t.hero.startTranslating}</span>
-                  <ArrowRight className="ml-2 w-4 h-4" />
-                </Link>
-              </Button>
-            </div>
-          </div>
+          </ScrollReveal>
         </div>
       </section>
 
