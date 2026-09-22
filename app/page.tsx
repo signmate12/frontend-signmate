@@ -137,306 +137,331 @@ export default function LandingPage() {
           <div className="absolute bottom-1/4 right-1/10 w-80 h-80 bg-primary/8 rounded-full blur-[110px] animate-float-reverse" />
         </div>
 
-        <div className="container relative z-10 mx-auto max-w-5xl text-center flex flex-col items-center">
-          {/* Glassmorphic Pill Badge */}
-          <div className="animate-slide-up-1 inline-flex items-center gap-2 px-4 py-1.5 mb-6 rounded-full glass-card bg-primary/10 text-primary text-xs sm:text-sm font-semibold border border-primary/25 shadow-sm">
-            <span className="animate-wave text-base">🤝</span>
-            <span>{t.hero.badge}</span>
-          </div>
+        <div className="container relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          {/* ── Two-Column Hero: Left Text & CTAs / Right Interactive Demo Showcase ── */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 xl:gap-12 items-center">
+            {/* Left Column: Hero Text & Action CTAs (Matching user reference) */}
+            <div className="lg:col-span-5 text-center lg:text-left flex flex-col items-center lg:items-start">
+              {/* Glassmorphic Pill Badge */}
+              <div className="animate-slide-up-1 inline-flex items-center gap-2 px-4 py-1.5 mb-5 rounded-full glass-card bg-primary/10 text-primary text-xs sm:text-sm font-semibold border border-primary/25 shadow-sm">
+                <span className="animate-wave text-base">🤝</span>
+                <span>{t.hero.badge}</span>
+              </div>
 
-          {/* Heading */}
-          <h1 className="animate-slide-up-2 text-4xl sm:text-6xl md:text-7xl font-extrabold tracking-tight leading-[1.12] mb-6 text-foreground max-w-4xl">
-            {t.hero.titlePart1}{" "}
-            <span className="text-primary relative inline-block">
-              {t.hero.titleHighlight}
-              <span className="absolute -bottom-1.5 left-0 right-0 h-1.5 bg-primary/30 rounded-full blur-[1px]" />
-            </span>
-          </h1>
-
-          {/* Subtitle */}
-          <p className="animate-slide-up-3 text-base sm:text-xl text-muted-foreground mb-9 max-w-3xl leading-relaxed font-normal">
-            {t.hero.subtitle}
-          </p>
-
-          {/* Action CTAs */}
-          <div className="animate-slide-up-4 flex flex-col sm:flex-row items-center justify-center gap-3.5 w-full sm:w-auto mb-14">
-            <Button
-              asChild
-              size="lg"
-              className="h-13 px-8 text-base font-semibold w-full sm:w-auto rounded-xl bg-primary text-primary-foreground hover:opacity-95 hover:scale-[1.02] active:scale-[0.98] shadow-lg shadow-primary/20 transition-all duration-200"
-            >
-              <Link href="/dashboard">
-                <LayoutDashboard className="mr-2 w-5 h-5 text-primary-foreground" />
-                <span>
-                  {isAuthenticated
-                    ? language === "kh"
-                      ? "ទៅកាន់ផ្ទាំងគ្រប់គ្រង"
-                      : "Open Dashboard"
-                    : language === "kh"
-                    ? "ចូលកាន់ផ្ទាំងគ្រប់គ្រង"
-                    : "Launch Dashboard"}
+              {/* Heading */}
+              <h1 className="animate-slide-up-2 text-3xl sm:text-5xl lg:text-5xl xl:text-6xl font-extrabold tracking-tight leading-[1.14] mb-5 text-foreground">
+                {t.hero.titlePart1}{" "}
+                <span className="text-primary relative inline-block">
+                  {t.hero.titleHighlight}
+                  <span className="absolute -bottom-1.5 left-0 right-0 h-1.5 bg-primary/30 rounded-full blur-[1px]" />
                 </span>
-                <ArrowRight className="ml-2 w-4 h-4" />
-              </Link>
-            </Button>
-            <Button
-              asChild
-              variant="outline"
-              size="lg"
-              className="h-13 px-8 text-base font-medium w-full sm:w-auto rounded-xl border-border/80 glass-card bg-card/60 hover:bg-secondary/80 hover:scale-[1.02] active:scale-[0.98] transition-all duration-200"
-            >
-              <Link href="/translate">
-                <Camera className="mr-2 w-5 h-5 text-primary" />
-                <span>{t.hero.startTranslating}</span>
-              </Link>
-            </Button>
-          </div>
+              </h1>
 
-          {/* ── Modern Bento Grid Product Showcase ── */}
-          <div className="w-full max-w-5xl mx-auto">
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-4 sm:gap-5 text-left">
-              {/* Bento Tile 1 (Col 8, Row 2): Live Face-to-Face Translation Window with Landmarked Photo */}
-              <div className="md:col-span-8 rounded-2xl border border-border/80 glass-card p-5 sm:p-6 bento-glow relative overflow-hidden flex flex-col justify-between shadow-xl">
-                <div>
-                  {/* Window Bar */}
-                  <div className="flex items-center justify-between pb-4 mb-4 border-b border-border/60">
-                    <div className="flex items-center gap-2">
-                      <span className="w-3 h-3 rounded-full bg-rose-500/80 inline-block" />
-                      <span className="w-3 h-3 rounded-full bg-amber-500/80 inline-block" />
-                      <span className="w-3 h-3 rounded-full bg-emerald-500/80 inline-block" />
-                      <span className="font-mono text-[11px] text-muted-foreground ml-2 hidden sm:inline-block">
-                        signmate.app/bridge/live
-                      </span>
-                    </div>
-                    <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                      <span>{language === "kh" ? "កាមេរ៉ាផ្ទាល់ ២១ ចំណុចដៃ" : "21 Hand-Points Live"}</span>
-                    </div>
-                  </div>
+              {/* Subtitle */}
+              <p className="animate-slide-up-3 text-sm sm:text-base lg:text-lg text-muted-foreground mb-8 leading-relaxed font-normal max-w-xl">
+                {t.hero.subtitle}
+              </p>
 
-                    {/* Genuine Hand Gesture with 21-point MediaPipe Skeleton (No Person/Face) */}
-                    <div className="relative rounded-xl overflow-hidden border border-border/80 bg-slate-950 aspect-[16/10] sm:aspect-[16/9] shadow-inner flex items-center justify-center">
+              {/* Action CTAs */}
+              <div className="animate-slide-up-4 flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3 w-full sm:w-auto mb-8">
+                <Button
+                  asChild
+                  size="lg"
+                  className="h-12 sm:h-13 px-7 text-sm sm:text-base font-semibold w-full sm:w-auto rounded-xl bg-primary text-primary-foreground hover:opacity-95 hover:scale-[1.02] active:scale-[0.98] shadow-lg shadow-primary/20 transition-all duration-200"
+                >
+                  <Link href="/dashboard">
+                    <LayoutDashboard className="mr-2 w-5 h-5 text-primary-foreground" />
+                    <span>
+                      {isAuthenticated
+                        ? language === "kh"
+                          ? "ទៅកាន់ផ្ទាំងគ្រប់គ្រង"
+                          : "Open Dashboard"
+                        : language === "kh"
+                        ? "ចូលកាន់ផ្ទាំងគ្រប់គ្រង"
+                        : "Launch Dashboard"}
+                    </span>
+                    <ArrowRight className="ml-2 w-4 h-4" />
+                  </Link>
+                </Button>
+                <Button
+                  asChild
+                  variant="outline"
+                  size="lg"
+                  className="h-12 sm:h-13 px-7 text-sm sm:text-base font-medium w-full sm:w-auto rounded-xl border-border/80 glass-card bg-card/60 hover:bg-secondary/80 hover:scale-[1.02] active:scale-[0.98] transition-all duration-200"
+                >
+                  <Link href="/translate">
+                    <Camera className="mr-2 w-5 h-5 text-primary" />
+                    <span>{t.hero.startTranslating}</span>
+                  </Link>
+                </Button>
+              </div>
+
+              {/* Quick Trust / Architecture Indicators */}
+              <div className="animate-slide-up-4 flex flex-wrap items-center justify-center lg:justify-start gap-y-2 gap-x-4 text-xs text-muted-foreground pt-4 border-t border-border/50 w-full">
+                <div className="inline-flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                  <span>{language === "kh" ? "២១ ចំណុចសម្គាល់ដៃផ្ទាល់" : "21 Hand Landmarks"}</span>
+                </div>
+                <div className="inline-flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                  <span>{language === "kh" ? "សំឡេងអានទ្វេភាសា" : "Dual Spoken Audio"}</span>
+                </div>
+                <div className="inline-flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                  <span>{language === "kh" ? "សុវត្ថិភាពឯកជនភាព ១០០%" : "100% Private"}</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Right Column: Demo Showcase Cards (Matching user reference) */}
+            <div className="lg:col-span-7 w-full">
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
+                {/* Bento Tile 1: Live Sign Window with Hand Gesture Landmarks */}
+                <div className="md:col-span-7 rounded-2xl border border-border/80 glass-card p-4 sm:p-5 bento-glow relative overflow-hidden flex flex-col justify-between shadow-xl">
+                  <div>
+                    {/* Window Bar */}
+                    <div className="flex items-center justify-between pb-3 mb-3 border-b border-border/60">
+                      <div className="flex items-center gap-1.5">
+                        <span className="w-2.5 h-2.5 rounded-full bg-rose-500/80 inline-block" />
+                        <span className="w-2.5 h-2.5 rounded-full bg-amber-500/80 inline-block" />
+                        <span className="w-2.5 h-2.5 rounded-full bg-emerald-500/80 inline-block" />
+                        <span className="font-mono text-[10px] text-muted-foreground ml-1.5 hidden sm:inline-block">
+                          signmate.app/bridge/live
+                        </span>
+                      </div>
+                      <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                        <span>{language === "kh" ? "២១ ចំណុចដៃផ្ទាល់" : "21 Hand-Points Live"}</span>
+                      </div>
+                    </div>
+
+                    {/* Genuine Hand Gesture with 21-point MediaPipe Skeleton */}
+                    <div className="relative rounded-xl overflow-hidden border border-border/80 bg-slate-950 aspect-[16/11] shadow-inner flex items-center justify-center">
                       <Image
                         src="/demo-hand-landmarks.png"
                         alt="Authentic hand gesture capture with 21 MediaPipe landmark points"
                         fill
                         className="object-cover object-center scale-105 hover:scale-110 transition-transform duration-500"
-                        sizes="(max-width: 768px) 100vw, 60vw"
+                        sizes="(max-width: 768px) 100vw, 40vw"
                         priority
                       />
-                      <div className="absolute inset-0 bg-gradient-to-t from-neutral-950/80 via-transparent to-neutral-950/15 pointer-events-none" />
+                      <div className="absolute inset-0 bg-gradient-to-t from-neutral-950/85 via-transparent to-neutral-950/20 pointer-events-none" />
 
-                    {/* Detected Subtitle Pill with Instant Audio Player */}
-                    <div className="absolute bottom-3 left-3 right-3 bg-neutral-900/85 backdrop-blur-md p-3 sm:p-4 rounded-xl border border-white/10 text-white flex items-center justify-between shadow-lg">
-                      <div>
-                        <div className="text-[10px] text-emerald-400 font-semibold uppercase tracking-wider mb-0.5">
-                          {language === "kh" ? "កាយវិការដែលស្គាល់" : "Live Recognized Sign"}
+                      {/* Detected Subtitle Pill with Instant Audio Player */}
+                      <div className="absolute bottom-2.5 left-2.5 right-2.5 bg-neutral-900/90 backdrop-blur-md p-2.5 sm:p-3 rounded-xl border border-white/10 text-white flex items-center justify-between shadow-lg">
+                        <div className="min-w-0 pr-2">
+                          <div className="text-[9px] text-emerald-400 font-semibold uppercase tracking-wider mb-0.5 truncate">
+                            {language === "kh" ? "កាយវិការដែលស្គាល់" : "Live Recognized Sign"}
+                          </div>
+                          <div className="text-sm sm:text-base font-bold truncate">
+                            «{currentSample.kh}» ({currentSample.en})
+                          </div>
                         </div>
-                        <div className="text-lg sm:text-xl font-bold">
-                          «{currentSample.kh}» ({currentSample.en})
+                        <div className="flex items-center gap-1 shrink-0">
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => void handleSpeak(currentSample.kh, currentSample.en, "khmer")}
+                            className="rounded-lg text-[11px] gap-1 bg-white/20 hover:bg-white/30 text-white shadow-sm px-2 h-7"
+                            title="Play Khmer Voice"
+                          >
+                            <Volume2 className="w-3 h-3 text-emerald-400" />
+                            <span>ខ្មែរ</span>
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => void handleSpeak(currentSample.kh, currentSample.en, "english")}
+                            className="rounded-lg text-[11px] gap-1 bg-white/20 hover:bg-white/30 text-white shadow-sm px-2 h-7"
+                            title="Play English Voice"
+                          >
+                            <Volume2 className="w-3 h-3 text-primary" />
+                            <span>EN</span>
+                          </Button>
                         </div>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          onClick={() => void handleSpeak(currentSample.kh, currentSample.en, "khmer")}
-                          className="rounded-lg text-xs gap-1 bg-white/20 hover:bg-white/30 text-white shadow-sm px-2.5 h-8"
-                          title="Play Khmer Voice"
-                        >
-                          <Volume2 className="w-3.5 h-3.5 text-emerald-400" />
-                          <span>ខ្មែរ</span>
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          onClick={() => void handleSpeak(currentSample.kh, currentSample.en, "english")}
-                          className="rounded-lg text-xs gap-1 bg-white/20 hover:bg-white/30 text-white shadow-sm px-2.5 h-8"
-                          title="Play English Voice"
-                        >
-                          <Volume2 className="w-3.5 h-3.5 text-primary" />
-                          <span>English</span>
-                        </Button>
                       </div>
                     </div>
                   </div>
-                </div>
 
-                {/* Sample Signs Clicker Bar */}
-                <div className="mt-4 pt-3 border-t border-border/50 flex flex-wrap items-center gap-2">
-                  <span className="text-xs text-muted-foreground font-medium mr-1">
-                    {t.demo.trySample}:
-                  </span>
-                  {sampleSigns.map((item, idx) => (
-                    <button
-                      key={item.kh}
-                      onClick={() => setSelectedSample(idx)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                        selectedSample === idx
-                          ? "bg-primary text-primary-foreground shadow-sm scale-105"
-                          : "bg-secondary/60 hover:bg-secondary text-foreground border border-border/50"
-                      }`}
-                    >
-                      {item.kh}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Bento Tile 2 (Col 4): Spoken Voice & Audio Equalizer */}
-              <div className="md:col-span-4 rounded-2xl border border-border/80 glass-card p-5 sm:p-6 bento-glow flex flex-col justify-between shadow-xl">
-                <div>
-                  <div className="flex items-center justify-between mb-3">
-                    <span className="text-xs font-semibold text-primary uppercase tracking-wider">
-                      {t.showcase.naturalVoiceBadge}
+                  {/* Sample Signs Clicker Bar */}
+                  <div className="mt-3 pt-2.5 border-t border-border/50 flex flex-wrap items-center gap-1.5">
+                    <span className="text-[11px] text-muted-foreground font-medium mr-0.5">
+                      {language === "kh" ? "សាកល្បង:" : "Try:"}
                     </span>
-                    <Badge variant="outline" className="text-[10px] border-border font-mono">
-                      km-KH
-                    </Badge>
-                  </div>
-                  <h3 className="text-lg font-bold text-foreground mb-1">
-                    {language === "kh" ? "សំឡេងអានធម្មជាតិ" : "Instant Audio Voice"}
-                  </h3>
-                  <p className="text-xs text-muted-foreground leading-relaxed mb-4">
-                    {t.showcase.liveSubtitle}
-                  </p>
-
-                  {/* Equalizer Animation Box */}
-                  <div className="p-4 rounded-xl bg-secondary/40 border border-border/60 mb-3">
-                    <div className="flex items-center justify-between text-xs text-muted-foreground mb-2">
-                      <span>{language === "kh" ? "កម្រិតរលកសំឡេង" : "Soundwave Amplitude"}</span>
-                      <span className="text-emerald-500 font-bold">100% Crisp</span>
-                    </div>
-                    <div className="flex items-center gap-1.5 h-10">
-                      {[35, 65, 40, 85, 95, 60, 45, 80, 100, 75, 50, 90, 65, 40, 85].map(
-                        (height, i) => (
-                          <span
-                            key={i}
-                            style={{ height: `${height}%` }}
-                            className="w-1.5 rounded-full bg-primary/80 animate-pulse"
-                          />
-                        )
-                      )}
-                    </div>
+                    {sampleSigns.map((item, idx) => (
+                      <button
+                        key={item.kh}
+                        onClick={() => setSelectedSample(idx)}
+                        className={`px-2 py-1 rounded-md text-[11px] font-semibold transition-all ${
+                          selectedSample === idx
+                            ? "bg-primary text-primary-foreground shadow-sm scale-105"
+                            : "bg-secondary/60 hover:bg-secondary text-foreground border border-border/50"
+                        }`}
+                      >
+                        {item.kh}
+                      </button>
+                    ))}
                   </div>
                 </div>
 
-                <div className="pt-3 border-t border-border/60 flex items-center justify-between text-[11px] text-muted-foreground">
-                  <div className="flex items-center gap-1.5">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => void handleSpeak(currentSample.kh, currentSample.en, "khmer")}
-                      className="h-7 text-xs gap-1 rounded-lg border-primary/30 text-primary hover:bg-primary/10 px-2"
-                      title="Test Khmer Voice"
-                    >
-                      <Volume2 className="w-3.5 h-3.5 text-emerald-500" />
-                      <span>ខ្មែរ</span>
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => void handleSpeak(currentSample.kh, currentSample.en, "english")}
-                      className="h-7 text-xs gap-1 rounded-lg border-primary/30 text-primary hover:bg-primary/10 px-2"
-                      title="Test English Voice"
-                    >
-                      <Volume2 className="w-3.5 h-3.5 text-primary" />
-                      <span>English</span>
-                    </Button>
-                  </div>
-                  <span className="text-primary font-semibold text-[10px]">Web Speech API</span>
-                </div>
-              </div>
-
-              {/* Bento Tile 3 (Col 4): Two-Way Conversational Dialogue */}
-              <div className="md:col-span-4 rounded-2xl border border-border/80 glass-card p-5 sm:p-6 bento-glow flex flex-col justify-between shadow-xl">
-                <div>
-                  <div className="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center mb-3">
-                    <Users className="w-5 h-5" />
-                  </div>
-                  <h3 className="text-base font-bold text-foreground mb-1">
-                    {t.showcase.tabDialogue}
-                  </h3>
-                  <p className="text-xs text-muted-foreground mb-4">
-                    {t.showcase.livePartnerResponse}
-                  </p>
-
-                  <div className="space-y-2 text-xs">
-                    <div className="bg-primary/10 border border-primary/20 p-2.5 rounded-lg text-foreground">
-                      <span className="font-semibold text-primary block text-[10px] uppercase tracking-wider mb-0.5">
-                        {language === "kh" ? "បងប្អូនថ្លង់ (កាយវិការ):" : "Deaf Signer (Gesture):"}
+                {/* Bento Tile 2: Spoken Voice & Audio Equalizer */}
+                <div className="md:col-span-5 rounded-2xl border border-border/80 glass-card p-4 sm:p-5 bento-glow flex flex-col justify-between shadow-xl">
+                  <div>
+                    <div className="flex items-center justify-between mb-2.5">
+                      <span className="text-[10px] font-semibold text-primary uppercase tracking-wider">
+                        {t.showcase.naturalVoiceBadge}
                       </span>
-                      «ជំរាបសួរ លោកគ្រូពេទ្យ»
+                      <Badge variant="outline" className="text-[9px] border-border font-mono py-0 px-1.5">
+                        km-KH
+                      </Badge>
                     </div>
-                    <div className="bg-secondary/60 border border-border/70 p-2.5 rounded-lg text-foreground">
-                      <span className="font-semibold text-muted-foreground block text-[10px] uppercase tracking-wider mb-0.5">
-                        {language === "kh" ? "ដៃគូស្តាប់ឮ (ការឆ្លើយតប):" : "Hearing Partner (Reply):"}
-                      </span>
-                      «សួស្តីបាទ! តើថ្ងៃនេះសុខសប្បាយជាទេ?»
-                    </div>
-                  </div>
-                </div>
+                    <h3 className="text-base font-bold text-foreground mb-1">
+                      {language === "kh" ? "សំឡេងអានធម្មជាតិ" : "Instant Audio Voice"}
+                    </h3>
+                    <p className="text-[11px] text-muted-foreground leading-relaxed mb-3">
+                      {t.showcase.liveSubtitle}
+                    </p>
 
-                <div className="pt-3 border-t border-border/60 text-[11px] text-muted-foreground flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-                  <span>{language === "kh" ? "ការសន្ទនាផ្ទាល់គ្មានឧបសគ្គ" : "Direct 2-way dialogue"}</span>
-                </div>
-              </div>
-
-              {/* Bento Tile 4 (Col 4): Sign Practice & Daily Learning */}
-              <div className="md:col-span-4 rounded-2xl border border-border/80 glass-card p-5 sm:p-6 bento-glow flex flex-col justify-between shadow-xl">
-                <div>
-                  <div className="w-9 h-9 rounded-xl bg-amber-500/10 text-amber-500 flex items-center justify-center mb-3">
-                    <BookOpen className="w-5 h-5" />
-                  </div>
-                  <h3 className="text-base font-bold text-foreground mb-1">
-                    {t.showcase.tabLearn}
-                  </h3>
-                  <p className="text-xs text-muted-foreground mb-4">
-                    {language === "kh"
-                      ? "អនុវត្តវាក្យសព្ទសញ្ញាខ្មែរ រូបរាងដៃ និងពង្រឹងភាពស្ទាត់ជំនាញ។"
-                      : "Practice Cambodian sign vocabulary, hand shapes, and fluency."}
-                  </p>
-
-                  <div className="p-3 rounded-xl bg-secondary/40 border border-border/60 flex items-center justify-between">
-                    <div>
-                      <div className="text-[10px] font-semibold text-primary uppercase">
-                        {language === "kh" ? "សញ្ញាប្រចាំថ្ងៃ" : "Sign of the Day"}
+                    {/* Equalizer Animation Box */}
+                    <div className="p-3 rounded-xl bg-secondary/40 border border-border/60 mb-2.5">
+                      <div className="flex items-center justify-between text-[11px] text-muted-foreground mb-2">
+                        <span>{language === "kh" ? "កម្រិតរលកសំឡេង" : "Soundwave Amplitude"}</span>
+                        <span className="text-emerald-500 font-bold">100% Crisp</span>
                       </div>
-                      <div className="text-base font-bold text-foreground">«អរគុណ» (Thank you)</div>
+                      <div className="flex items-center gap-1.5 h-9">
+                        {[35, 65, 40, 85, 95, 60, 45, 80, 100, 75, 50, 90, 65, 40, 85].map(
+                          (height, i) => (
+                            <span
+                              key={i}
+                              style={{ height: `${height}%` }}
+                              className="w-1.5 rounded-full bg-primary/80 animate-pulse"
+                            />
+                          )
+                        )}
+                      </div>
                     </div>
-                    <Badge variant="outline" className="text-xs border-emerald-500/30 text-emerald-500">
-                      95% Match
-                    </Badge>
+                  </div>
+
+                  <div className="pt-2.5 border-t border-border/60 flex items-center justify-between text-[11px] text-muted-foreground">
+                    <div className="flex items-center gap-1.5">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => void handleSpeak(currentSample.kh, currentSample.en, "khmer")}
+                        className="h-7 text-[11px] gap-1 rounded-lg border-primary/30 text-primary hover:bg-primary/10 px-2"
+                        title="Test Khmer Voice"
+                      >
+                        <Volume2 className="w-3 h-3 text-emerald-500" />
+                        <span>ខ្មែរ</span>
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => void handleSpeak(currentSample.kh, currentSample.en, "english")}
+                        className="h-7 text-[11px] gap-1 rounded-lg border-primary/30 text-primary hover:bg-primary/10 px-2"
+                        title="Test English Voice"
+                      >
+                        <Volume2 className="w-3 h-3 text-primary" />
+                        <span>English</span>
+                      </Button>
+                    </div>
+                    <span className="text-primary font-semibold text-[9px]">Web Speech API</span>
                   </div>
                 </div>
+              </div>
+            </div>
+          </div>
 
-                <div className="pt-3 border-t border-border/60 flex items-center justify-between text-[11px]">
-                  <Link href="/translate" className="text-primary font-semibold hover:underline inline-flex items-center gap-1">
-                    <span>{language === "kh" ? "អនុវត្តឥឡូវនេះ" : "Practice now"}</span>
-                    <ArrowRight className="w-3 h-3" />
-                  </Link>
+          {/* ── Feature Highlight Bar (Two-Way Dialogue, Practice, Privacy) ── */}
+          <div className="mt-10 lg:mt-14 grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5 text-left">
+            {/* Bento Tile 3: Two-Way Conversational Dialogue */}
+            <div className="rounded-2xl border border-border/80 glass-card p-5 sm:p-6 bento-glow flex flex-col justify-between shadow-xl">
+              <div>
+                <div className="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center mb-3">
+                  <Users className="w-5 h-5" />
+                </div>
+                <h3 className="text-base font-bold text-foreground mb-1">
+                  {t.showcase.tabDialogue}
+                </h3>
+                <p className="text-xs text-muted-foreground mb-4">
+                  {t.showcase.livePartnerResponse}
+                </p>
+
+                <div className="space-y-2 text-xs">
+                  <div className="bg-primary/10 border border-primary/20 p-2.5 rounded-lg text-foreground">
+                    <span className="font-semibold text-primary block text-[10px] uppercase tracking-wider mb-0.5">
+                      {language === "kh" ? "បងប្អូនថ្លង់ (កាយវិការ):" : "Deaf Signer (Gesture):"}
+                    </span>
+                    «ជំរាបសួរ លោកគ្រូពេទ្យ»
+                  </div>
+                  <div className="bg-secondary/60 border border-border/70 p-2.5 rounded-lg text-foreground">
+                    <span className="font-semibold text-muted-foreground block text-[10px] uppercase tracking-wider mb-0.5">
+                      {language === "kh" ? "ដៃគូស្តាប់ឮ (ការឆ្លើយតប):" : "Hearing Partner (Reply):"}
+                    </span>
+                    «សួស្តីបាទ! តើថ្ងៃនេះសុខសប្បាយជាទេ?»
+                  </div>
                 </div>
               </div>
 
-              {/* Bento Tile 5 (Col 4): On-Device Privacy Guarantee */}
-              <div className="md:col-span-4 rounded-2xl border border-border/80 glass-card p-5 sm:p-6 bento-glow flex flex-col justify-between shadow-xl">
-                <div>
-                  <div className="w-9 h-9 rounded-xl bg-emerald-500/10 text-emerald-500 flex items-center justify-center mb-3">
-                    <ShieldCheck className="w-5 h-5" />
-                  </div>
-                  <h3 className="text-base font-bold text-foreground mb-1">
-                    {t.about.privacyTitle}
-                  </h3>
-                  <p className="text-xs text-muted-foreground leading-relaxed mb-4">
-                    {t.about.privacyDesc}
-                  </p>
-                </div>
+              <div className="pt-3 border-t border-border/60 text-[11px] text-muted-foreground flex items-center gap-1.5">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+                <span>{language === "kh" ? "ការសន្ទនាផ្ទាល់គ្មានឧបសគ្គ" : "Direct 2-way dialogue"}</span>
+              </div>
+            </div>
 
-                <div className="pt-3 border-t border-border/60 flex items-center gap-2 text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">
-                  <Lock className="w-3.5 h-3.5" />
-                  <span>{language === "kh" ? "គ្មានការថតរក្សាទុកវីដេអូ" : "Zero video recordings saved"}</span>
+            {/* Bento Tile 4: Sign Practice & Daily Learning */}
+            <div className="rounded-2xl border border-border/80 glass-card p-5 sm:p-6 bento-glow flex flex-col justify-between shadow-xl">
+              <div>
+                <div className="w-9 h-9 rounded-xl bg-amber-500/10 text-amber-500 flex items-center justify-center mb-3">
+                  <BookOpen className="w-5 h-5" />
                 </div>
+                <h3 className="text-base font-bold text-foreground mb-1">
+                  {t.showcase.tabLearn}
+                </h3>
+                <p className="text-xs text-muted-foreground mb-4">
+                  {language === "kh"
+                    ? "អនុវត្តវាក្យសព្ទសញ្ញាខ្មែរ រូបរាងដៃ និងពង្រឹងភាពស្ទាត់ជំនាញ។"
+                    : "Practice Cambodian sign vocabulary, hand shapes, and fluency."}
+                </p>
+
+                <div className="p-3 rounded-xl bg-secondary/40 border border-border/60 flex items-center justify-between">
+                  <div>
+                    <div className="text-[10px] font-semibold text-primary uppercase">
+                      {language === "kh" ? "សញ្ញាប្រចាំថ្ងៃ" : "Sign of the Day"}
+                    </div>
+                    <div className="text-base font-bold text-foreground">«អរគុណ» (Thank you)</div>
+                  </div>
+                  <Badge variant="outline" className="text-xs border-emerald-500/30 text-emerald-500">
+                    95% Match
+                  </Badge>
+                </div>
+              </div>
+
+              <div className="pt-3 border-t border-border/60 flex items-center justify-between text-[11px]">
+                <Link href="/translate" className="text-primary font-semibold hover:underline inline-flex items-center gap-1">
+                  <span>{language === "kh" ? "អនុវត្តឥឡូវនេះ" : "Practice now"}</span>
+                  <ArrowRight className="w-3 h-3" />
+                </Link>
+              </div>
+            </div>
+
+            {/* Bento Tile 5: On-Device Privacy Guarantee */}
+            <div className="rounded-2xl border border-border/80 glass-card p-5 sm:p-6 bento-glow flex flex-col justify-between shadow-xl">
+              <div>
+                <div className="w-9 h-9 rounded-xl bg-emerald-500/10 text-emerald-500 flex items-center justify-center mb-3">
+                  <ShieldCheck className="w-5 h-5" />
+                </div>
+                <h3 className="text-base font-bold text-foreground mb-1">
+                  {t.about.privacyTitle}
+                </h3>
+                <p className="text-xs text-muted-foreground leading-relaxed mb-4">
+                  {t.about.privacyDesc}
+                </p>
+              </div>
+
+              <div className="pt-3 border-t border-border/60 flex items-center gap-2 text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">
+                <Lock className="w-3.5 h-3.5" />
+                <span>{language === "kh" ? "គ្មានការថតរក្សាទុកវីដេអូ" : "Zero video recordings saved"}</span>
               </div>
             </div>
           </div>
