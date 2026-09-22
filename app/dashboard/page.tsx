@@ -385,7 +385,7 @@ export default function DashboardPage() {
   return (
     <div className="container mx-auto px-4 py-8 max-w-7xl space-y-8 animate-in">
       {/* ── 1. Top Welcome & Identity Banner ── */}
-      <div className="relative overflow-hidden rounded-3xl border border-border/80 bg-gradient-to-br from-card via-card/90 to-primary/5 p-6 sm:p-8 shadow-sm">
+      <div className="relative overflow-hidden rounded-3xl border border-border/80 glass-card bg-gradient-to-br from-card/80 via-card/60 to-primary/5 p-6 sm:p-8 shadow-md bento-glow">
         <div className="absolute top-0 right-0 -mr-16 -mt-16 w-64 h-64 bg-primary/10 rounded-full blur-3xl pointer-events-none" />
 
         <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
@@ -510,7 +510,7 @@ export default function DashboardPage() {
       {/* ── 2. Metric & Performance Cards ── */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
         {/* Total Translations */}
-        <Card className="bg-card border-border/80 shadow-sm hover:border-primary/40 transition-colors">
+        <Card className="glass-card border-border/80 shadow-sm hover:border-primary/50 transition-colors bento-glow">
           <CardContent className="p-5 flex items-center justify-between">
             <div className="space-y-1">
               <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
@@ -529,7 +529,7 @@ export default function DashboardPage() {
         </Card>
 
         {/* Calibrated Confidence */}
-        <Card className="bg-card border-border/80 shadow-sm hover:border-primary/40 transition-colors">
+        <Card className="glass-card border-border/80 shadow-sm hover:border-primary/50 transition-colors bento-glow">
           <CardContent className="p-5 flex items-center justify-between">
             <div className="space-y-1">
               <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
@@ -548,7 +548,7 @@ export default function DashboardPage() {
         </Card>
 
         {/* Active Vocabulary */}
-        <Card className="bg-card border-border/80 shadow-sm hover:border-primary/40 transition-colors">
+        <Card className="glass-card border-border/80 shadow-sm hover:border-primary/50 transition-colors bento-glow">
           <CardContent className="p-5 flex items-center justify-between">
             <div className="space-y-1">
               <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
@@ -567,7 +567,7 @@ export default function DashboardPage() {
         </Card>
 
         {/* Practice Streak */}
-        <Card className="bg-card border-border/80 shadow-sm hover:border-primary/40 transition-colors">
+        <Card className="glass-card border-border/80 shadow-sm hover:border-primary/50 transition-colors bento-glow">
           <CardContent className="p-5 flex items-center justify-between">
             <div className="space-y-1">
               <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
@@ -601,7 +601,7 @@ export default function DashboardPage() {
           {/* Action 1: Camera */}
           <Link
             href="/translate"
-            className="group relative flex flex-col justify-between p-6 rounded-2xl bg-card border border-border/80 hover:border-primary/50 shadow-sm hover:shadow-md transition-all duration-200"
+            className="group relative flex flex-col justify-between p-6 rounded-2xl glass-card border border-border/80 hover:border-primary/50 shadow-sm hover:shadow-md transition-all duration-200 bento-glow"
           >
             <div className="space-y-4">
               <div className="w-12 h-12 rounded-xl bg-primary/15 text-primary flex items-center justify-center group-hover:scale-105 transition-transform">
@@ -631,7 +631,7 @@ export default function DashboardPage() {
           {/* Action 2: Image */}
           <Link
             href="/translate"
-            className="group relative flex flex-col justify-between p-6 rounded-2xl bg-card border border-border/80 hover:border-primary/50 shadow-sm hover:shadow-md transition-all duration-200"
+            className="group relative flex flex-col justify-between p-6 rounded-2xl glass-card border border-border/80 hover:border-primary/50 shadow-sm hover:shadow-md transition-all duration-200 bento-glow"
           >
             <div className="space-y-4">
               <div className="w-12 h-12 rounded-xl bg-primary/15 text-primary flex items-center justify-center group-hover:scale-105 transition-transform">
@@ -661,7 +661,7 @@ export default function DashboardPage() {
           {/* Action 3: Video */}
           <Link
             href="/translate"
-            className="group relative flex flex-col justify-between p-6 rounded-2xl bg-card border border-border/80 hover:border-primary/50 shadow-sm hover:shadow-md transition-all duration-200"
+            className="group relative flex flex-col justify-between p-6 rounded-2xl glass-card border border-border/80 hover:border-primary/50 shadow-sm hover:shadow-md transition-all duration-200 bento-glow"
           >
             <div className="space-y-4">
               <div className="w-12 h-12 rounded-xl bg-primary/15 text-primary flex items-center justify-center group-hover:scale-105 transition-transform">
@@ -695,7 +695,7 @@ export default function DashboardPage() {
         {/* Left Column (8 cols): Recent History & Quick Reference */}
         <div className="lg:col-span-8 space-y-8">
           {/* Recent Translation Feed */}
-          <Card className="bg-card border-border/80 shadow-sm">
+          <Card className="glass-card border-border/80 shadow-sm bento-glow">
             <CardHeader className="flex flex-row items-center justify-between pb-4">
               <div>
                 <CardTitle className="text-lg font-bold text-foreground">
@@ -794,7 +794,7 @@ export default function DashboardPage() {
           </Card>
 
           {/* Everyday Khmer Signs Quick Reference */}
-          <Card className="bg-card border-border/80 shadow-sm">
+          <Card className="glass-card border-border/80 shadow-sm bento-glow">
             <CardHeader className="pb-4">
               <CardTitle className="text-lg font-bold text-foreground">
                 {t.dashboard.quickReferenceTitle}
@@ -844,7 +844,7 @@ export default function DashboardPage() {
         {/* Right Column (4 cols): Account Card, AI Diagnostics & Quick Links */}
         <div className="lg:col-span-4 space-y-6">
           {/* ── Prominent Profile & Account Card on Dashboard ── */}
-          <Card className="bg-card border-border/80 shadow-sm overflow-hidden">
+          <Card className="glass-card border-border/80 shadow-sm overflow-hidden bento-glow">
             <CardHeader className="pb-3 border-b border-border/50 bg-secondary/15">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
@@ -946,7 +946,7 @@ export default function DashboardPage() {
           </Card>
 
           {/* Communication & System Status Card */}
-          <Card className="bg-card border-border/80 shadow-sm">
+          <Card className="glass-card border-border/80 shadow-sm bento-glow">
             <CardHeader className="pb-3">
               <div className="flex items-center gap-2">
                 <Activity className="w-5 h-5 text-primary" />
