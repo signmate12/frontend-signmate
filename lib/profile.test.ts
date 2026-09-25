@@ -18,7 +18,7 @@ describe("profile API", () => {
 
     await expect(getMyProfile("http://localhost:8000", "access-token", fetcher)).resolves.toEqual(profile);
     expect(fetcher).toHaveBeenCalledWith(
-      "http://localhost:8000/api/v1/me/profile",
+      "http://localhost:8000/api/v1/me",
       expect.objectContaining({ headers: { Authorization: "Bearer access-token" } }),
     );
   });

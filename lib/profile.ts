@@ -18,7 +18,7 @@ type ProfileResponsePayload = ProfilePayload | { data?: ProfilePayload; detail?:
 type Fetcher = typeof fetch;
 
 function profileUrl(baseUrl: string) {
-  return baseUrl.replace(/\/$/, "") + "/api/v1/me/profile";
+  return baseUrl.replace(/\/$/, "") + "/api/v1/me";
 }
 
 function normalizeProfile(payload: ProfilePayload): Profile {
