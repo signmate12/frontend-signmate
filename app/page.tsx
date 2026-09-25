@@ -232,11 +232,10 @@ export default function LandingPage() {
               </div>
             </div>
 
-            {/* Right Column: Demo Showcase Cards (Matching user reference) */}
+            {/* Right Column: Interactive AI Demo Showcase */}
             <div className="lg:col-span-7 w-full">
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-4 xl:gap-5">
-                {/* Bento Tile 1: Live Sign Window with Hand Gesture Landmarks */}
-                <div className="md:col-span-7 rounded-2xl border border-border/80 glass-card p-4 sm:p-5 bento-glow relative overflow-hidden flex flex-col justify-between shadow-xl">
+              {/* Live Sign Window with Hand Gesture Landmarks */}
+              <div className="w-full rounded-2xl border border-border/80 glass-card p-4 sm:p-5 bento-glow relative overflow-hidden flex flex-col justify-between shadow-xl">
                   <div>
                     {/* Window Bar */}
                     <div className="flex items-center justify-between pb-3 mb-3 border-b border-border/60">
@@ -386,74 +385,8 @@ export default function LandingPage() {
                     ))}
                   </div>
                 </div>
-
-                {/* Bento Tile 2: Spoken Voice & Audio Equalizer */}
-                <div className="md:col-span-5 rounded-2xl border border-border/80 glass-card p-4 sm:p-5 bento-glow flex flex-col justify-between shadow-xl">
-                  <div>
-                    <div className="flex items-center justify-between mb-2.5">
-                      <span className="text-[10px] font-semibold text-primary uppercase tracking-wider">
-                        {t.showcase.naturalVoiceBadge}
-                      </span>
-                      <Badge variant="outline" className="text-[9px] border-border font-mono py-0 px-1.5">
-                        km-KH
-                      </Badge>
-                    </div>
-                    <h3 className="text-base font-bold text-foreground mb-1">
-                      {language === "kh" ? "សំឡេងអានធម្មជាតិ" : "Instant Audio Voice"}
-                    </h3>
-                    <p className="text-[11px] text-muted-foreground leading-relaxed mb-3">
-                      {t.showcase.liveSubtitle}
-                    </p>
-
-                    {/* Equalizer Animation Box */}
-                    <div className="p-3 rounded-xl bg-secondary/40 border border-border/60 mb-2.5">
-                      <div className="flex items-center justify-between text-[11px] text-muted-foreground mb-2">
-                        <span>{language === "kh" ? "កម្រិតរលកសំឡេង" : "Soundwave Amplitude"}</span>
-                        <span className="text-emerald-500 font-bold">100% Crisp</span>
-                      </div>
-                      <div className="flex items-center gap-1.5 h-9">
-                        {[35, 65, 40, 85, 95, 60, 45, 80, 100, 75, 50, 90, 65, 40, 85].map(
-                          (height, i) => (
-                            <span
-                              key={i}
-                              style={{ height: `${height}%` }}
-                              className="w-1.5 rounded-full bg-primary/80 animate-pulse"
-                            />
-                          )
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="pt-2.5 border-t border-border/60 flex items-center justify-between text-[11px] text-muted-foreground">
-                    <div className="flex items-center gap-1.5">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => void handleSpeak(currentSample.kh, currentSample.en, "khmer")}
-                        className="h-7 text-[11px] gap-1 rounded-lg border-primary/30 text-primary hover:bg-primary/10 px-2"
-                        title="Test Khmer Voice"
-                      >
-                        <Volume2 className="w-3 h-3 text-emerald-500" />
-                        <span>ខ្មែរ</span>
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => void handleSpeak(currentSample.kh, currentSample.en, "english")}
-                        className="h-7 text-[11px] gap-1 rounded-lg border-primary/30 text-primary hover:bg-primary/10 px-2"
-                        title="Test English Voice"
-                      >
-                        <Volume2 className="w-3 h-3 text-primary" />
-                        <span>English</span>
-                      </Button>
-                    </div>
-                    <span className="text-primary font-semibold text-[9px]">Web Speech API</span>
-                  </div>
-                </div>
               </div>
             </div>
-          </div>
 
           {/* ── Feature Highlight Bar (Two-Way Dialogue, Practice, Privacy) ── */}
           <div className="mt-10 lg:mt-14 grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5 text-left">
