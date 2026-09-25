@@ -12,13 +12,13 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
-import { Camera, ImageIcon, Video, Upload, Loader2, Copy, Check, Clock, AlertCircle, Volume2, Trash2, Sparkles } from "lucide-react";
+import { Camera, ImageIcon, Video, Upload, Loader2, Copy, Check, Clock, AlertCircle, Volume2, Trash2, Sparkles, UserPlus } from "lucide-react";
 import { speakTranslation, playAudioChime } from "@/lib/speech";
 
 const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
 export default function TranslatePage() {
-  const { user, token, login } = useAuth();
+  const { user, token, login, register } = useAuth();
   const { t, language } = useLanguage();
   
   const [prediction, setPrediction] = useState<Prediction | null>(null);
@@ -175,9 +175,13 @@ export default function TranslatePage() {
               {t.translate.authRequiredDesc}
             </CardDescription>
           </CardHeader>
-          <CardFooter className="pt-6">
-            <Button onClick={login} className="w-full h-12 text-lg bg-primary text-primary-foreground">
+          <CardFooter className="pt-6 flex flex-col sm:flex-row gap-3">
+            <Button onClick={() => login()} className="flex-1 h-12 text-base bg-primary text-primary-foreground font-semibold">
               {t.nav.signIn}
+            </Button>
+            <Button onClick={() => register()} variant="outline" className="flex-1 h-12 text-base font-semibold border-primary/40 text-primary hover:bg-primary/10">
+              <UserPlus className="w-4 h-4 mr-2" />
+              {t.nav.signUp}
             </Button>
           </CardFooter>
         </Card>

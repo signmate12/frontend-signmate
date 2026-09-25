@@ -9,6 +9,8 @@ export interface Translations {
     aboutUs: string;
     admin: string;
     signIn: string;
+    signUp: string;
+    getStarted: string;
     signOut: string;
     apiStatus: string;
     online: string;
@@ -294,6 +296,8 @@ export const translations: Record<Language, Translations> = {
       aboutUs: "About Us",
       admin: "Admin",
       signIn: "Sign In",
+      signUp: "Register",
+      getStarted: "Get Started",
       signOut: "Sign Out",
       apiStatus: "API Status",
       online: "Online",
@@ -582,6 +586,8 @@ export const translations: Record<Language, Translations> = {
       aboutUs: "អំពីយើង",
       admin: "គ្រប់គ្រង",
       signIn: "ចូលគណនី",
+      signUp: "ចុះឈ្មោះ",
+      getStarted: "ចាប់ផ្តើម",
       signOut: "ចាកចេញ",
       apiStatus: "ស្ថានភាព API",
       online: "ដំណើរការ",

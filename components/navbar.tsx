@@ -42,7 +42,7 @@ const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
 export function Navbar() {
   const pathname = usePathname();
-  const { isReady, isAuthenticated, user, profile, login, logout } = useAuth();
+  const { isReady, isAuthenticated, user, profile, login, register, logout } = useAuth();
   const { theme, setTheme, toggleTheme } = useTheme();
   const { language, setLanguage, t } = useLanguage();
 
@@ -359,9 +359,9 @@ export function Navbar() {
                 <Button
                   onClick={() => login()}
                   size="sm"
-                  className="h-8 px-3.5 rounded-lg bg-primary text-primary-foreground font-semibold text-xs shadow-sm hover:opacity-90"
+                  className="h-8 px-4 rounded-full bg-primary text-primary-foreground font-semibold text-xs shadow-sm hover:opacity-90 hover:scale-[1.02] active:scale-[0.98] transition-all"
                 >
-                  {t.nav.signIn}
+                  {t.nav.getStarted}
                 </Button>
               )}
             </div>
@@ -584,26 +584,15 @@ export function Navbar() {
                   </Button>
                 </div>
               ) : (
-                <div className="grid grid-cols-2 gap-2">
-                  <Button
-                    variant="outline"
-                    className="h-10 rounded-xl font-medium text-xs sm:text-sm"
-                    onClick={() => {
-                      login();
-                      closeMenu();
-                    }}
-                  >
-                    {t.nav.signIn}
-                  </Button>
-                  <Button
-                    asChild
-                    className="h-10 rounded-xl bg-primary text-primary-foreground font-semibold text-xs sm:text-sm shadow-md"
-                  >
-                    <Link href="/translate" onClick={closeMenu}>
-                      {t.hero.startTranslating}
-                    </Link>
-                  </Button>
-                </div>
+                <Button
+                  className="w-full h-11 rounded-xl bg-primary text-primary-foreground font-semibold text-sm shadow-md hover:opacity-90 active:scale-[0.98] transition-all"
+                  onClick={() => {
+                    login();
+                    closeMenu();
+                  }}
+                >
+                  {t.nav.getStarted}
+                </Button>
               )}
             </div>
           </div>

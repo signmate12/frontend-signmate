@@ -38,6 +38,7 @@ import {
   Save,
   Loader2,
   ImagePlus,
+  UserPlus,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/app/auth-provider";
@@ -152,7 +153,7 @@ const KHMER_ESSENTIAL_SIGNS = [
 ];
 
 export default function DashboardPage() {
-  const { isReady, isAuthenticated, user, profile, profileLoading, profileError, refreshProfile, login, logout, token } = useAuth();
+  const { isReady, isAuthenticated, user, profile, profileLoading, profileError, refreshProfile, login, register, logout, token } = useAuth();
   const { language, t } = useLanguage();
 
   const [isApiHealthy, setIsApiHealthy] = useState<boolean | null>(null);
@@ -378,26 +379,35 @@ export default function DashboardPage() {
               </div>
             </div>
 
-            <div className="flex flex-col gap-3">
+            <div className="flex flex-col sm:flex-row gap-3">
               <Button
-                onClick={login}
+                onClick={() => login()}
                 size="lg"
-                className="w-full h-12 rounded-xl bg-primary text-primary-foreground font-semibold shadow-md shadow-primary/20 hover:opacity-95"
+                className="flex-1 h-12 rounded-xl bg-primary text-primary-foreground font-semibold shadow-md shadow-primary/20 hover:opacity-95"
               >
                 <Key className="w-4 h-4 mr-2" />
                 <span>{t.nav.signIn}</span>
               </Button>
               <Button
-                asChild
+                onClick={() => register()}
                 variant="outline"
                 size="lg"
-                className="w-full h-12 rounded-xl border-border hover:bg-secondary text-xs sm:text-sm font-medium"
+                className="flex-1 h-12 rounded-xl border-primary/40 text-primary hover:bg-primary/10 font-semibold"
               >
-                <Link href="/">
-                  {t.dashboard.returnHome}
-                </Link>
+                <UserPlus className="w-4 h-4 mr-2" />
+                <span>{t.nav.signUp}</span>
               </Button>
             </div>
+            <Button
+              asChild
+              variant="ghost"
+              size="sm"
+              className="w-full mt-3 text-xs text-muted-foreground hover:text-foreground"
+            >
+              <Link href="/">
+                {t.dashboard.returnHome}
+              </Link>
+            </Button>
           </Card>
         </div>
       </div>
@@ -1259,7 +1269,7 @@ export default function DashboardPage() {
                 {isAuthenticated ? (
                   <Button type="button" variant="destructive" size="sm" onClick={() => logout()} className="rounded-xl text-xs gap-1.5"><LogOut className="w-3.5 h-3.5" /><span>{t.nav.signOut}</span></Button>
                 ) : (
-                  <Button type="button" size="sm" onClick={login} className="rounded-xl text-xs bg-primary text-primary-foreground gap-1.5">{t.nav.signIn}</Button>
+                  <Button type="button" size="sm" onClick={() => login()} className="rounded-xl text-xs bg-primary text-primary-foreground gap-1.5">{t.nav.signIn}</Button>
                 )}
               </div>
             </div>

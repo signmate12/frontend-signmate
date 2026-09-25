@@ -1,7 +1,13 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import type { KeycloakInstance, KeycloakTokenParsed } from "keycloak-js";
+import type {
+  KeycloakInstance,
+  KeycloakLoginOptions,
+  KeycloakLogoutOptions,
+  KeycloakRegisterOptions,
+  KeycloakTokenParsed,
+} from "keycloak-js";
 
 import { getKeycloak } from "../lib/keycloak";
 import { getMyProfile, type Profile } from "../lib/profile";
@@ -17,8 +23,9 @@ type AuthContextValue = {
   profileLoading: boolean;
   profileError: string | null;
   refreshProfile: (profileOverride?: Profile) => Promise<Profile | null>;
-  login: () => void;
-  logout: () => void;
+  login: (options?: KeycloakLoginOptions | unknown) => Promise<void>;
+  register: (options?: KeycloakRegisterOptions | unknown) => Promise<void>;
+  logout: (options?: KeycloakLogoutOptions | unknown) => Promise<void>;
   token: string | undefined;
 };
 
@@ -93,6 +100,43 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
     };
   }, [keycloak, refreshProfile]);
 
+  const login = useCallback(async (options?: KeycloakLoginOptions | unknown) => {
+    if (initialization) {
+      await initialization.catch(() => undefined);
+    }
+    const cleanOptions =
+      options && typeof options === "object" && !("nativeEvent" in options) && !("preventDefault" in options)
+        ? (options as KeycloakLoginOptions)
+        : undefined;
+    return keycloak.login(cleanOptions);
+  }, [keycloak]);
+
+  const register = useCallback(async (options?: KeycloakRegisterOptions | unknown) => {
+    if (initialization) {
+      await initialization.catch(() => undefined);
+    }
+    const cleanOptions =
+      options && typeof options === "object" && !("nativeEvent" in options) && !("preventDefault" in options)
+        ? (options as KeycloakRegisterOptions)
+        : undefined;
+    if (typeof keycloak.register === "function") {
+      return keycloak.register(cleanOptions);
+    }
+    return keycloak.login({ ...cleanOptions, action: "register" });
+  }, [keycloak]);
+
+  const logout = useCallback(async (options?: KeycloakLogoutOptions | unknown) => {
+    if (initialization) {
+      await initialization.catch(() => undefined);
+    }
+    const cleanOptions =
+      options && typeof options === "object" && !("nativeEvent" in options) && !("preventDefault" in options)
+        ? (options as KeycloakLogoutOptions)
+        : undefined;
+    const redirectUri = cleanOptions?.redirectUri ?? (typeof window !== "undefined" ? window.location.origin : undefined);
+    return keycloak.logout({ ...cleanOptions, redirectUri });
+  }, [keycloak]);
+
   const value = useMemo(() => ({
     keycloak,
     isReady,
@@ -103,9 +147,10 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
     profileError,
     refreshProfile,
     token,
-    login: () => keycloak.login(),
-    logout: () => keycloak.logout({ redirectUri: window.location.origin }),
-  }), [keycloak, isReady, isAuthenticated, user, profile, profileLoading, profileError, refreshProfile, token]);
+    login,
+    register,
+    logout,
+  }), [keycloak, isReady, isAuthenticated, user, profile, profileLoading, profileError, refreshProfile, token, login, register, logout]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
