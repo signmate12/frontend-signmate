@@ -118,30 +118,37 @@ const DropdownMenuContent = React.forwardRef<
 });
 DropdownMenuContent.displayName = "DropdownMenuContent";
 
+export interface DropdownMenuItemProps
+  extends React.HTMLAttributes<HTMLDivElement> {
+  asChild?: boolean;
+}
+
 const DropdownMenuItem = React.forwardRef<
   HTMLDivElement,
-  React.HTMLAttributes<HTMLDivElement>
->(({ className, children, onClick, ...props }, ref) => {
+  DropdownMenuItemProps
+>(({ className, children, onClick, asChild = false, ...props }, ref) => {
   const context = React.useContext(DropdownContext);
   if (!context)
     throw new Error("DropdownMenuItem must be used within DropdownMenu");
 
+  const Comp = asChild ? Slot : "div";
+
   return (
-    <div
+    <Comp
       ref={ref}
       role="menuitem"
       className={cn(
         "relative flex cursor-pointer select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none transition-colors hover:bg-accent hover:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
         className
       )}
-      onClick={(e) => {
+      onClick={(e: React.MouseEvent<HTMLDivElement>) => {
         context.setIsOpen(false);
         if (onClick) onClick(e);
       }}
       {...props}
     >
       {children}
-    </div>
+    </Comp>
   );
 });
 DropdownMenuItem.displayName = "DropdownMenuItem";

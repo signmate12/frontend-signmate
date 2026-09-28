@@ -1,4 +1,3 @@
-@import url("https://fonts.googleapis.com/css2?family=Kantumruy+Pro:ital,wght@0,100..700;1,100..700&family=Inter:wght@300;400;500;600;700;800&display=swap");
 @import "tailwindcss";
 
 /* ── SignMate design tokens ── */
@@ -34,52 +33,52 @@
 /* ── Light theme (default :root) ── */
 :root {
   --radius: 0.75rem;
-  --background: #f7faf8;
-  --foreground: #0d1a12;
+  --background: #f8fafc;
+  --foreground: #09090b;
   --card: #ffffff;
-  --card-foreground: #0d1a12;
+  --card-foreground: #09090b;
   --popover: #ffffff;
-  --popover-foreground: #0d1a12;
-  --primary: #15803d;
+  --popover-foreground: #09090b;
+  --primary: #059669;
   --primary-foreground: #ffffff;
-  --secondary: #eaf3ed;
-  --secondary-foreground: #102619;
-  --muted: #eef5f1;
-  --muted-foreground: #52675a;
-  --accent: #e2ede5;
-  --accent-foreground: #102619;
+  --secondary: #f1f5f9;
+  --secondary-foreground: #0f172a;
+  --muted: #f1f5f9;
+  --muted-foreground: #64748b;
+  --accent: #f1f5f9;
+  --accent-foreground: #0f172a;
   --destructive: #dc2626;
   --destructive-foreground: #ffffff;
-  --border: #d4e0d8;
-  --input: #d4e0d8;
-  --ring: #15803d;
-  --sidebar: #f0f6f2;
-  --sidebar-foreground: #0d1a12;
+  --border: #e2e8f0;
+  --input: #e2e8f0;
+  --ring: #059669;
+  --sidebar: #f8fafc;
+  --sidebar-foreground: #09090b;
 }
 
-/* ── Dark theme ── */
+/* ── Modern Dark theme ── */
 .dark {
-  --background: #0a0f0d;
-  --foreground: #edf5ef;
-  --card: #111917;
-  --card-foreground: #edf5ef;
-  --popover: #111917;
-  --popover-foreground: #edf5ef;
-  --primary: #b9f36b;
-  --primary-foreground: #0f1a08;
-  --secondary: #1c2a24;
-  --secondary-foreground: #edf5ef;
-  --muted: #1c2a24;
-  --muted-foreground: #8a9f92;
-  --accent: #1c2a24;
-  --accent-foreground: #edf5ef;
+  --background: #09090b;
+  --foreground: #fafafa;
+  --card: #121215;
+  --card-foreground: #fafafa;
+  --popover: #121215;
+  --popover-foreground: #fafafa;
+  --primary: #10b981;
+  --primary-foreground: #ffffff;
+  --secondary: #18181b;
+  --secondary-foreground: #f4f4f5;
+  --muted: #18181b;
+  --muted-foreground: #a1a1aa;
+  --accent: #1e1e24;
+  --accent-foreground: #fafafa;
   --destructive: #ef4444;
   --destructive-foreground: #ffffff;
-  --border: #243830;
-  --input: #243830;
-  --ring: #b9f36b;
-  --sidebar: #0e1412;
-  --sidebar-foreground: #edf5ef;
+  --border: #27272a;
+  --input: #27272a;
+  --ring: #10b981;
+  --sidebar: #0f0f12;
+  --sidebar-foreground: #fafafa;
 }
 
 /* ── Base ── */
@@ -345,35 +344,42 @@ button, input, select, textarea {
 
 /* ── Linear Glassmorphism & Bento Grid ── */
 .glass-panel {
+  background: var(--card);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--border);
 }
 
 .glass-card {
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  background: var(--card);
+  border: 1px solid var(--border);
+  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.glass-card:hover {
+  border-color: rgba(16, 185, 129, 0.3);
+}
+
+.dark .glass-card {
+  background: rgba(18, 18, 21, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.dark .glass-card:hover {
+  border-color: rgba(16, 185, 129, 0.35);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35);
+}
+
+.hover-lift {
+  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.hover-lift:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.06);
 }
 
 .bento-glow {
   position: relative;
   overflow: hidden;
 }
-
-.bento-glow::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(21, 128, 61, 0.4), transparent);
-  opacity: 0;
-  transition: opacity 0.3s ease;
-  pointer-events: none;
-}
-
-.bento-glow:hover::before {
-  opacity: 1;
-}
-
