@@ -234,31 +234,42 @@ export function VolumetricHologramHand({
       const centerX = width / 2;
       const centerY = height / 2 - 10;
 
-      ctx.clearRect(0, 0, width, height);
-
-      // ── 1. Theme-Aware Ambient Background Gradient ──
-      const bgRadial = ctx.createRadialGradient(
-        centerX,
-        centerY + 20,
-        30,
-        centerX,
-        centerY + 20,
-        280
-      );
-
+      // ── 1. Theme-Aware Solid Base & Ambient Lighting ──
       if (isDark) {
-        // Deep cyber space ambient
-        bgRadial.addColorStop(0, "rgba(6, 78, 59, 0.35)");
-        bgRadial.addColorStop(0.5, "rgba(5, 46, 36, 0.15)");
-        bgRadial.addColorStop(1, "rgba(0, 0, 0, 0)");
+        ctx.fillStyle = "#030712";
+        ctx.fillRect(0, 0, width, height);
+
+        const bgRadial = ctx.createRadialGradient(
+          centerX,
+          centerY + 20,
+          30,
+          centerX,
+          centerY + 20,
+          320
+        );
+        bgRadial.addColorStop(0, "rgba(6, 78, 59, 0.45)");
+        bgRadial.addColorStop(0.5, "rgba(5, 46, 36, 0.2)");
+        bgRadial.addColorStop(1, "rgba(3, 7, 18, 0)");
+        ctx.fillStyle = bgRadial;
+        ctx.fillRect(0, 0, width, height);
       } else {
-        // Pristine ethereal holographic lab ambient
-        bgRadial.addColorStop(0, "rgba(16, 185, 129, 0.16)");
-        bgRadial.addColorStop(0.5, "rgba(5, 150, 105, 0.08)");
+        ctx.fillStyle = "#f8fafc";
+        ctx.fillRect(0, 0, width, height);
+
+        const bgRadial = ctx.createRadialGradient(
+          centerX,
+          centerY + 20,
+          30,
+          centerX,
+          centerY + 20,
+          320
+        );
+        bgRadial.addColorStop(0, "rgba(16, 185, 129, 0.18)");
+        bgRadial.addColorStop(0.5, "rgba(5, 150, 105, 0.06)");
         bgRadial.addColorStop(1, "rgba(248, 250, 252, 0)");
+        ctx.fillStyle = bgRadial;
+        ctx.fillRect(0, 0, width, height);
       }
-      ctx.fillStyle = bgRadial;
-      ctx.fillRect(0, 0, width, height);
 
       // ── 2. Shimmering Dot-Matrix Halo Disk ──
       ctx.save();
@@ -552,15 +563,29 @@ export function VolumetricHologramHand({
       });
       ctx.restore();
 
-      // ── 8. Vertical Laser Scanwave ──
+      // ── 8. Sleek Vertical Laser Scanwave ──
       ctx.save();
-      const laserY = centerY - 140 + ((t * 80) % 300);
-      const laserGrad = ctx.createLinearGradient(0, laserY - 15, 0, laserY + 15);
-      laserGrad.addColorStop(0, "rgba(52, 211, 153, 0)");
-      laserGrad.addColorStop(0.5, isDark ? "rgba(52, 211, 153, 0.22)" : "rgba(5, 150, 105, 0.15)");
-      laserGrad.addColorStop(1, "rgba(52, 211, 153, 0)");
-      ctx.fillStyle = laserGrad;
-      ctx.fillRect(centerX - 170 * currentZoomRef.current, laserY - 15, 340 * currentZoomRef.current, 30);
+      const laserScanRange = 260;
+      const laserY = centerY - 130 + ((t * 70) % laserScanRange);
+      const scanWidth = 160 * currentZoomRef.current;
+
+      // Laser beam line
+      ctx.beginPath();
+      ctx.moveTo(centerX - scanWidth, laserY);
+      ctx.lineTo(centerX + scanWidth, laserY);
+      ctx.strokeStyle = isDark ? "rgba(110, 231, 183, 0.65)" : "rgba(16, 185, 129, 0.5)";
+      ctx.lineWidth = 1.5;
+      ctx.shadowColor = isDark ? "#34d399" : "#10b981";
+      ctx.shadowBlur = isDark ? 8 : 4;
+      ctx.stroke();
+
+      // Soft micro-glow aura around the line
+      const laserAura = ctx.createLinearGradient(0, laserY - 8, 0, laserY + 8);
+      laserAura.addColorStop(0, "rgba(52, 211, 153, 0)");
+      laserAura.addColorStop(0.5, isDark ? "rgba(52, 211, 153, 0.08)" : "rgba(16, 185, 129, 0.05)");
+      laserAura.addColorStop(1, "rgba(52, 211, 153, 0)");
+      ctx.fillStyle = laserAura;
+      ctx.fillRect(centerX - scanWidth, laserY - 8, scanWidth * 2, 16);
       ctx.restore();
 
       animId = requestAnimationFrame(render);
@@ -580,7 +605,7 @@ export function VolumetricHologramHand({
       onMouseLeave={handleMouseLeave}
       onDoubleClick={handleReset}
       className={`relative w-full h-full flex items-center justify-center overflow-hidden select-none cursor-grab active:cursor-grabbing transition-colors duration-300 ${
-        isDark ? "bg-black" : "bg-gradient-to-b from-slate-50 via-emerald-50/20 to-slate-100"
+        isDark ? "bg-[#030712]" : "bg-[#f8fafc]"
       } ${className}`}
       title="Mouse Wheel: Zoom in/out | Click & Drag: Rotate 360° | Double Click: Reset"
     >

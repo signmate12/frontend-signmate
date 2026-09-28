@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 /* ── SignMate design tokens ── */
 @theme inline {
   --font-sans: var(--font-kantumruy), "Kantumruy Pro", system-ui, -apple-system, sans-serif;

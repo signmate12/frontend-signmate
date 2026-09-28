@@ -267,7 +267,7 @@ export default function LandingPage() {
                     </div>
 
                     {/* 3D Volumetric Animated Hologram Hand (Matching pasted-image-40.png - Zero Video) */}
-                    <div className="relative rounded-xl overflow-hidden border border-border/80 bg-slate-100 dark:bg-black aspect-[16/10] flex items-center justify-center group shadow-xs">
+                    <div className="relative rounded-xl overflow-hidden border border-border/80 bg-slate-50 dark:bg-[#030712] aspect-[16/10] flex items-center justify-center group shadow-xs">
                       <VolumetricHologramHand
                         signKey={currentSample.key}
                         signKhmer={currentSample.kh}
@@ -275,11 +275,8 @@ export default function LandingPage() {
                         className="w-full h-full"
                       />
 
-                      {/* Hologram Depth & Cyber Scanline Overlays */}
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent opacity-0 dark:opacity-100 pointer-events-none" />
-
                       {/* Detected Subtitle Pill with Instant Audio Player */}
-                      <div className="absolute bottom-2.5 left-2.5 right-2.5 bg-white/90 dark:bg-neutral-900/90 backdrop-blur-md p-2.5 sm:p-3 rounded-xl border border-border/80 dark:border-white/10 text-slate-900 dark:text-white flex items-center justify-between shadow-lg">
+                      <div className="absolute bottom-2.5 left-2.5 right-2.5 bg-white/95 dark:bg-neutral-900/95 backdrop-blur-md p-2.5 sm:p-3 rounded-xl border border-slate-200/90 dark:border-white/10 text-slate-900 dark:text-white flex items-center justify-between shadow-lg">
                         <div className="min-w-0 pr-2">
                           <div className="text-[9px] text-emerald-600 dark:text-emerald-400 font-semibold uppercase tracking-wider mb-0.5 truncate">
                             {language === "kh" ? "កាយវិការដែលស្គាល់" : "Live Recognized Sign"}
@@ -757,20 +754,19 @@ export default function LandingPage() {
             </div>
 
             {/* Modal Gesture Visual Area */}
-            <div className="relative aspect-[16/10] sm:aspect-[16/9] w-full bg-slate-100 dark:bg-black flex items-center justify-center overflow-hidden">
+            <div className="relative aspect-[16/10] sm:aspect-[16/9] w-full bg-slate-50 dark:bg-[#030712] flex items-center justify-center overflow-hidden">
               <VolumetricHologramHand
                 signKey={currentSample.key}
                 signKhmer={currentSample.kh}
                 signEnglish={currentSample.en}
                 className="w-full h-full"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/20 opacity-0 dark:opacity-100 pointer-events-none" />
               <div className="absolute inset-0 pointer-events-none opacity-20 bg-[linear-gradient(rgba(16,185,129,0.25)_1px,transparent_1px)] bg-[size:100%_4px]" />
 
               {/* Subtitle floating pill */}
-              <div className="absolute bottom-4 left-4 right-4 bg-white/90 dark:bg-neutral-900/90 backdrop-blur-md p-4 rounded-xl border border-border/80 dark:border-white/10 text-slate-900 dark:text-white flex items-center justify-between shadow-2xl">
+              <div className="absolute bottom-4 left-4 right-4 bg-white/95 dark:bg-neutral-900/95 backdrop-blur-md p-4 rounded-xl border border-slate-200/90 dark:border-white/10 text-slate-900 dark:text-white flex items-center justify-between shadow-2xl">
                 <div>
-                  <div className="text-xs text-emerald-400 font-semibold uppercase tracking-wider mb-0.5">
+                  <div className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold uppercase tracking-wider mb-0.5">
                     {language === "kh" ? "កាយវិការដែលស្គាល់ផ្ទាល់" : "Live Recognized Gesture"}
                   </div>
                   <div className="text-xl sm:text-2xl font-bold">
@@ -782,18 +778,18 @@ export default function LandingPage() {
                     size="sm"
                     variant="secondary"
                     onClick={() => void handleSpeak(currentSample.kh, currentSample.en, "khmer")}
-                    className="rounded-lg text-xs gap-1.5 bg-white/20 hover:bg-white/30 text-white shadow-sm px-3 h-9"
+                    className="rounded-lg text-xs gap-1.5 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:bg-white/20 dark:hover:bg-white/30 dark:text-white border border-emerald-500/20 dark:border-transparent shadow-xs px-3 h-9"
                   >
-                    <Volume2 className="w-4 h-4 text-emerald-400" />
+                    <Volume2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                     <span>ខ្មែរ (Khmer)</span>
                   </Button>
                   <Button
                     size="sm"
                     variant="secondary"
                     onClick={() => void handleSpeak(currentSample.kh, currentSample.en, "english")}
-                    className="rounded-lg text-xs gap-1.5 bg-white/20 hover:bg-white/30 text-white shadow-sm px-3 h-9"
+                    className="rounded-lg text-xs gap-1.5 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:bg-white/20 dark:hover:bg-white/30 dark:text-white border border-emerald-500/20 dark:border-transparent shadow-xs px-3 h-9"
                   >
-                    <Volume2 className="w-4 h-4 text-primary" />
+                    <Volume2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                     <span>English</span>
                   </Button>
                 </div>
