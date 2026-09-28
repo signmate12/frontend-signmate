@@ -48,6 +48,7 @@ import { useLanguage } from "@/components/language-provider";
 import { ScrollReveal } from "@/components/scroll-reveal";
 import { useAuth } from "@/app/auth-provider";
 import { DynamicHologramHand } from "@/components/dynamic-hologram-hand";
+import { SignGlossaryExplorer } from "@/components/sign-glossary-explorer";
 
 export default function LandingPage() {
   const { t, language } = useLanguage();
@@ -149,13 +150,6 @@ export default function LandingPage() {
     <div className="min-h-screen flex flex-col bg-background text-foreground transition-colors duration-200 selection:bg-primary/20 selection:text-primary">
       {/* ── Hero Section (Full-Screen Viewport Hero) ── */}
       <section className="relative min-h-[calc(100vh-4rem)] flex flex-col justify-center py-6 sm:py-8 lg:py-10 overflow-hidden px-4 sm:px-6 md:px-8 lg:px-12 xl:px-16 2xl:px-20 w-full">
-        {/* Ambient background depth glows */}
-        <div className="absolute inset-0 pointer-events-none overflow-hidden">
-          <div className="absolute top-8 left-1/2 -translate-x-1/2 w-[600px] sm:w-[1000px] h-[500px] bg-primary/10 dark:bg-primary/15 rounded-full blur-[150px] animate-pulse-glow" />
-          <div className="absolute top-1/4 left-1/10 w-80 h-80 bg-emerald-500/8 rounded-full blur-[110px] animate-float" />
-          <div className="absolute bottom-1/4 right-1/10 w-96 h-96 bg-primary/8 rounded-full blur-[120px] animate-float-reverse" />
-        </div>
-
         <div className="relative z-10 w-full">
           {/* ── Two-Column Hero: Left Text & CTAs / Right Interactive Demo Showcase ── */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 xl:gap-12 2xl:gap-16 items-center w-full">
@@ -186,7 +180,7 @@ export default function LandingPage() {
                 <Button
                   asChild
                   size="lg"
-                  className="h-12 sm:h-14 px-8 text-sm sm:text-base font-semibold w-full sm:w-auto rounded-xl bg-primary text-primary-foreground hover:opacity-95 hover:scale-[1.02] active:scale-[0.98] shadow-lg shadow-primary/20 transition-all duration-200"
+                  className="h-12 sm:h-14 px-8 text-sm sm:text-base font-semibold w-full sm:w-auto rounded-xl bg-primary text-primary-foreground hover:opacity-95 active:scale-[0.98] shadow-sm transition-all duration-200"
                 >
                   <Link href="/dashboard">
                     <LayoutDashboard className="mr-2 w-5 h-5 text-primary-foreground" />
@@ -235,7 +229,7 @@ export default function LandingPage() {
             {/* Right Column: Interactive AI Demo Showcase */}
             <div className="lg:col-span-7 w-full">
               {/* Live Sign Window with Hand Gesture Landmarks */}
-              <div className="w-full rounded-2xl border border-border/80 glass-card p-4 sm:p-5 bento-glow relative overflow-hidden flex flex-col justify-between shadow-xl">
+              <div className="w-full rounded-2xl border border-border/80 bg-card p-4 sm:p-5 relative overflow-hidden flex flex-col justify-between shadow-sm">
                   <div>
                     {/* Window Bar */}
                     <div className="flex items-center justify-between pb-3 mb-3 border-b border-border/60">
@@ -289,7 +283,7 @@ export default function LandingPage() {
                     </div>
 
                     {/* 3D Glowing Holographic Hand Projection (Dynamic Dataset Landmark Mode & Volumetric Hologram) */}
-                    <div className="relative rounded-xl overflow-hidden border border-emerald-500/30 bg-black aspect-[16/10] shadow-inner flex items-center justify-center group">
+                    <div className="relative rounded-xl overflow-hidden border border-border/70 bg-black aspect-[16/10] flex items-center justify-center group">
                       {hologramMode === "dynamic" ? (
                         <DynamicHologramHand
                           signKey={currentSample.key}
@@ -315,9 +309,7 @@ export default function LandingPage() {
                       )}
 
                       {/* Hologram Depth & Cyber Scanline Overlays */}
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-transparent to-black/20 pointer-events-none" />
-                      <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(16,185,129,0.14)_0%,transparent_75%)] pointer-events-none" />
-                      <div className="absolute inset-0 pointer-events-none opacity-20 bg-[linear-gradient(rgba(16,185,129,0.25)_1px,transparent_1px)] bg-[size:100%_4px]" />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent pointer-events-none" />
 
                       {/* Cyber Hologram Status Badge */}
                       <div className="absolute top-2.5 left-2.5 pointer-events-none flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-black/60 border border-emerald-500/30 backdrop-blur-md">
@@ -392,7 +384,7 @@ export default function LandingPage() {
           <div className="mt-10 lg:mt-14 grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5 text-left">
             {/* Bento Tile 3: Two-Way Conversational Dialogue */}
             <ScrollReveal variant="up" delay={0} className="h-full">
-              <div className="h-full rounded-2xl border border-border/80 glass-card p-5 sm:p-6 bento-glow flex flex-col justify-between shadow-xl">
+              <div className="h-full rounded-2xl border border-border/80 bg-card p-5 sm:p-6 flex flex-col justify-between shadow-sm">
                 <div>
                   <div className="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center mb-3">
                     <Users className="w-5 h-5" />
@@ -429,7 +421,7 @@ export default function LandingPage() {
 
             {/* Bento Tile 4: Sign Practice & Daily Learning */}
             <ScrollReveal variant="up" delay={120} className="h-full">
-              <div className="h-full rounded-2xl border border-border/80 glass-card p-5 sm:p-6 bento-glow flex flex-col justify-between shadow-xl">
+              <div className="h-full rounded-2xl border border-border/80 bg-card p-5 sm:p-6 flex flex-col justify-between shadow-sm">
                 <div>
                   <div className="w-9 h-9 rounded-xl bg-amber-500/10 text-amber-500 flex items-center justify-center mb-3">
                     <BookOpen className="w-5 h-5" />
@@ -467,7 +459,7 @@ export default function LandingPage() {
 
             {/* Bento Tile 5: On-Device Privacy Guarantee */}
             <ScrollReveal variant="up" delay={240} className="h-full">
-              <div className="h-full rounded-2xl border border-border/80 glass-card p-5 sm:p-6 bento-glow flex flex-col justify-between shadow-xl">
+              <div className="h-full rounded-2xl border border-border/80 bg-card p-5 sm:p-6 flex flex-col justify-between shadow-sm">
                 <div>
                   <div className="w-9 h-9 rounded-xl bg-emerald-500/10 text-emerald-500 flex items-center justify-center mb-3">
                     <ShieldCheck className="w-5 h-5" />
@@ -576,6 +568,9 @@ export default function LandingPage() {
           </div>
         </div>
       </section>
+
+      {/* ── Cambodian Sign Glossary Explorer ── */}
+      <SignGlossaryExplorer />
 
       {/* ── Audience & Community Section ── */}
       <section className="py-20 border-t border-border relative scroll-mt-16 bg-background">

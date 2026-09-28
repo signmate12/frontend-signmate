@@ -21,6 +21,7 @@ import {
   ArrowRight,
   Check,
   LayoutDashboard,
+  BookOpen,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -73,7 +74,7 @@ export function Navbar() {
       setActiveSection(window.location.hash);
     }
 
-    const sectionIds = ["features", "how-it-works", "about"];
+    const sectionIds = ["features", "glossary", "how-it-works", "about"];
     const observer = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
@@ -113,21 +114,35 @@ export function Navbar() {
   const profileImage = profile?.imageUrl || user?.picture;
   const profileName = profile?.name || user?.preferred_username || "User";
 
-  const roles: string[] = user?.realm_access?.roles ?? [];
+  const roles: string[] = profile?.roles ?? user?.realm_access?.roles ?? [];
   const isAdmin = roles.includes("admin");
+  const isResearcher = roles.includes("researcher");
 
   const closeMenu = () => setIsMobileMenuOpen(false);
 
   const navLinks = [
-    {
-      id: "translate",
-      href: "/translate",
-      label: t.nav.translate,
-      icon: Sparkles,
-      isActive: pathname === "/translate",
-      descEn: "Live Sign Translation",
-      descKh: "ការបកប្រែផ្ទាល់",
-    },
+    ...(isAuthenticated
+      ? [
+          {
+            id: "dashboard",
+            href: "/dashboard",
+            label: t.nav.dashboard,
+            icon: LayoutDashboard,
+            isActive: pathname === "/dashboard",
+            descEn: "User Activity & Metrics",
+            descKh: "សកម្មភាព និងទិន្នន័យ",
+          },
+          {
+            id: "translate",
+            href: "/translate",
+            label: t.nav.translate,
+            icon: Sparkles,
+            isActive: pathname === "/translate",
+            descEn: "Live Sign Translation",
+            descKh: "ការបកប្រែផ្ទាល់",
+          },
+        ]
+      : []),
     {
       id: "features",
       href: "/#features",
@@ -136,6 +151,15 @@ export function Navbar() {
       isActive: pathname === "/" && activeSection === "#features",
       descEn: "Camera, Image & Video",
       descKh: "កាមេរ៉ា រូបភាព និងវីដេអូ",
+    },
+    {
+      id: "glossary",
+      href: "/#glossary",
+      label: language === "kh" ? "បណ្ណាល័យសញ្ញា" : "Glossary",
+      icon: BookOpen,
+      isActive: pathname === "/" && activeSection === "#glossary",
+      descEn: "Sign Language Dictionary",
+      descKh: "វចនានុក្រមកាយវិការខ្មែរ",
     },
     {
       id: "how-it-works",
@@ -333,28 +357,100 @@ export function Navbar() {
               {!isReady ? (
                 <div className="w-8 h-8 rounded-full bg-muted animate-pulse" />
               ) : isAuthenticated ? (
-                <Button
-                  asChild
-                  variant="ghost"
-                  className="p-0 rounded-full h-8 w-8 ring-2 ring-primary/25 hover:ring-primary transition-all active:scale-95"
-                >
-                  <Link
-                    href="/dashboard?view=profile"
-                    title={language === "kh" ? "ផ្ទាំងគ្រប់គ្រង និងប្រវត្តិរូប" : "Dashboard & Profile"}
-                  >
-                    <Avatar className="h-8 w-8">
-                      <AvatarImage
-                        src={profileImage}
-                        alt={profileName}
-                      />
-                      <AvatarFallback className="bg-primary/10 text-primary text-xs font-semibold">
-                        {user?.preferred_username
-                          ? user.preferred_username.slice(0, 2).toUpperCase()
-                          : <User className="h-4 w-4" />}
-                      </AvatarFallback>
-                    </Avatar>
-                  </Link>
-                </Button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button
+                      type="button"
+                      className="p-0 rounded-full h-8 w-8 ring-2 ring-primary/30 hover:ring-primary focus:outline-none focus:ring-2 focus:ring-primary transition-all active:scale-95 cursor-pointer"
+                      aria-label="User account menu"
+                    >
+                      <Avatar className="h-8 w-8">
+                        <AvatarImage src={profileImage} alt={profileName} />
+                        <AvatarFallback className="bg-primary/10 text-primary text-xs font-semibold">
+                          {user?.preferred_username
+                            ? user.preferred_username.slice(0, 2).toUpperCase()
+                            : <User className="h-4 w-4" />}
+                        </AvatarFallback>
+                      </Avatar>
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-64 rounded-2xl p-2 shadow-xl border border-border/80 bg-card/95 backdrop-blur-xl">
+                    <DropdownMenuLabel className="p-2 font-normal">
+                      <div className="flex items-center gap-3">
+                        <Avatar className="h-10 w-10 rounded-xl border border-primary/20">
+                          <AvatarImage src={profileImage} alt={profileName} />
+                          <AvatarFallback className="bg-primary/10 text-primary font-bold text-sm">
+                            {profileName.charAt(0).toUpperCase()}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs font-bold text-foreground truncate">{profileName}</p>
+                          <p className="text-[11px] text-muted-foreground truncate">{user?.email || "Signed in"}</p>
+                          <div className="flex flex-wrap gap-1 mt-1">
+                            {isAdmin && (
+                              <Badge variant="outline" className="text-[9px] px-1.5 py-0 bg-amber-500/10 text-amber-500 border-amber-500/30 font-semibold">
+                                Admin
+                              </Badge>
+                            )}
+                            {isResearcher && (
+                              <Badge variant="outline" className="text-[9px] px-1.5 py-0 bg-emerald-500/10 text-emerald-500 border-emerald-500/30 font-semibold">
+                                Researcher
+                              </Badge>
+                            )}
+                            {!isAdmin && !isResearcher && (
+                              <Badge variant="outline" className="text-[9px] px-1.5 py-0 bg-secondary text-muted-foreground border-border font-medium">
+                                Member
+                              </Badge>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    </DropdownMenuLabel>
+                    <DropdownMenuSeparator className="my-1.5" />
+                    <DropdownMenuItem asChild className="cursor-pointer rounded-xl text-xs py-2">
+                      <Link href="/dashboard" className="flex items-center gap-2">
+                        <LayoutDashboard className="h-4 w-4 text-primary" />
+                        <span>{t.nav.dashboard}</span>
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild className="cursor-pointer rounded-xl text-xs py-2">
+                      <Link href="/translate" className="flex items-center gap-2">
+                        <Sparkles className="h-4 w-4 text-primary" />
+                        <span>{t.nav.translate}</span>
+                      </Link>
+                    </DropdownMenuItem>
+                    {(isResearcher || isAdmin) && (
+                      <DropdownMenuItem asChild className="cursor-pointer rounded-xl text-xs py-2">
+                        <Link href="/dashboard?tab=researcher" className="flex items-center gap-2">
+                          <Cpu className="h-4 w-4 text-emerald-500" />
+                          <span>{language === "kh" ? "បន្ទប់ពិសោធន៍ស្រាវជ្រាវ" : "Researcher Lab"}</span>
+                        </Link>
+                      </DropdownMenuItem>
+                    )}
+                    {isAdmin && (
+                      <DropdownMenuItem asChild className="cursor-pointer rounded-xl text-xs py-2">
+                        <Link href="/admin" className="flex items-center gap-2">
+                          <Shield className="h-4 w-4 text-amber-500" />
+                          <span>{t.nav.admin}</span>
+                        </Link>
+                      </DropdownMenuItem>
+                    )}
+                    <DropdownMenuItem asChild className="cursor-pointer rounded-xl text-xs py-2">
+                      <Link href="/dashboard?view=profile" className="flex items-center gap-2">
+                        <User className="h-4 w-4 text-muted-foreground" />
+                        <span>{t.dashboard.profileTitle}</span>
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator className="my-1.5" />
+                    <DropdownMenuItem
+                      onClick={() => logout()}
+                      className="cursor-pointer rounded-xl text-xs py-2 text-destructive focus:bg-destructive/10 focus:text-destructive flex items-center gap-2"
+                    >
+                      <LogOut className="h-4 w-4" />
+                      <span>{t.nav.signOut}</span>
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               ) : (
                 <Button
                   onClick={() => login()}
@@ -555,20 +651,41 @@ export function Navbar() {
                 <div className="h-11 w-full rounded-xl bg-muted animate-pulse" />
               ) : isAuthenticated ? (
                 <div className="space-y-2">
+                  <div className="p-3 rounded-2xl bg-secondary/40 border border-border/70 flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <Avatar className="h-9 w-9 rounded-xl border border-primary/20">
+                        <AvatarImage src={profileImage} />
+                        <AvatarFallback className="bg-primary/10 text-primary font-bold text-xs">
+                          {profileName.charAt(0).toUpperCase()}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-foreground truncate">{profileName}</p>
+                        <p className="text-[10px] text-muted-foreground truncate">{user?.email || "Signed in"}</p>
+                      </div>
+                    </div>
+                    <div className="flex gap-1 shrink-0">
+                      {isAdmin && (
+                        <Badge variant="outline" className="text-[9px] px-1.5 py-0 bg-amber-500/10 text-amber-500 border-amber-500/30">
+                          Admin
+                        </Badge>
+                      )}
+                      {isResearcher && (
+                        <Badge variant="outline" className="text-[9px] px-1.5 py-0 bg-emerald-500/10 text-emerald-500 border-emerald-500/30">
+                          Researcher
+                        </Badge>
+                      )}
+                    </div>
+                  </div>
                   <Button
                     asChild
                     variant="outline"
-                    className="w-full h-11 justify-start rounded-xl font-medium text-xs sm:text-sm border-border bg-card/60 hover:bg-secondary"
+                    className="w-full h-10 justify-start rounded-xl font-medium text-xs border-border bg-card/60 hover:bg-secondary"
                     onClick={closeMenu}
                   >
-                    <Link href="/dashboard?view=profile" className="flex items-center gap-2.5">
-                      <Avatar className="h-6 w-6">
-                        <AvatarImage src={profileImage} />
-                        <AvatarFallback className="bg-primary/10 text-primary font-bold text-[10px]">
-                          {profileName !== "User" ? profileName.slice(0, 2).toUpperCase() : <User className="h-3.5 w-3.5" />}
-                        </AvatarFallback>
-                      </Avatar>
-                      <span>{language === "kh" ? "ផ្ទាំងគ្រប់គ្រង និងប្រវត្តិរូប" : "Dashboard & Profile"}</span>
+                    <Link href="/dashboard?view=profile" className="flex items-center gap-2">
+                      <User className="h-4 w-4 text-muted-foreground" />
+                      <span>{language === "kh" ? "ព័ត៌មានគណនី និងប្រវត្តិរូប" : "Account & Profile Settings"}</span>
                     </Link>
                   </Button>
                   <Button
