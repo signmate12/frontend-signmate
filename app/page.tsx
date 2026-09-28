@@ -47,7 +47,7 @@ import { speakTranslation, playAudioChime } from "@/lib/speech";
 import { useLanguage } from "@/components/language-provider";
 import { ScrollReveal } from "@/components/scroll-reveal";
 import { useAuth } from "@/app/auth-provider";
-import { DynamicHologramHand } from "@/components/dynamic-hologram-hand";
+import { VolumetricHologramHand } from "@/components/volumetric-hologram-hand";
 import { SignGlossaryExplorer } from "@/components/sign-glossary-explorer";
 
 export default function LandingPage() {
@@ -55,7 +55,6 @@ export default function LandingPage() {
   const { isAuthenticated } = useAuth();
   const [selectedSample, setSelectedSample] = useState(0);
   const [isDemoFullscreen, setIsDemoFullscreen] = useState(false);
-  const [hologramMode, setHologramMode] = useState<"dynamic" | "video">("dynamic");
 
   const sampleSigns = [
     {
@@ -242,30 +241,15 @@ export default function LandingPage() {
                         </span>
                       </div>
                       <div className="flex items-center gap-2">
-                        {/* Hologram Display Mode Toggle */}
+                        {/* Hologram Display Mode Badge (Matching pasted-image-40.png) */}
                         <div className="inline-flex items-center bg-secondary/80 rounded-lg p-0.5 text-[10px] border border-border/60">
-                          <button
-                            onClick={() => setHologramMode("dynamic")}
-                            className={`px-2 py-0.5 rounded-md font-semibold transition-all ${
-                              hologramMode === "dynamic"
-                                ? "bg-primary text-primary-foreground shadow-xs"
-                                : "text-muted-foreground hover:text-foreground"
-                            }`}
-                            title="Live 21-Landmark Dynamic AI Skeleton"
+                          <span
+                            className="px-2.5 py-0.5 rounded-md font-semibold bg-primary text-primary-foreground shadow-xs flex items-center gap-1.5"
+                            title="Pure 3D Holographic AI Projection"
                           >
-                            {language === "kh" ? "២១ ចំណុច AI" : "21-PTS AI"}
-                          </button>
-                          <button
-                            onClick={() => setHologramMode("video")}
-                            className={`px-2 py-0.5 rounded-md font-semibold transition-all ${
-                              hologramMode === "video"
-                                ? "bg-primary text-primary-foreground shadow-xs"
-                                : "text-muted-foreground hover:text-foreground"
-                            }`}
-                            title="3D Hologram Volumetric Scan"
-                          >
-                            {language === "kh" ? "ហូឡូក្រាម 3D" : "3D HOLO"}
-                          </button>
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-300 animate-pulse" />
+                            <span>{language === "kh" ? "ហូឡូក្រាម 3D" : "3D HOLO"}</span>
+                          </span>
                         </div>
 
                         <div className="hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
@@ -282,44 +266,17 @@ export default function LandingPage() {
                       </div>
                     </div>
 
-                    {/* 3D Glowing Holographic Hand Projection (Dynamic Dataset Landmark Mode & Volumetric Hologram) */}
+                    {/* 3D Volumetric Animated Hologram Hand (Matching pasted-image-40.png - Zero Video) */}
                     <div className="relative rounded-xl overflow-hidden border border-border/70 bg-black aspect-[16/10] flex items-center justify-center group">
-                      {hologramMode === "dynamic" ? (
-                        <DynamicHologramHand
-                          signKey={currentSample.key}
-                          signKhmer={currentSample.kh}
-                          signEnglish={currentSample.en}
-                          className="w-full h-full"
-                        />
-                      ) : (
-                        <video
-                          autoPlay
-                          loop
-                          muted
-                          playsInline
-                          className="w-full h-full object-cover object-center scale-105"
-                        >
-                          <source src="/hologram-hand.mp4" type="video/mp4" />
-                          <img
-                            src="/demo-hand-landmarks.png"
-                            alt="3D Holographic Hand Projection"
-                            className="w-full h-full object-cover"
-                          />
-                        </video>
-                      )}
+                      <VolumetricHologramHand
+                        signKey={currentSample.key}
+                        signKhmer={currentSample.kh}
+                        signEnglish={currentSample.en}
+                        className="w-full h-full"
+                      />
 
                       {/* Hologram Depth & Cyber Scanline Overlays */}
                       <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent pointer-events-none" />
-
-                      {/* Cyber Hologram Status Badge */}
-                      <div className="absolute top-2.5 left-2.5 pointer-events-none flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-black/60 border border-emerald-500/30 backdrop-blur-md">
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                        <span className="font-mono text-[9px] text-emerald-400 font-semibold tracking-wider uppercase">
-                          {hologramMode === "dynamic"
-                            ? `AI-GESTURE: ${currentSample.key.toUpperCase()}`
-                            : "HOLO-PROJECTION 3D"}
-                        </span>
-                      </div>
 
                       {/* Detected Subtitle Pill with Instant Audio Player */}
                       <div className="absolute bottom-2.5 left-2.5 right-2.5 bg-neutral-900/90 backdrop-blur-md p-2.5 sm:p-3 rounded-xl border border-white/10 text-white flex items-center justify-between shadow-lg">
@@ -801,29 +758,12 @@ export default function LandingPage() {
 
             {/* Modal Gesture Visual Area */}
             <div className="relative aspect-[16/10] sm:aspect-[16/9] w-full bg-black flex items-center justify-center overflow-hidden">
-              {hologramMode === "dynamic" ? (
-                <DynamicHologramHand
-                  signKey={currentSample.key}
-                  signKhmer={currentSample.kh}
-                  signEnglish={currentSample.en}
-                  className="w-full h-full"
-                />
-              ) : (
-                <video
-                  autoPlay
-                  loop
-                  muted
-                  playsInline
-                  className="w-full h-full object-contain scale-100"
-                >
-                  <source src="/hologram-hand.mp4" type="video/mp4" />
-                  <img
-                    src="/demo-hand-landmarks.png"
-                    alt="Full Screen MediaPipe Gesture Capture"
-                    className="w-full h-full object-contain"
-                  />
-                </video>
-              )}
+              <VolumetricHologramHand
+                signKey={currentSample.key}
+                signKhmer={currentSample.kh}
+                signEnglish={currentSample.en}
+                className="w-full h-full"
+              />
               <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/20 pointer-events-none" />
               <div className="absolute inset-0 pointer-events-none opacity-20 bg-[linear-gradient(rgba(16,185,129,0.25)_1px,transparent_1px)] bg-[size:100%_4px]" />
 
