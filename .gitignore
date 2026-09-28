@@ -31,3 +31,4 @@ public/mediapipe/
 .vscode/
 *.swp
 *.swo
+*.tsbuildinfo
