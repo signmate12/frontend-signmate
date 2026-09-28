@@ -316,49 +316,49 @@ export default function DashboardPage() {
 
   if (!isAuthenticated) {
     return (
-      <div className="relative min-h-screen bg-[#070b13] text-slate-100 flex items-center justify-center overflow-hidden p-4">
+      <div className="relative min-h-[calc(100vh-4rem)] bg-slate-50 dark:bg-[#070b13] text-slate-900 dark:text-slate-100 flex items-center justify-center overflow-hidden p-4 pt-12 pb-16 transition-colors duration-300">
         {/* ── Background Dashboard Teaser (Blurred operational layout) ── */}
         <div className="absolute inset-0 pointer-events-none select-none blur-[6px] opacity-25 scale-[0.99] flex flex-col md:flex-row overflow-hidden" aria-hidden="true">
           {/* Simulated Left Sidebar */}
-          <div className="w-64 bg-[#0b0f19] border-r border-slate-800 p-6 space-y-6 shrink-0 hidden md:block">
+          <div className="w-64 bg-slate-100 dark:bg-[#0b0f19] border-r border-slate-200 dark:border-slate-800 p-6 space-y-6 shrink-0 hidden md:block">
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-500 flex items-center justify-center text-white font-black">SM</div>
+              <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-500 flex items-center justify-center text-white font-black">SM</div>
               <div>
-                <span className="font-extrabold text-white text-base">SignMate <span className="text-[10px] bg-blue-500/20 text-blue-400 px-1 py-0.5 rounded">AI</span></span>
-                <p className="text-[10px] text-slate-400">Khmer Sign Studio</p>
+                <span className="font-extrabold text-slate-900 dark:text-white text-base">SignMate <span className="text-[10px] bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 px-1 py-0.5 rounded">AI</span></span>
+                <p className="text-[10px] text-slate-500 dark:text-slate-400">Khmer Sign Studio</p>
               </div>
             </div>
             <div className="space-y-2 pt-4">
-              <div className="h-9 rounded-xl bg-blue-600/20 border border-blue-500/30 w-full" />
-              <div className="h-9 rounded-xl bg-slate-800/40 w-full" />
-              <div className="h-9 rounded-xl bg-slate-800/40 w-full" />
-              <div className="h-9 rounded-xl bg-slate-800/40 w-full" />
+              <div className="h-9 rounded-xl bg-emerald-500/20 border border-emerald-500/30 w-full" />
+              <div className="h-9 rounded-xl bg-slate-200/60 dark:bg-slate-800/40 w-full" />
+              <div className="h-9 rounded-xl bg-slate-200/60 dark:bg-slate-800/40 w-full" />
+              <div className="h-9 rounded-xl bg-slate-200/60 dark:bg-slate-800/40 w-full" />
             </div>
           </div>
           {/* Simulated Main Content */}
           <div className="flex-1 p-6 space-y-6">
-            <div className="h-28 rounded-2xl bg-gradient-to-r from-blue-900/60 to-indigo-950/60 border border-blue-500/20 w-full" />
+            <div className="h-28 rounded-2xl bg-gradient-to-r from-emerald-500/15 to-teal-500/15 dark:from-emerald-950/40 dark:to-slate-900/60 border border-emerald-500/20 w-full" />
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              <div className="h-24 rounded-2xl bg-slate-900/80 border border-slate-800" />
-              <div className="h-24 rounded-2xl bg-slate-900/80 border border-slate-800" />
-              <div className="h-24 rounded-2xl bg-slate-900/80 border border-slate-800" />
-              <div className="h-24 rounded-2xl bg-slate-900/80 border border-slate-800" />
+              <div className="h-24 rounded-2xl bg-white/80 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800" />
+              <div className="h-24 rounded-2xl bg-white/80 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800" />
+              <div className="h-24 rounded-2xl bg-white/80 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800" />
+              <div className="h-24 rounded-2xl bg-white/80 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800" />
             </div>
-            <div className="h-44 rounded-2xl bg-slate-900/80 border border-slate-800" />
+            <div className="h-44 rounded-2xl bg-white/80 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800" />
           </div>
         </div>
 
-        {/* Ambient Dark Gradient & Radial Spotlight Scrim */}
-        <div className="absolute inset-0 bg-radial from-emerald-500/10 via-black/75 to-[#070b13]/95 pointer-events-none" />
-        <div className="absolute inset-0 bg-[linear-gradient(to_right,#10b98108_1px,transparent_1px),linear-gradient(to_bottom,#10b98108_1px,transparent_1px)] bg-[size:32px_32px] pointer-events-none opacity-40" />
+        {/* Ambient Gradient & Spotlight Scrim */}
+        <div className="absolute inset-0 bg-radial from-emerald-500/12 via-slate-100/80 to-slate-50/95 dark:from-emerald-500/10 dark:via-black/75 dark:to-[#070b13]/95 pointer-events-none" />
+        <div className="absolute inset-0 bg-[linear-gradient(to_right,#10b9810a_1px,transparent_1px),linear-gradient(to_bottom,#10b9810a_1px,transparent_1px)] bg-[size:32px_32px] pointer-events-none opacity-40" />
 
         {/* ── Foreground Frosted Glass Unlock Card ── */}
         <div className="relative z-10 w-full max-w-lg animate-in fade-in zoom-in-95 duration-300">
-          <Card className="border-slate-800/90 bg-slate-900/85 text-slate-100 shadow-2xl rounded-3xl p-7 sm:p-9 backdrop-blur-2xl relative overflow-hidden border border-white/10 shadow-emerald-500/5">
+          <Card className="border border-slate-200/90 dark:border-white/10 bg-white/95 dark:bg-slate-900/90 text-slate-900 dark:text-slate-100 shadow-2xl rounded-3xl p-7 sm:p-9 backdrop-blur-2xl relative overflow-hidden shadow-emerald-500/5">
             {/* Glowing Accent Ring with Dual Shield & Sparkles */}
             <div className="relative w-20 h-20 mx-auto mb-6 flex items-center justify-center">
-              <div className="absolute inset-0 rounded-2xl bg-gradient-to-tr from-emerald-500/20 via-teal-500/10 to-transparent blur-md animate-pulse" />
-              <div className="relative w-16 h-16 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center shadow-lg shadow-emerald-500/10">
+              <div className="absolute inset-0 rounded-2xl bg-gradient-to-tr from-emerald-500/25 via-teal-500/15 to-transparent blur-md animate-pulse" />
+              <div className="relative w-16 h-16 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shadow-lg shadow-emerald-500/10">
                 <Shield className="w-8 h-8" />
               </div>
               <div className="absolute -top-1 -right-1 w-6 h-6 rounded-full bg-primary/20 border border-primary/40 flex items-center justify-center text-primary">
@@ -366,10 +366,10 @@ export default function DashboardPage() {
               </div>
             </div>
 
-            <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white mb-2 text-center">
+            <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white mb-2 text-center">
               {language === "kh" ? "សូមចូលគណនីដើម្បីប្រើប្រាស់" : "Sign In Required to Access Dashboard"}
             </h2>
-            <p className="text-xs sm:text-sm text-slate-400 leading-relaxed mb-6 text-center max-w-md mx-auto">
+            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed mb-6 text-center max-w-md mx-auto">
               {language === "kh"
                 ? "សូមចូលគណនីដើម្បីចូលមើលប្រវត្តិបកប្រែកាយវិការ ស្ថិតិផ្ទាល់ខ្លួន វាក្យសព្ទសញ្ញា និងការគ្រប់គ្រងគណនី។"
                 : "Please sign in with your account to access your personal dashboard, communication history, saved signs, and profile."}
@@ -377,20 +377,20 @@ export default function DashboardPage() {
 
             {/* Feature Highlights Grid */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-7 text-left">
-              <div className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-800/50 border border-slate-700/50 text-xs text-slate-300">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
+              <div className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-100/90 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/50 text-xs text-slate-700 dark:text-slate-300">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 dark:bg-emerald-400 shrink-0" />
                 <span className="truncate">{language === "kh" ? "កាយវិការ AI ២១ ចំណុច" : "21-Landmark Gesture AI"}</span>
               </div>
-              <div className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-800/50 border border-slate-700/50 text-xs text-slate-300">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
+              <div className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-100/90 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/50 text-xs text-slate-700 dark:text-slate-300">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 dark:bg-emerald-400 shrink-0" />
                 <span className="truncate">{language === "kh" ? "ប្រវត្តិបកប្រែផ្ទាល់ខ្លួន" : "Personal History & Stats"}</span>
               </div>
-              <div className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-800/50 border border-slate-700/50 text-xs text-slate-300">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
+              <div className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-100/90 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/50 text-xs text-slate-700 dark:text-slate-300">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 dark:bg-emerald-400 shrink-0" />
                 <span className="truncate">{language === "kh" ? "វាក្យសព្ទសញ្ញា និងសំឡេង" : "Sign Glossary & TTS"}</span>
               </div>
-              <div className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-800/50 border border-slate-700/50 text-xs text-slate-300">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
+              <div className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-100/90 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/50 text-xs text-slate-700 dark:text-slate-300">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 dark:bg-emerald-400 shrink-0" />
                 <span className="truncate">{language === "kh" ? "សុវត្ថិភាពឯកជនភាព ១០០%" : "100% Private On-Device"}</span>
               </div>
             </div>
@@ -400,7 +400,7 @@ export default function DashboardPage() {
               <Button
                 onClick={() => login()}
                 size="lg"
-                className="h-12 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold shadow-lg shadow-emerald-600/30 transition-all text-sm sm:text-base"
+                className="h-12 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold shadow-lg shadow-emerald-600/30 transition-all text-sm sm:text-base cursor-pointer"
               >
                 <span>{language === "kh" ? "ចូលគណនី (Sign In)" : "Sign In with Account"}</span>
                 <ArrowRight className="w-4 h-4 ml-2" />
@@ -409,16 +409,25 @@ export default function DashboardPage() {
                 asChild
                 variant="outline"
                 size="lg"
-                className="h-12 rounded-xl border-slate-700/80 bg-slate-800/40 hover:bg-slate-800 text-slate-200 hover:text-white transition-all text-sm sm:text-base"
+                className="h-12 rounded-xl border-slate-200 bg-white hover:bg-slate-100 text-slate-700 hover:text-slate-900 dark:border-slate-700/80 dark:bg-slate-800/40 dark:hover:bg-slate-800 dark:text-slate-200 dark:hover:text-white transition-all text-sm sm:text-base shadow-xs"
               >
                 <Link href="/">{language === "kh" ? "ត្រឡប់ទៅទំព័រដើម" : "Return to Home"}</Link>
               </Button>
             </div>
 
-            {/* Trust Footer */}
-            <div className="mt-6 pt-4 border-t border-slate-800/80 flex items-center justify-center gap-2 text-[11px] text-slate-500">
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-              <span>{language === "kh" ? "ផ្ទៀងផ្ទាត់សុវត្ថិភាពដោយ Keycloak SSO & Google" : "Secured by Keycloak SSO & Google OAuth"}</span>
+            {/* Trust Footer & Contact Help */}
+            <div className="mt-6 pt-4 border-t border-slate-200/80 dark:border-slate-800/80 flex flex-col items-center justify-center gap-1.5 text-[11px] text-slate-500">
+              <div className="flex items-center gap-1.5">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+                <span>{language === "kh" ? "ផ្ទៀងផ្ទាត់សុវត្ថិភាពដោយ Keycloak SSO & Google" : "Secured by Keycloak SSO & Google OAuth"}</span>
+              </div>
+              <Link
+                href="/#contact"
+                className="text-emerald-600 dark:text-emerald-400 hover:underline inline-flex items-center gap-1 font-medium mt-1"
+              >
+                <span>{t.contact.needHelp}</span>
+                <ArrowRight className="w-3 h-3" />
+              </Link>
             </div>
           </Card>
         </div>

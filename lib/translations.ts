@@ -7,6 +7,7 @@ export interface Translations {
     features: string;
     howItWorks: string;
     aboutUs: string;
+    contact: string;
     admin: string;
     signIn: string;
     signUp: string;
@@ -121,6 +122,19 @@ export interface Translations {
     privacyDesc: string;
     communityTitle: string;
     communityDesc: string;
+  };
+  contact: {
+    sectionBadge: string;
+    sectionTitle: string;
+    sectionSubtitle: string;
+    emailCardTitle: string;
+    emailCardDesc: string;
+    partnershipCardTitle: string;
+    partnershipCardDesc: string;
+    communityCardTitle: string;
+    communityCardDesc: string;
+    getInTouchBtn: string;
+    needHelp: string;
   };
   demo: {
     sectionBadge: string;
@@ -294,6 +308,7 @@ export const translations: Record<Language, Translations> = {
       features: "Features",
       howItWorks: "How It Works",
       aboutUs: "About Us",
+      contact: "Get In Touch",
       admin: "Admin",
       signIn: "Sign In",
       signUp: "Register",
@@ -463,6 +478,20 @@ export const translations: Record<Language, Translations> = {
       communityTitle: "Rooted in Cambodian Community",
       communityDesc: "Trained on real signs from Cambodian native signers, honoring the cultural richness of Khmer Sign Language.",
     },
+    contact: {
+      sectionBadge: "Get In Touch",
+      sectionTitle: "Let's Build Inclusive Communication Together",
+      sectionSubtitle:
+        "Have questions, suggestions, or want to collaborate with SignMate? Reach out to our engineering and research team.",
+      emailCardTitle: "Direct Support & Inquiries",
+      emailCardDesc: "Need help using SignMate, reporting an issue, or sharing thoughts? Send an email directly to our team.",
+      partnershipCardTitle: "Research & Healthcare Partnerships",
+      partnershipCardDesc: "Collaborate on expanding Cambodian sign datasets, university research, or clinic deployments.",
+      communityCardTitle: "Deaf Community Collaboration",
+      communityCardDesc: "Join our native Khmer signer review board to shape new gestures, translations, and features.",
+      getInTouchBtn: "Send Message / Email",
+      needHelp: "Need assistance or organizational access? Get in touch with our team",
+    },
     translate: {
       title: "Translation Workspace",
       subtitle: "Real-time Khmer Sign Language translation.",
@@ -584,6 +613,7 @@ export const translations: Record<Language, Translations> = {
       features: "លក្ខណៈពិសេស",
       howItWorks: "របៀបដំណើរការ",
       aboutUs: "អំពីយើង",
+      contact: "ទំនាក់ទំនង",
       admin: "គ្រប់គ្រង",
       signIn: "ចូលគណនី",
       signUp: "ចុះឈ្មោះ",
@@ -752,6 +782,20 @@ export const translations: Record<Language, Translations> = {
       privacyDesc: "ការសន្ទនាទល់មុខគ្នារបស់អ្នកនៅតែជារឿងផ្ទាល់ខ្លួនរវាងមនុស្សដែលកំពុងជជែកគ្នា។ ទិន្នន័យកាមេរ៉ាមិនត្រូវបានថតទុកឡើយ។",
       communityTitle: "ចាក់គ្រឹះយ៉ាងរឹងមាំក្នុងសហគមន៍ខ្មែរ",
       communityDesc: "រៀនសូត្រពីកាយវិការសញ្ញាពិតប្រាកដរបស់បងប្អូនថ្លង់កម្ពុជា ដោយគោរពតម្លៃវប្បធម៌នៃភាសាសញ្ញាខ្មែរ។",
+    },
+    contact: {
+      sectionBadge: "ទំនាក់ទំនងយើង",
+      sectionTitle: "រួមគ្នាកសាងការប្រាស្រ័យទាក់ទងប្រកបដោយបរិយាបន្ន",
+      sectionSubtitle:
+        "មានចម្ងល់ មតិកែលម្អ ឬចង់សហការជាមួយ SignMate? សូមទាក់ទងមកកាន់ក្រុមការងារបច្ចេកទេស និងស្រាវជ្រាវរបស់យើង។",
+      emailCardTitle: "ជំនួយបច្ចេកទេស និងមតិកែលម្អ",
+      emailCardDesc: "មានសំណួរអំពីការប្រើប្រាស់ SignMate ឬចង់ផ្តល់យោបល់? ផ្ញើអ៊ីមែលមកក្រុមការងារយើងដោយផ្ទាល់។",
+      partnershipCardTitle: "ការស្រាវជ្រាវ និងភាពជាដៃគូ",
+      partnershipCardDesc: "សហការជាមួយយើងក្នុងការពង្រីកទិន្នន័យកាយវិការខ្មែរ និងការប្រើប្រាស់ជាក់ស្តែងក្នុងមន្ទីរពេទ្យ ឬសាលារៀន។",
+      communityCardTitle: "សំឡេងសហគមន៍ជនថ្លង់",
+      communityCardDesc: "ចូលរួមផ្តល់មតិយោបល់ដើម្បីរួមចំណែកកែលម្អកាយវិការថ្មីៗ និងការបកប្រែឱ្យកាន់តែត្រឹមត្រូវ។",
+      getInTouchBtn: "ផ្ញើសារ / អ៊ីមែល",
+      needHelp: "ត្រូវការជំនួយ ឬសិទ្ធិចូលដំណើរការស្ថាប័ន? សូមទាក់ទងមកកាន់ក្រុមការងារយើង",
     },
     translate: {
       title: "កន្លែងបកប្រែភាសាសញ្ញា",

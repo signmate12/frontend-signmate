@@ -22,6 +22,7 @@ import {
   Check,
   LayoutDashboard,
   BookOpen,
+  MessageSquare,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -74,7 +75,7 @@ export function Navbar() {
       setActiveSection(window.location.hash);
     }
 
-    const sectionIds = ["features", "glossary", "how-it-works", "about"];
+    const sectionIds = ["features", "glossary", "how-it-works", "about", "contact"];
     const observer = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
@@ -178,6 +179,15 @@ export function Navbar() {
       isActive: pathname === "/" && activeSection === "#about",
       descEn: "Mission & Privacy",
       descKh: "បេសកកម្ម និងឯកជនភាព",
+    },
+    {
+      id: "contact",
+      href: "/#contact",
+      label: t.nav.contact,
+      icon: MessageSquare,
+      isActive: pathname === "/" && activeSection === "#contact",
+      descEn: "Partnership & Feedback",
+      descKh: "ភាពជាដៃគូ និងមតិយោបល់",
     },
     ...(isAdmin
       ? [

@@ -41,6 +41,9 @@ import {
   Maximize2,
   Minimize2,
   X,
+  Cpu,
+  Mail,
+  Send,
 } from "lucide-react";
 import { toast } from "sonner";
 import { speakTranslation, playAudioChime } from "@/lib/speech";
@@ -602,6 +605,273 @@ export default function LandingPage() {
                 <p className="text-xs text-muted-foreground leading-relaxed">
                   {t.audience.studentsDesc}
                 </p>
+              </div>
+            </ScrollReveal>
+          </div>
+        </div>
+      </section>
+
+      {/* ── How It Works (3-Step AI Workflow) ── */}
+      <section id="how-it-works" className="py-20 border-t border-border relative scroll-mt-16 bg-card/25">
+        <div className="container mx-auto px-4 max-w-5xl">
+          <ScrollReveal variant="up">
+            <div className="text-center max-w-2xl mx-auto mb-14">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 mb-3 rounded-full bg-primary/10 text-primary text-xs font-semibold uppercase tracking-wider">
+                <Cpu className="w-3.5 h-3.5" />
+                <span>{t.howItWorks.sectionBadge}</span>
+              </div>
+              <h2 className="text-3xl sm:text-4xl font-bold tracking-tight mb-3 text-foreground">
+                {t.howItWorks.sectionTitle}
+              </h2>
+              <p className="text-muted-foreground text-sm sm:text-base leading-relaxed">
+                {t.howItWorks.sectionSubtitle}
+              </p>
+            </div>
+          </ScrollReveal>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {/* Step 1 */}
+            <ScrollReveal variant="up" delay={0} className="h-full">
+              <div className="h-full p-6 sm:p-7 rounded-2xl border border-border/80 glass-card bento-glow flex flex-col justify-between shadow-sm">
+                <div>
+                  <div className="w-12 h-12 rounded-xl bg-primary/10 text-primary flex items-center justify-center mb-5 font-bold text-lg">
+                    <Camera className="w-6 h-6" />
+                  </div>
+                  <div className="text-[11px] font-mono font-bold text-primary uppercase tracking-widest mb-1.5">
+                    STEP 01
+                  </div>
+                  <h3 className="text-lg font-bold mb-2 text-foreground">
+                    {t.howItWorks.step1Title}
+                  </h3>
+                  <p className="text-muted-foreground text-xs sm:text-sm leading-relaxed">
+                    {t.howItWorks.step1Desc}
+                  </p>
+                </div>
+                <div className="mt-5 pt-3 border-t border-border/50 text-[11px] text-emerald-600 dark:text-emerald-400 font-medium flex items-center gap-1.5">
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span>{language === "kh" ? "កាមេរ៉ាធម្មតា មិនបាច់ឧបករណ៍ជំនួយ" : "Standard Web Camera"}</span>
+                </div>
+              </div>
+            </ScrollReveal>
+
+            {/* Step 2 */}
+            <ScrollReveal variant="up" delay={120} className="h-full">
+              <div className="h-full p-6 sm:p-7 rounded-2xl border border-border/80 glass-card bento-glow flex flex-col justify-between shadow-sm">
+                <div>
+                  <div className="w-12 h-12 rounded-xl bg-primary/10 text-primary flex items-center justify-center mb-5 font-bold text-lg">
+                    <Cpu className="w-6 h-6" />
+                  </div>
+                  <div className="text-[11px] font-mono font-bold text-primary uppercase tracking-widest mb-1.5">
+                    STEP 02
+                  </div>
+                  <h3 className="text-lg font-bold mb-2 text-foreground">
+                    {t.howItWorks.step2Title}
+                  </h3>
+                  <p className="text-muted-foreground text-xs sm:text-sm leading-relaxed">
+                    {t.howItWorks.step2Desc}
+                  </p>
+                </div>
+                <div className="mt-5 pt-3 border-t border-border/50 text-[11px] text-emerald-600 dark:text-emerald-400 font-medium flex items-center gap-1.5">
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span>{language === "kh" ? "MediaPipe ២១ ចំណុចលើឧបករណ៍" : "21 On-Device Landmarks"}</span>
+                </div>
+              </div>
+            </ScrollReveal>
+
+            {/* Step 3 */}
+            <ScrollReveal variant="up" delay={240} className="h-full">
+              <div className="h-full p-6 sm:p-7 rounded-2xl border border-border/80 glass-card bento-glow flex flex-col justify-between shadow-sm">
+                <div>
+                  <div className="w-12 h-12 rounded-xl bg-primary/10 text-primary flex items-center justify-center mb-5 font-bold text-lg">
+                    <Volume2 className="w-6 h-6" />
+                  </div>
+                  <div className="text-[11px] font-mono font-bold text-primary uppercase tracking-widest mb-1.5">
+                    STEP 03
+                  </div>
+                  <h3 className="text-lg font-bold mb-2 text-foreground">
+                    {t.howItWorks.step3Title}
+                  </h3>
+                  <p className="text-muted-foreground text-xs sm:text-sm leading-relaxed">
+                    {t.howItWorks.step3Desc}
+                  </p>
+                </div>
+                <div className="mt-5 pt-3 border-t border-border/50 text-[11px] text-emerald-600 dark:text-emerald-400 font-medium flex items-center gap-1.5">
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span>{language === "kh" ? "សំឡេងអានខ្មែរ និងអង់គ្លេស" : "Dual Spoken Audio"}</span>
+                </div>
+              </div>
+            </ScrollReveal>
+          </div>
+        </div>
+      </section>
+
+      {/* ── About Us (Mission, Privacy, Community) ── */}
+      <section id="about" className="py-20 border-t border-border relative scroll-mt-16 bg-background">
+        <div className="container mx-auto px-4 max-w-5xl">
+          <ScrollReveal variant="up">
+            <div className="text-center max-w-2xl mx-auto mb-14">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 mb-3 rounded-full bg-primary/10 text-primary text-xs font-semibold uppercase tracking-wider">
+                <HeartHandshake className="w-3.5 h-3.5" />
+                <span>{t.about.sectionBadge}</span>
+              </div>
+              <h2 className="text-3xl sm:text-4xl font-bold tracking-tight mb-3 text-foreground">
+                {t.about.sectionTitle}
+              </h2>
+              <p className="text-muted-foreground text-sm sm:text-base leading-relaxed">
+                {t.about.sectionSubtitle}
+              </p>
+            </div>
+          </ScrollReveal>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {/* Mission */}
+            <ScrollReveal variant="up" delay={0} className="h-full">
+              <div className="h-full p-6 sm:p-7 rounded-2xl border border-border/80 glass-card bento-glow flex flex-col justify-between shadow-sm">
+                <div>
+                  <div className="w-12 h-12 rounded-xl bg-primary/10 text-primary flex items-center justify-center mb-5">
+                    <HeartHandshake className="w-6 h-6" />
+                  </div>
+                  <h3 className="text-lg font-bold mb-2 text-foreground">
+                    {t.about.missionTitle}
+                  </h3>
+                  <p className="text-muted-foreground text-xs sm:text-sm leading-relaxed">
+                    {t.about.missionDesc}
+                  </p>
+                </div>
+              </div>
+            </ScrollReveal>
+
+            {/* Privacy */}
+            <ScrollReveal variant="up" delay={120} className="h-full">
+              <div className="h-full p-6 sm:p-7 rounded-2xl border border-border/80 glass-card bento-glow flex flex-col justify-between shadow-sm">
+                <div>
+                  <div className="w-12 h-12 rounded-xl bg-primary/10 text-primary flex items-center justify-center mb-5">
+                    <Lock className="w-6 h-6" />
+                  </div>
+                  <h3 className="text-lg font-bold mb-2 text-foreground">
+                    {t.about.privacyTitle}
+                  </h3>
+                  <p className="text-muted-foreground text-xs sm:text-sm leading-relaxed">
+                    {t.about.privacyDesc}
+                  </p>
+                </div>
+              </div>
+            </ScrollReveal>
+
+            {/* Community */}
+            <ScrollReveal variant="up" delay={240} className="h-full">
+              <div className="h-full p-6 sm:p-7 rounded-2xl border border-border/80 glass-card bento-glow flex flex-col justify-between shadow-sm">
+                <div>
+                  <div className="w-12 h-12 rounded-xl bg-primary/10 text-primary flex items-center justify-center mb-5">
+                    <BookOpen className="w-6 h-6" />
+                  </div>
+                  <h3 className="text-lg font-bold mb-2 text-foreground">
+                    {t.about.communityTitle}
+                  </h3>
+                  <p className="text-muted-foreground text-xs sm:text-sm leading-relaxed">
+                    {t.about.communityDesc}
+                  </p>
+                </div>
+              </div>
+            </ScrollReveal>
+          </div>
+        </div>
+      </section>
+
+      {/* ── Get In Touch / Contact Section ── */}
+      <section id="contact" className="py-20 border-t border-border relative scroll-mt-16 bg-card/25">
+        <div className="container mx-auto px-4 max-w-5xl">
+          <ScrollReveal variant="up">
+            <div className="text-center max-w-2xl mx-auto mb-14">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 mb-3 rounded-full bg-primary/10 text-primary text-xs font-semibold uppercase tracking-wider">
+                <MessageSquare className="w-3.5 h-3.5" />
+                <span>{t.contact.sectionBadge}</span>
+              </div>
+              <h2 className="text-3xl sm:text-4xl font-bold tracking-tight mb-3 text-foreground">
+                {t.contact.sectionTitle}
+              </h2>
+              <p className="text-muted-foreground text-sm sm:text-base leading-relaxed">
+                {t.contact.sectionSubtitle}
+              </p>
+            </div>
+          </ScrollReveal>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {/* Direct Support */}
+            <ScrollReveal variant="up" delay={0} className="h-full">
+              <div className="h-full p-6 sm:p-7 rounded-2xl border border-border/80 glass-card bento-glow flex flex-col justify-between shadow-sm">
+                <div>
+                  <div className="w-12 h-12 rounded-xl bg-primary/10 text-primary flex items-center justify-center mb-5">
+                    <Mail className="w-6 h-6" />
+                  </div>
+                  <h3 className="text-lg font-bold mb-2 text-foreground">
+                    {t.contact.emailCardTitle}
+                  </h3>
+                  <p className="text-muted-foreground text-xs sm:text-sm leading-relaxed mb-6">
+                    {t.contact.emailCardDesc}
+                  </p>
+                </div>
+                <div className="pt-4 border-t border-border/50">
+                  <a
+                    href="mailto:support@signmate.app"
+                    className="inline-flex items-center gap-2 text-xs font-semibold text-primary hover:underline"
+                  >
+                    <span>support@signmate.app</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </a>
+                </div>
+              </div>
+            </ScrollReveal>
+
+            {/* Research & Healthcare */}
+            <ScrollReveal variant="up" delay={120} className="h-full">
+              <div className="h-full p-6 sm:p-7 rounded-2xl border border-border/80 glass-card bento-glow flex flex-col justify-between shadow-sm">
+                <div>
+                  <div className="w-12 h-12 rounded-xl bg-primary/10 text-primary flex items-center justify-center mb-5">
+                    <Building2 className="w-6 h-6" />
+                  </div>
+                  <h3 className="text-lg font-bold mb-2 text-foreground">
+                    {t.contact.partnershipCardTitle}
+                  </h3>
+                  <p className="text-muted-foreground text-xs sm:text-sm leading-relaxed mb-6">
+                    {t.contact.partnershipCardDesc}
+                  </p>
+                </div>
+                <div className="pt-4 border-t border-border/50">
+                  <a
+                    href="mailto:research@signmate.app"
+                    className="inline-flex items-center gap-2 text-xs font-semibold text-primary hover:underline"
+                  >
+                    <span>research@signmate.app</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </a>
+                </div>
+              </div>
+            </ScrollReveal>
+
+            {/* Deaf Community */}
+            <ScrollReveal variant="up" delay={240} className="h-full">
+              <div className="h-full p-6 sm:p-7 rounded-2xl border border-border/80 glass-card bento-glow flex flex-col justify-between shadow-sm">
+                <div>
+                  <div className="w-12 h-12 rounded-xl bg-primary/10 text-primary flex items-center justify-center mb-5">
+                    <Hand className="w-6 h-6" />
+                  </div>
+                  <h3 className="text-lg font-bold mb-2 text-foreground">
+                    {t.contact.communityCardTitle}
+                  </h3>
+                  <p className="text-muted-foreground text-xs sm:text-sm leading-relaxed mb-6">
+                    {t.contact.communityCardDesc}
+                  </p>
+                </div>
+                <div className="pt-4 border-t border-border/50">
+                  <a
+                    href="mailto:community@signmate.app"
+                    className="inline-flex items-center gap-2 text-xs font-semibold text-primary hover:underline"
+                  >
+                    <span>community@signmate.app</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </a>
+                </div>
               </div>
             </ScrollReveal>
           </div>
