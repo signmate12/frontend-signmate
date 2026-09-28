@@ -316,25 +316,109 @@ export default function DashboardPage() {
 
   if (!isAuthenticated) {
     return (
-      <div className="min-h-[calc(100vh-8rem)] flex items-center justify-center px-4 py-12">
-        <div className="w-full max-w-md text-center animate-in fade-in zoom-in-95 duration-200">
-          <Card className="border-border/80 bg-card/90 shadow-2xl rounded-3xl p-8 backdrop-blur-xl relative overflow-hidden">
-            <div className="w-16 h-16 rounded-2xl bg-primary/10 text-primary flex items-center justify-center mx-auto mb-6 shadow-sm border border-primary/20">
-              <Shield className="w-8 h-8" />
+      <div className="relative min-h-screen bg-[#070b13] text-slate-100 flex items-center justify-center overflow-hidden p-4">
+        {/* ── Background Dashboard Teaser (Blurred operational layout) ── */}
+        <div className="absolute inset-0 pointer-events-none select-none blur-[6px] opacity-25 scale-[0.99] flex flex-col md:flex-row overflow-hidden" aria-hidden="true">
+          {/* Simulated Left Sidebar */}
+          <div className="w-64 bg-[#0b0f19] border-r border-slate-800 p-6 space-y-6 shrink-0 hidden md:block">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-500 flex items-center justify-center text-white font-black">SM</div>
+              <div>
+                <span className="font-extrabold text-white text-base">SignMate <span className="text-[10px] bg-blue-500/20 text-blue-400 px-1 py-0.5 rounded">AI</span></span>
+                <p className="text-[10px] text-slate-400">Khmer Sign Studio</p>
+              </div>
             </div>
-            <h2 className="text-2xl font-bold tracking-tight text-foreground mb-2">
-              {t.dashboard.authRequiredTitle}
+            <div className="space-y-2 pt-4">
+              <div className="h-9 rounded-xl bg-blue-600/20 border border-blue-500/30 w-full" />
+              <div className="h-9 rounded-xl bg-slate-800/40 w-full" />
+              <div className="h-9 rounded-xl bg-slate-800/40 w-full" />
+              <div className="h-9 rounded-xl bg-slate-800/40 w-full" />
+            </div>
+          </div>
+          {/* Simulated Main Content */}
+          <div className="flex-1 p-6 space-y-6">
+            <div className="h-28 rounded-2xl bg-gradient-to-r from-blue-900/60 to-indigo-950/60 border border-blue-500/20 w-full" />
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <div className="h-24 rounded-2xl bg-slate-900/80 border border-slate-800" />
+              <div className="h-24 rounded-2xl bg-slate-900/80 border border-slate-800" />
+              <div className="h-24 rounded-2xl bg-slate-900/80 border border-slate-800" />
+              <div className="h-24 rounded-2xl bg-slate-900/80 border border-slate-800" />
+            </div>
+            <div className="h-44 rounded-2xl bg-slate-900/80 border border-slate-800" />
+          </div>
+        </div>
+
+        {/* Ambient Dark Gradient & Radial Spotlight Scrim */}
+        <div className="absolute inset-0 bg-radial from-emerald-500/10 via-black/75 to-[#070b13]/95 pointer-events-none" />
+        <div className="absolute inset-0 bg-[linear-gradient(to_right,#10b98108_1px,transparent_1px),linear-gradient(to_bottom,#10b98108_1px,transparent_1px)] bg-[size:32px_32px] pointer-events-none opacity-40" />
+
+        {/* ── Foreground Frosted Glass Unlock Card ── */}
+        <div className="relative z-10 w-full max-w-lg animate-in fade-in zoom-in-95 duration-300">
+          <Card className="border-slate-800/90 bg-slate-900/85 text-slate-100 shadow-2xl rounded-3xl p-7 sm:p-9 backdrop-blur-2xl relative overflow-hidden border border-white/10 shadow-emerald-500/5">
+            {/* Glowing Accent Ring with Dual Shield & Sparkles */}
+            <div className="relative w-20 h-20 mx-auto mb-6 flex items-center justify-center">
+              <div className="absolute inset-0 rounded-2xl bg-gradient-to-tr from-emerald-500/20 via-teal-500/10 to-transparent blur-md animate-pulse" />
+              <div className="relative w-16 h-16 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center shadow-lg shadow-emerald-500/10">
+                <Shield className="w-8 h-8" />
+              </div>
+              <div className="absolute -top-1 -right-1 w-6 h-6 rounded-full bg-primary/20 border border-primary/40 flex items-center justify-center text-primary">
+                <Sparkles className="w-3.5 h-3.5" />
+              </div>
+            </div>
+
+            <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white mb-2 text-center">
+              {language === "kh" ? "សូមចូលគណនីដើម្បីប្រើប្រាស់" : "Sign In Required to Access Dashboard"}
             </h2>
-            <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed mb-6">
-              {t.dashboard.authRequiredDesc}
+            <p className="text-xs sm:text-sm text-slate-400 leading-relaxed mb-6 text-center max-w-md mx-auto">
+              {language === "kh"
+                ? "សូមចូលគណនីដើម្បីចូលមើលប្រវត្តិបកប្រែកាយវិការ ស្ថិតិផ្ទាល់ខ្លួន វាក្យសព្ទសញ្ញា និងការគ្រប់គ្រងគណនី។"
+                : "Please sign in with your account to access your personal dashboard, communication history, saved signs, and profile."}
             </p>
+
+            {/* Feature Highlights Grid */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-7 text-left">
+              <div className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-800/50 border border-slate-700/50 text-xs text-slate-300">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
+                <span className="truncate">{language === "kh" ? "កាយវិការ AI ២១ ចំណុច" : "21-Landmark Gesture AI"}</span>
+              </div>
+              <div className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-800/50 border border-slate-700/50 text-xs text-slate-300">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
+                <span className="truncate">{language === "kh" ? "ប្រវត្តិបកប្រែផ្ទាល់ខ្លួន" : "Personal History & Stats"}</span>
+              </div>
+              <div className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-800/50 border border-slate-700/50 text-xs text-slate-300">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
+                <span className="truncate">{language === "kh" ? "វាក្យសព្ទសញ្ញា និងសំឡេង" : "Sign Glossary & TTS"}</span>
+              </div>
+              <div className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-800/50 border border-slate-700/50 text-xs text-slate-300">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
+                <span className="truncate">{language === "kh" ? "សុវត្ថិភាពឯកជនភាព ១០០%" : "100% Private On-Device"}</span>
+              </div>
+            </div>
+
+            {/* Action Buttons */}
             <div className="flex flex-col gap-3">
-              <Button onClick={() => login()} size="lg" className="h-12 rounded-xl bg-primary text-primary-foreground font-semibold shadow-lg shadow-primary/25">
-                {t.nav.signIn}
+              <Button
+                onClick={() => login()}
+                size="lg"
+                className="h-12 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold shadow-lg shadow-emerald-600/30 transition-all text-sm sm:text-base"
+              >
+                <span>{language === "kh" ? "ចូលគណនី (Sign In)" : "Sign In with Account"}</span>
+                <ArrowRight className="w-4 h-4 ml-2" />
               </Button>
-              <Button asChild variant="outline" size="lg" className="h-12 rounded-xl border-border hover:bg-secondary">
-                <Link href="/">{t.dashboard.returnHome}</Link>
+              <Button
+                asChild
+                variant="outline"
+                size="lg"
+                className="h-12 rounded-xl border-slate-700/80 bg-slate-800/40 hover:bg-slate-800 text-slate-200 hover:text-white transition-all text-sm sm:text-base"
+              >
+                <Link href="/">{language === "kh" ? "ត្រឡប់ទៅទំព័រដើម" : "Return to Home"}</Link>
               </Button>
+            </div>
+
+            {/* Trust Footer */}
+            <div className="mt-6 pt-4 border-t border-slate-800/80 flex items-center justify-center gap-2 text-[11px] text-slate-500">
+              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+              <span>{language === "kh" ? "ផ្ទៀងផ្ទាត់សុវត្ថិភាពដោយ Keycloak SSO & Google" : "Secured by Keycloak SSO & Google OAuth"}</span>
             </div>
           </Card>
         </div>
