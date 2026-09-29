@@ -599,9 +599,9 @@ export default function DashboardPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#050811] text-slate-100 flex flex-col md:flex-row antialiased selection:bg-emerald-500/20 selection:text-emerald-400 w-full">
-      {/* ── 1. Left Sidebar Navigation (Elevated UI) ── */}
-      <aside className="w-full md:w-64 lg:w-72 bg-[#080c16] border-r border-slate-800/80 flex flex-col justify-between shrink-0 p-4 md:p-5 md:min-h-screen">
+    <div className="h-screen w-full bg-[#050811] text-slate-100 flex flex-col md:flex-row overflow-hidden antialiased selection:bg-emerald-500/20 selection:text-emerald-400">
+      {/* ── 1. Left Sidebar Navigation (Pinned Viewport Height) ── */}
+      <aside className="w-full md:w-64 lg:w-72 bg-[#080c16] border-r border-slate-800/80 flex flex-col justify-between shrink-0 p-4 md:p-5 h-full overflow-y-auto">
         <div className="space-y-6">
           {/* Brand Logo & Studio Badge */}
           <Link
@@ -787,8 +787,8 @@ export default function DashboardPage() {
         </div>
       </aside>
 
-      {/* ── 2. Full-Width Main Content Workspace (w-full, NO max-w-7xl constraint) ── */}
-      <main className="flex-1 p-4 sm:p-6 lg:p-8 space-y-6 overflow-y-auto w-full">
+      {/* ── 2. Full-Width Main Content Workspace (Independently scrollable) ── */}
+      <main className="flex-1 h-full p-4 sm:p-6 lg:p-8 space-y-6 overflow-y-auto w-full">
         {/* Dynamic Top Workspace Header Bar */}
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-3 border-b border-slate-800/70">
           {/* Breadcrumb Path & Role Badge */}
@@ -1168,7 +1168,7 @@ export default function DashboardPage() {
               </Button>
             </div>
 
-            <div className="rounded-3xl border border-slate-800 bg-[#080c18] p-5 sm:p-6 space-y-5">
+            <div className="rounded-3xl border border-slate-800 bg-[#080c18] p-5 sm:p-6 space-y-5 max-w-5xl mx-auto w-full">
               <CameraPredictor
                 apiUrl={apiUrl}
                 accessToken={token || ""}
