@@ -41,6 +41,8 @@ import {
   Sliders,
   ChevronRight,
   FolderOpen,
+  Home,
+  ArrowLeft,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/app/auth-provider";
@@ -316,7 +318,7 @@ export default function DashboardPage() {
 
   if (!isAuthenticated) {
     return (
-      <div className="relative min-h-[calc(100vh-4rem)] bg-slate-50 dark:bg-[#070b13] text-slate-900 dark:text-slate-100 flex items-center justify-center overflow-hidden p-4 pt-12 pb-16 transition-colors duration-300">
+      <div className="relative min-h-screen bg-slate-50 dark:bg-[#070b13] text-slate-900 dark:text-slate-100 flex items-center justify-center overflow-hidden p-4 pt-12 pb-16 transition-colors duration-300">
         {/* ── Background Dashboard Teaser (Blurred operational layout) ── */}
         <div className="absolute inset-0 pointer-events-none select-none blur-[6px] opacity-25 scale-[0.99] flex flex-col md:flex-row overflow-hidden" aria-hidden="true">
           {/* Simulated Left Sidebar */}
@@ -439,11 +441,15 @@ export default function DashboardPage() {
   return (
     <div className="min-h-screen bg-[#070b13] text-slate-100 flex flex-col md:flex-row antialiased">
       {/* ── 1. Left Sidebar Navigation ── */}
-      <aside className="w-full md:w-64 lg:w-72 bg-[#0b0f19] border-r border-slate-800/80 flex flex-col justify-between shrink-0 p-4 md:p-6 md:min-h-[calc(100vh-4rem)]">
+      <aside className="w-full md:w-64 lg:w-72 bg-[#0b0f19] border-r border-slate-800/80 flex flex-col justify-between shrink-0 p-4 md:p-6 md:min-h-screen">
         <div className="space-y-6">
           {/* Brand Logo */}
-          <div className="flex items-center gap-3 px-2 py-1">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-500 flex items-center justify-center shadow-lg shadow-blue-500/20 text-white font-black text-lg">
+          <Link
+            href="/"
+            className="flex items-center gap-3 px-2 py-1 group hover:opacity-90 transition-all rounded-xl"
+            title={language === "kh" ? "ត្រឡប់ទៅទំព័រដើម" : "Back to Website"}
+          >
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-500 flex items-center justify-center shadow-lg shadow-blue-500/20 text-white font-black text-lg group-hover:scale-105 transition-transform">
               SM
             </div>
             <div>
@@ -455,10 +461,18 @@ export default function DashboardPage() {
               </span>
               <p className="text-[11px] text-slate-400">Khmer Sign Studio</p>
             </div>
-          </div>
+          </Link>
 
           {/* Nav Group */}
           <div className="space-y-1.5">
+            <Link
+              href="/"
+              className="w-full flex items-center gap-3 px-3.5 py-2 rounded-xl font-medium text-xs text-slate-400 hover:text-white hover:bg-slate-800/50 transition-all duration-150 mb-2 border border-slate-800/60"
+            >
+              <ArrowLeft className="w-3.5 h-3.5 text-slate-400" />
+              <span>{language === "kh" ? "ត្រឡប់ទៅទំព័រដើម" : "Back to Website"}</span>
+            </Link>
+
             <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 px-3 pb-1">
               Platform
             </p>

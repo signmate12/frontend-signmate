@@ -118,32 +118,14 @@ export function Navbar() {
   const roles: string[] = profile?.roles ?? user?.realm_access?.roles ?? [];
   const isAdmin = roles.includes("admin");
   const isResearcher = roles.includes("researcher");
-
   const closeMenu = () => setIsMobileMenuOpen(false);
 
+  // Do not render top navbar on dashboard route
+  if (pathname.startsWith("/dashboard")) {
+    return null;
+  }
+
   const navLinks = [
-    ...(isAuthenticated
-      ? [
-          {
-            id: "dashboard",
-            href: "/dashboard",
-            label: t.nav.dashboard,
-            icon: LayoutDashboard,
-            isActive: pathname === "/dashboard",
-            descEn: "User Activity & Metrics",
-            descKh: "សកម្មភាព និងទិន្នន័យ",
-          },
-          {
-            id: "translate",
-            href: "/translate",
-            label: t.nav.translate,
-            icon: Sparkles,
-            isActive: pathname === "/translate",
-            descEn: "Live Sign Translation",
-            descKh: "ការបកប្រែផ្ទាល់",
-          },
-        ]
-      : []),
     {
       id: "features",
       href: "/#features",
