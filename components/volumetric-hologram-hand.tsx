@@ -14,6 +14,29 @@ const FINGER_CHAINS: number[][] = [
   [0, 17, 18, 19, 20],   // Pinky
 ];
 
+// Palm polygon for filled palm shape (wrist → thumb base → finger MCPs → pinky base)
+const PALM_POLYGON = [0, 1, 2, 5, 9, 13, 17, 0];
+
+// Segment thickness profile (radius in px, scaled by zoom) — tapers from palm to fingertip
+// Index = position in finger chain (0=wrist→MCP, 1=MCP→PIP, 2=PIP→DIP, 3=DIP→Tip)
+const SEGMENT_RADIUS: number[][] = [
+  [12, 9, 7, 5],    // Thumb (slightly thinner)
+  [14, 11, 8, 6],   // Index
+  [14, 11, 8, 6],   // Middle
+  [13, 10, 7, 5.5], // Ring
+  [12, 9, 6.5, 5],  // Pinky (thinnest)
+];
+
+// Joint radius lookup: maps landmark index to appropriate knuckle size
+const getJointRadius = (idx: number): number => {
+  if (idx === 0) return 14;  // Wrist
+  if ([4, 8, 12, 16, 20].includes(idx)) return 5; // Fingertips
+  if ([1, 5, 9, 13, 17].includes(idx)) return 12; // MCP (knuckle base)
+  if ([2, 6, 10, 14, 18].includes(idx)) return 9;  // PIP
+  if ([3, 7, 11, 15, 19].includes(idx)) return 7;  // DIP
+  return 8;
+};
+
 interface Landmark {
   x: number;
   y: number;
@@ -463,56 +486,131 @@ export function VolumetricHologramHand({
         return { x: px, y: py, z: z2, perspective };
       });
 
-      // ── 3. Clean Skeletal Bones ──
+      // ── 3. Filled Palm Shape ──
       ctx.save();
-      FINGER_CHAINS.forEach((chain) => {
+      if (screenPoints.length >= 21) {
+        ctx.beginPath();
+        const firstPt = screenPoints[PALM_POLYGON[0]];
+        if (firstPt) ctx.moveTo(firstPt.x, firstPt.y);
+        for (let i = 1; i < PALM_POLYGON.length; i++) {
+          const pt = screenPoints[PALM_POLYGON[i]];
+          if (pt) ctx.lineTo(pt.x, pt.y);
+        }
+        ctx.closePath();
+
+        // Radial gradient fill for 3D depth on palm
+        const palmGrad = ctx.createRadialGradient(
+          centerX, centerY + 10, 10,
+          centerX, centerY + 10, 140 * currentZoomRef.current
+        );
+        palmGrad.addColorStop(0, activeTheme.beamColor(isDark, 0.32));
+        palmGrad.addColorStop(0.6, activeTheme.beamColor(isDark, 0.18));
+        palmGrad.addColorStop(1, activeTheme.beamColor(isDark, 0.08));
+        ctx.fillStyle = palmGrad;
+        ctx.fill();
+
+        // Subtle palm edge outline
+        ctx.strokeStyle = activeTheme.boneColor(isDark);
+        ctx.lineWidth = 1;
+        ctx.shadowColor = activeTheme.boneGlow(isDark);
+        ctx.shadowBlur = isDark ? 4 : 2;
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // ── 4. Thick Tapered Finger Capsule Segments ──
+      ctx.save();
+      const zoom = currentZoomRef.current;
+      FINGER_CHAINS.forEach((chain, chainIdx) => {
         for (let i = 0; i < chain.length - 1; i++) {
           const p1 = screenPoints[chain[i]];
           const p2 = screenPoints[chain[i + 1]];
           if (!p1 || !p2) continue;
 
-          // Soft outer glow
+          const dx = p2.x - p1.x;
+          const dy = p2.y - p1.y;
+          const len = Math.hypot(dx, dy);
+          if (len === 0) continue;
+
+          // Perpendicular normal for capsule shape
+          const nx = -dy / len;
+          const ny = dx / len;
+
+          // Tapered radius from thickness profile
+          const r1 = SEGMENT_RADIUS[chainIdx][i] * zoom;
+          const r2 = (SEGMENT_RADIUS[chainIdx][i + 1] !== undefined
+            ? SEGMENT_RADIUS[chainIdx][i + 1]
+            : SEGMENT_RADIUS[chainIdx][i] * 0.7) * zoom;
+
+          // Draw tapered capsule (pill shape)
           ctx.beginPath();
-          ctx.moveTo(p1.x, p1.y);
-          ctx.lineTo(p2.x, p2.y);
+          ctx.moveTo(p1.x + nx * r1, p1.y + ny * r1);
+          ctx.lineTo(p2.x + nx * r2, p2.y + ny * r2);
+          ctx.arc(p2.x, p2.y, r2, Math.atan2(ny, nx), Math.atan2(-ny, -nx), false);
+          ctx.lineTo(p1.x - nx * r1, p1.y - ny * r1);
+          ctx.arc(p1.x, p1.y, r1, Math.atan2(-ny, -nx), Math.atan2(ny, nx), false);
+          ctx.closePath();
+
+          // 3D cylindrical gradient — perpendicular to bone direction
+          const midX = (p1.x + p2.x) / 2;
+          const midY = (p1.y + p2.y) / 2;
+          const gradR = Math.max(r1, r2);
+          const segGrad = ctx.createLinearGradient(
+            midX - nx * gradR, midY - ny * gradR,
+            midX + nx * gradR, midY + ny * gradR
+          );
+          segGrad.addColorStop(0, activeTheme.beamColor(isDark, 0.08));
+          segGrad.addColorStop(0.3, activeTheme.beamColor(isDark, 0.28));
+          segGrad.addColorStop(0.5, activeTheme.beamColor(isDark, 0.35));
+          segGrad.addColorStop(0.7, activeTheme.beamColor(isDark, 0.28));
+          segGrad.addColorStop(1, activeTheme.beamColor(isDark, 0.08));
+          ctx.fillStyle = segGrad;
+          ctx.fill();
+
+          // Subtle edge glow outline
           ctx.strokeStyle = activeTheme.boneColor(isDark);
-          ctx.lineWidth = isDark ? 2.0 : 2.2;
+          ctx.lineWidth = isDark ? 1.0 : 1.2;
           ctx.shadowColor = activeTheme.boneGlow(isDark);
-          ctx.shadowBlur = isDark ? 8 : 4;
+          ctx.shadowBlur = isDark ? 5 : 3;
           ctx.stroke();
         }
       });
       ctx.restore();
 
-      // ── 4. Simple Joint Dots ──
+      // ── 5. Smooth Knuckle Joint Circles ──
       ctx.save();
       screenPoints.forEach((p, idx) => {
         const isFingertip = [4, 8, 12, 16, 20].includes(idx);
-        const isWrist = idx === 0;
-        const radius = (isFingertip ? 5 : isWrist ? 5.5 : 3) * currentZoomRef.current;
+        const radius = getJointRadius(idx) * zoom;
 
-        // Soft halo around joint
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, radius + 2, 0, Math.PI * 2);
-        ctx.fillStyle = isDark ? "rgba(52, 211, 153, 0.25)" : "rgba(5, 150, 105, 0.18)";
-        ctx.fill();
+        // Radial gradient for spherical 3D look
+        const jointGrad = ctx.createRadialGradient(
+          p.x - radius * 0.15, p.y - radius * 0.15, 0,
+          p.x, p.y, radius
+        );
+        jointGrad.addColorStop(0, activeTheme.beamColor(isDark, 0.45));
+        jointGrad.addColorStop(0.5, activeTheme.beamColor(isDark, 0.28));
+        jointGrad.addColorStop(1, activeTheme.beamColor(isDark, 0.1));
 
-        // Solid core dot
         ctx.beginPath();
         ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
-        ctx.fillStyle = activeTheme.jointCore(isDark, isFingertip);
-        ctx.shadowColor = activeTheme.boneGlow(isDark);
-        ctx.shadowBlur = isDark ? 10 : 5;
+        ctx.fillStyle = jointGrad;
         ctx.fill();
 
-        // Subtle pulse ring on fingertips only
+        // Joint edge ring
+        ctx.strokeStyle = activeTheme.boneColor(isDark);
+        ctx.lineWidth = 0.8;
+        ctx.shadowColor = activeTheme.boneGlow(isDark);
+        ctx.shadowBlur = isDark ? 4 : 2;
+        ctx.stroke();
+
+        // Bright highlight dot on fingertips
         if (isFingertip) {
-          const tipPulse = (Math.sin(t * 2.5 + idx) + 1) * 2.5 + radius;
           ctx.beginPath();
-          ctx.arc(p.x, p.y, tipPulse, 0, Math.PI * 2);
-          ctx.strokeStyle = activeTheme.laserStroke(isDark);
-          ctx.lineWidth = 0.8;
-          ctx.stroke();
+          ctx.arc(p.x, p.y, radius * 0.35, 0, Math.PI * 2);
+          ctx.fillStyle = activeTheme.jointCore(isDark, true);
+          ctx.shadowBlur = isDark ? 8 : 4;
+          ctx.fill();
         }
       });
       ctx.restore();
