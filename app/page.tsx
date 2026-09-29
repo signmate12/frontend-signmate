@@ -279,7 +279,7 @@ export default function LandingPage() {
                       />
 
                       {/* Detected Subtitle Pill with Instant Audio Player */}
-                      <div className="absolute bottom-2.5 left-2.5 right-2.5 bg-white/95 dark:bg-neutral-900/95 backdrop-blur-md p-2.5 sm:p-3 rounded-xl border border-slate-200/90 dark:border-white/10 text-slate-900 dark:text-white flex items-center justify-between shadow-lg">
+                      <div className="absolute bottom-2.5 left-2.5 right-2.5 z-30 bg-white/95 dark:bg-neutral-900/95 backdrop-blur-md p-2.5 sm:p-3 rounded-xl border border-slate-200/90 dark:border-white/10 text-slate-900 dark:text-white flex items-center justify-between shadow-lg">
                         <div className="min-w-0 pr-2">
                           <div className="text-[9px] text-emerald-600 dark:text-emerald-400 font-semibold uppercase tracking-wider mb-0.5 truncate">
                             {language === "kh" ? "កាយវិការដែលស្គាល់" : "Live Recognized Sign"}
@@ -1034,7 +1034,7 @@ export default function LandingPage() {
               <div className="absolute inset-0 pointer-events-none opacity-20 bg-[linear-gradient(rgba(16,185,129,0.25)_1px,transparent_1px)] bg-[size:100%_4px]" />
 
               {/* Subtitle floating pill */}
-              <div className="absolute bottom-4 left-4 right-4 bg-white/95 dark:bg-neutral-900/95 backdrop-blur-md p-4 rounded-xl border border-slate-200/90 dark:border-white/10 text-slate-900 dark:text-white flex items-center justify-between shadow-2xl">
+              <div className="absolute bottom-4 left-4 right-4 z-30 bg-white/95 dark:bg-neutral-900/95 backdrop-blur-md p-4 rounded-xl border border-slate-200/90 dark:border-white/10 text-slate-900 dark:text-white flex items-center justify-between shadow-2xl">
                 <div>
                   <div className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold uppercase tracking-wider mb-0.5">
                     {language === "kh" ? "កាយវិការដែលស្គាល់ផ្ទាល់" : "Live Recognized Gesture"}

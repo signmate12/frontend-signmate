@@ -403,7 +403,7 @@ export function VolumetricHologramHand({
       const width = canvas.width;
       const height = canvas.height;
       const centerX = width / 2;
-      const centerY = height / 2 - 10;
+      const centerY = height / 2 - 28;
 
       // ── 1. Clean Background with Subtle Radial Glow ──
       const [c1, c2, c3] = activeTheme.ambientGrad(isDark);
@@ -481,7 +481,7 @@ export function VolumetricHologramHand({
         const perspective = focalLength / (focalLength + z2);
 
         const px = x1 * scale * perspective + centerX;
-        const py = y2 * scale * perspective + centerY + 10;
+        const py = y2 * scale * perspective + centerY;
 
         return { x: px, y: py, z: z2, perspective };
       });
@@ -500,8 +500,8 @@ export function VolumetricHologramHand({
 
         // Radial gradient fill for 3D depth on palm
         const palmGrad = ctx.createRadialGradient(
-          centerX, centerY + 10, 10,
-          centerX, centerY + 10, 140 * currentZoomRef.current
+          centerX, centerY, 10,
+          centerX, centerY, 140 * currentZoomRef.current
         );
         palmGrad.addColorStop(0, activeTheme.beamColor(isDark, 0.32));
         palmGrad.addColorStop(0.6, activeTheme.beamColor(isDark, 0.18));
