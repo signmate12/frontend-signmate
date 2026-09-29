@@ -5,7 +5,7 @@ import datasetLandmarksRaw from "@/lib/dataset_landmarks.json";
 import { useTheme } from "@/components/theme-provider";
 import { RotateCcw, ZoomIn } from "lucide-react";
 
-// MediaPipe 21 hand landmark connections
+// MediaPipe 21 hand landmark connections — finger chains
 const FINGER_CHAINS: number[][] = [
   [0, 1, 2, 3, 4],       // Thumb
   [0, 5, 6, 7, 8],       // Index
@@ -13,8 +13,6 @@ const FINGER_CHAINS: number[][] = [
   [0, 13, 14, 15, 16],   // Ring
   [0, 17, 18, 19, 20],   // Pinky
 ];
-
-const PALM_POLYGON = [0, 1, 2, 5, 9, 13, 17, 0];
 
 interface Landmark {
   x: number;
@@ -27,16 +25,6 @@ interface VolumetricHologramHandProps {
   signKhmer?: string;
   signEnglish?: string;
   className?: string;
-}
-
-interface Particle {
-  angle: number;
-  radius: number;
-  baseRadius: number;
-  speed: number;
-  alpha: number;
-  size: number;
-  pulseOffset: number;
 }
 
 // ── Anatomically Normalized Sign Templates Anchored at (0.50, 0.86, 0.00) ──
@@ -247,7 +235,7 @@ export function VolumetricHologramHand({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const { isDark } = useTheme();
 
-  // Hologram Color Frequency State
+  // Hologram Color Theme State
   const [holoTheme, setHoloTheme] = useState<HologramTheme>("emerald");
   const activeTheme = THEME_CONFIGS[holoTheme];
 
@@ -272,7 +260,6 @@ export function VolumetricHologramHand({
   const currentZoomRef = useRef(1.0);
   const scrollParallaxRef = useRef(0);
   const targetParallaxRef = useRef(0);
-  const scrollBurstVelocityRef = useRef(0);
 
   // Drag orbit tracking
   const isDraggingRef = useRef(false);
@@ -305,7 +292,6 @@ export function VolumetricHologramHand({
     const zoomDelta = e.deltaY * -0.0012;
     targetZoomRef.current = Math.min(1.45, Math.max(0.68, targetZoomRef.current + zoomDelta));
     targetYawRef.current += e.deltaY * 0.0012;
-    scrollBurstVelocityRef.current += Math.min(3.0, Math.abs(e.deltaY) * 0.03);
   }, []);
 
   // Mouse drag orbit handlers
@@ -357,36 +343,7 @@ export function VolumetricHologramHand({
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
-  // Procedural Particles (Fibonacci spiral dot matrix)
-  const dotMatrix = useRef(
-    Array.from({ length: 120 }, (_, i) => {
-      const phi = (1 + Math.sqrt(5)) / 2;
-      const theta = 2 * Math.PI * i * phi;
-      const r = Math.sqrt((i + 1) / 120) * 220;
-      return {
-        x: Math.cos(theta) * r,
-        y: Math.sin(theta) * r * 0.65,
-        baseAlpha: 0.15 + (1 - r / 220) * 0.45,
-        size: 1.2 + (1 - r / 220) * 1.5,
-        phase: Math.random() * Math.PI * 2,
-      };
-    })
-  ).current;
-
-  // Rising photons
-  const risingParticles = useRef<Particle[]>(
-    Array.from({ length: 42 }, () => ({
-      angle: Math.random() * Math.PI * 2,
-      radius: Math.random() * 55,
-      baseRadius: 20 + Math.random() * 45,
-      speed: 0.6 + Math.random() * 0.8,
-      alpha: 0.35 + Math.random() * 0.55,
-      size: 1.5 + Math.random() * 2.2,
-      pulseOffset: Math.random() * Math.PI * 2,
-    }))
-  ).current;
-
-  // Main 60 FPS Procedural Canvas Render Loop
+  // ── Main 60 FPS Clean Canvas Render Loop ──
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -404,7 +361,6 @@ export function VolumetricHologramHand({
       currentPitchRef.current += (targetPitchRef.current - currentPitchRef.current) * 0.1;
       currentZoomRef.current += (targetZoomRef.current - currentZoomRef.current) * 0.09;
       scrollParallaxRef.current += (targetParallaxRef.current - scrollParallaxRef.current) * 0.08;
-      scrollBurstVelocityRef.current *= 0.92;
 
       // Update HUD stats once every 8 frames
       if (frameCount % 8 === 0) {
@@ -426,58 +382,31 @@ export function VolumetricHologramHand({
       const centerX = width / 2;
       const centerY = height / 2 - 10;
 
-      // ── 1. Theme-Aware Solid Base & Ambient Lighting ──
+      // ── 1. Clean Background with Subtle Radial Glow ──
       const [c1, c2, c3] = activeTheme.ambientGrad(isDark);
       if (isDark) {
         ctx.fillStyle = "#030712";
         ctx.fillRect(0, 0, width, height);
-
-        const bgRadial = ctx.createRadialGradient(
-          centerX,
-          centerY + 20,
-          30,
-          centerX,
-          centerY + 20,
-          320
-        );
-        bgRadial.addColorStop(0, c1);
-        bgRadial.addColorStop(0.5, c2);
-        bgRadial.addColorStop(1, c3);
-        ctx.fillStyle = bgRadial;
-        ctx.fillRect(0, 0, width, height);
       } else {
         ctx.fillStyle = "#f8fafc";
         ctx.fillRect(0, 0, width, height);
-
-        const bgRadial = ctx.createRadialGradient(
-          centerX,
-          centerY + 20,
-          30,
-          centerX,
-          centerY + 20,
-          320
-        );
-        bgRadial.addColorStop(0, c1);
-        bgRadial.addColorStop(0.5, c2);
-        bgRadial.addColorStop(1, c3);
-        ctx.fillStyle = bgRadial;
-        ctx.fillRect(0, 0, width, height);
       }
 
-      // ── 2. Shimmering Dot-Matrix Halo Disk ──
-      ctx.save();
-      ctx.translate(centerX, centerY - 15);
-      dotMatrix.forEach((dot) => {
-        const shimmer = Math.sin(t * 2 + dot.phase) * 0.2;
-        const currentAlpha = Math.max(0, dot.baseAlpha + shimmer);
-        ctx.fillStyle = activeTheme.dotColor(isDark, currentAlpha);
-        ctx.beginPath();
-        ctx.arc(dot.x * currentZoomRef.current, dot.y * currentZoomRef.current, dot.size, 0, Math.PI * 2);
-        ctx.fill();
-      });
-      ctx.restore();
+      const bgRadial = ctx.createRadialGradient(
+        centerX,
+        centerY + 20,
+        20,
+        centerX,
+        centerY + 20,
+        280
+      );
+      bgRadial.addColorStop(0, c1);
+      bgRadial.addColorStop(0.5, c2);
+      bgRadial.addColorStop(1, c3);
+      ctx.fillStyle = bgRadial;
+      ctx.fillRect(0, 0, width, height);
 
-      // ── 3. Smooth Landmark Physics & 3D Tilt ──
+      // ── 2. Smooth Landmark Physics & 3D Tilt ──
       const curr = currentPointsRef.current;
       if (curr.length !== targetLandmarks.length) {
         currentPointsRef.current = targetLandmarks.map((p) => ({ ...p }));
@@ -534,169 +463,7 @@ export function VolumetricHologramHand({
         return { x: px, y: py, z: z2, perspective };
       });
 
-      // ── 4. Wrist Projector Emitter Cylinder ──
-      const wristPoint = screenPoints[0];
-      const emitterX = wristPoint ? wristPoint.x : centerX;
-      const emitterY = wristPoint ? Math.min(wristPoint.y + 40, height - 45) : height - 55;
-      const cylinderRadiusX = 54 * currentZoomRef.current;
-      const cylinderRadiusY = 16 * currentZoomRef.current;
-      const cylinderHeight = 65 * currentZoomRef.current;
-
-      ctx.save();
-      const cylGrad = ctx.createLinearGradient(
-        emitterX - cylinderRadiusX,
-        emitterY,
-        emitterX + cylinderRadiusX,
-        emitterY
-      );
-
-      if (isDark) {
-        cylGrad.addColorStop(0, "rgba(5, 150, 105, 0.08)");
-        cylGrad.addColorStop(0.2, "rgba(16, 185, 129, 0.3)");
-        cylGrad.addColorStop(0.5, "rgba(52, 211, 153, 0.45)");
-        cylGrad.addColorStop(0.8, "rgba(16, 185, 129, 0.3)");
-        cylGrad.addColorStop(1, "rgba(5, 150, 105, 0.08)");
-      } else {
-        cylGrad.addColorStop(0, "rgba(5, 150, 105, 0.05)");
-        cylGrad.addColorStop(0.2, "rgba(16, 185, 129, 0.22)");
-        cylGrad.addColorStop(0.5, "rgba(5, 150, 105, 0.35)");
-        cylGrad.addColorStop(0.8, "rgba(16, 185, 129, 0.22)");
-        cylGrad.addColorStop(1, "rgba(5, 150, 105, 0.05)");
-      }
-
-      ctx.beginPath();
-      ctx.moveTo(emitterX - cylinderRadiusX, emitterY);
-      ctx.lineTo(emitterX - cylinderRadiusX, emitterY + cylinderHeight);
-      ctx.ellipse(
-        emitterX,
-        emitterY + cylinderHeight,
-        cylinderRadiusX,
-        cylinderRadiusY,
-        0,
-        Math.PI,
-        0,
-        true
-      );
-      ctx.lineTo(emitterX + cylinderRadiusX, emitterY);
-      ctx.ellipse(
-        emitterX,
-        emitterY,
-        cylinderRadiusX,
-        cylinderRadiusY,
-        0,
-        0,
-        Math.PI,
-        false
-      );
-      ctx.fillStyle = cylGrad;
-      ctx.fill();
-
-      // Rim rings
-      ctx.strokeStyle = activeTheme.laserStroke(isDark);
-      ctx.lineWidth = isDark ? 2 : 2.2;
-      ctx.beginPath();
-      ctx.ellipse(emitterX, emitterY, cylinderRadiusX, cylinderRadiusY, 0, 0, Math.PI * 2);
-      ctx.stroke();
-
-      ctx.strokeStyle = activeTheme.laserStroke(isDark);
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.ellipse(emitterX, emitterY + 18, cylinderRadiusX * 0.98, cylinderRadiusY * 0.98, 0, 0, Math.PI * 2);
-      ctx.stroke();
-
-      // Pulsing energy beam ring
-      const pulseRingProgress = (t * 0.8) % 1;
-      const pulseRingY = emitterY - pulseRingProgress * 60;
-      const pulseRingAlpha = (1 - pulseRingProgress) * 0.55;
-      const pulseRingRX = cylinderRadiusX * (1 - pulseRingProgress * 0.25);
-      const pulseRingRY = cylinderRadiusY * (1 - pulseRingProgress * 0.25);
-      ctx.strokeStyle = activeTheme.beamColor(isDark, pulseRingAlpha);
-      ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      ctx.ellipse(emitterX, pulseRingY, pulseRingRX, pulseRingRY, 0, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-
-      // ── 5. Rising Photons Beam (Accelerates on scroll) ──
-      ctx.save();
-      const speedMultiplier = 1 + scrollBurstVelocityRef.current;
-      risingParticles.forEach((p, idx) => {
-        const py = emitterY - ((t * 40 * p.speed * speedMultiplier + idx * 8) % 240);
-        const px = emitterX + Math.sin(t * p.speed + p.pulseOffset) * p.baseRadius * 0.8 * currentZoomRef.current;
-        const progress = Math.max(0, 1 - (emitterY - py) / 240);
-
-        ctx.fillStyle = activeTheme.beamColor(isDark, p.alpha * progress);
-        ctx.beginPath();
-        ctx.arc(px, py, p.size * (isDark ? 1 : 1.2), 0, Math.PI * 2);
-        ctx.fill();
-      });
-      ctx.restore();
-
-      // ── 6. Translucent Volumetric Hand Capsules ──
-      ctx.save();
-      // Palm Webbing Polygon
-      if (screenPoints.length >= 21) {
-        ctx.beginPath();
-        const firstPt = screenPoints[PALM_POLYGON[0]];
-        if (firstPt) ctx.moveTo(firstPt.x, firstPt.y);
-        for (let i = 1; i < PALM_POLYGON.length; i++) {
-          const pt = screenPoints[PALM_POLYGON[i]];
-          if (pt) ctx.lineTo(pt.x, pt.y);
-        }
-        ctx.closePath();
-        ctx.fillStyle = isDark ? "rgba(16, 185, 129, 0.12)" : "rgba(5, 150, 105, 0.14)";
-        ctx.fill();
-        ctx.strokeStyle = isDark ? "rgba(52, 211, 153, 0.35)" : "rgba(4, 120, 87, 0.65)";
-        ctx.lineWidth = isDark ? 1.2 : 1.5;
-        ctx.stroke();
-      }
-
-      // Volumetric finger segments
-      FINGER_CHAINS.forEach((chain) => {
-        for (let i = 0; i < chain.length - 1; i++) {
-          const p1 = screenPoints[chain[i]];
-          const p2 = screenPoints[chain[i + 1]];
-          if (!p1 || !p2) continue;
-
-          const dx = p2.x - p1.x;
-          const dy = p2.y - p1.y;
-          const len = Math.hypot(dx, dy);
-          if (len === 0) continue;
-
-          const nx = -dy / len;
-          const ny = dx / len;
-          const baseR = Math.max(4.5, 13 - i * 2.2) * currentZoomRef.current;
-          const tipR = Math.max(3.2, 10 - i * 2.2) * currentZoomRef.current;
-
-          ctx.beginPath();
-          ctx.moveTo(p1.x + nx * baseR, p1.y + ny * baseR);
-          ctx.lineTo(p2.x + nx * tipR, p2.y + ny * tipR);
-          ctx.arc(p2.x, p2.y, tipR, Math.atan2(ny, nx), Math.atan2(-ny, -nx), false);
-          ctx.lineTo(p1.x - nx * baseR, p1.y - ny * baseR);
-          ctx.arc(p1.x, p1.y, baseR, Math.atan2(-ny, -nx), Math.atan2(ny, nx), false);
-          ctx.closePath();
-
-          const segGrad = ctx.createLinearGradient(p1.x, p1.y, p2.x, p2.y);
-          if (isDark) {
-            segGrad.addColorStop(0, "rgba(16, 185, 129, 0.22)");
-            segGrad.addColorStop(0.5, "rgba(52, 211, 153, 0.32)");
-            segGrad.addColorStop(1, "rgba(16, 185, 129, 0.18)");
-          } else {
-            segGrad.addColorStop(0, "rgba(5, 150, 105, 0.22)");
-            segGrad.addColorStop(0.5, "rgba(16, 185, 129, 0.32)");
-            segGrad.addColorStop(1, "rgba(4, 120, 87, 0.22)");
-          }
-          ctx.fillStyle = segGrad;
-          ctx.fill();
-
-          ctx.strokeStyle = activeTheme.boneColor(isDark);
-          ctx.lineWidth = isDark ? 1.2 : 1.6;
-          ctx.stroke();
-        }
-      });
-      ctx.restore();
-
-      // ── 7. Glowing Skeletal Core & Knuckle Nodes ──
+      // ── 3. Clean Skeletal Bones ──
       ctx.save();
       FINGER_CHAINS.forEach((chain) => {
         for (let i = 0; i < chain.length - 1; i++) {
@@ -704,69 +471,50 @@ export function VolumetricHologramHand({
           const p2 = screenPoints[chain[i + 1]];
           if (!p1 || !p2) continue;
 
+          // Soft outer glow
           ctx.beginPath();
           ctx.moveTo(p1.x, p1.y);
           ctx.lineTo(p2.x, p2.y);
           ctx.strokeStyle = activeTheme.boneColor(isDark);
           ctx.lineWidth = isDark ? 2.0 : 2.2;
           ctx.shadowColor = activeTheme.boneGlow(isDark);
-          ctx.shadowBlur = isDark ? 10 : 6;
-          ctx.stroke();
-        }
-      });
-
-      // Joint spheres
-      screenPoints.forEach((p, idx) => {
-        const isFingertip = [4, 8, 12, 16, 20].includes(idx);
-        const isWrist = idx === 0;
-        const radius = (isFingertip ? 5.2 : isWrist ? 6.5 : 3.5) * currentZoomRef.current;
-
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, radius + 2, 0, Math.PI * 2);
-        ctx.fillStyle = isDark ? "rgba(52, 211, 153, 0.35)" : "rgba(5, 150, 105, 0.25)";
-        ctx.fill();
-
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
-        ctx.fillStyle = activeTheme.jointCore(isDark, isFingertip);
-        ctx.shadowColor = activeTheme.boneGlow(isDark);
-        ctx.shadowBlur = isDark ? 12 : 6;
-        ctx.fill();
-
-        if (isFingertip) {
-          const tipPulse = (Math.sin(t * 3.2 + idx) + 1) * 3 + radius;
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, tipPulse, 0, Math.PI * 2);
-          ctx.strokeStyle = activeTheme.laserStroke(isDark);
-          ctx.lineWidth = 1.2;
+          ctx.shadowBlur = isDark ? 8 : 4;
           ctx.stroke();
         }
       });
       ctx.restore();
 
-      // ── 8. Sleek Vertical Laser Scanwave ──
+      // ── 4. Simple Joint Dots ──
       ctx.save();
-      const laserScanRange = 260;
-      const laserY = centerY - 130 + ((t * 70) % laserScanRange);
-      const scanWidth = 160 * currentZoomRef.current;
+      screenPoints.forEach((p, idx) => {
+        const isFingertip = [4, 8, 12, 16, 20].includes(idx);
+        const isWrist = idx === 0;
+        const radius = (isFingertip ? 5 : isWrist ? 5.5 : 3) * currentZoomRef.current;
 
-      // Laser beam line
-      ctx.beginPath();
-      ctx.moveTo(centerX - scanWidth, laserY);
-      ctx.lineTo(centerX + scanWidth, laserY);
-      ctx.strokeStyle = activeTheme.laserStroke(isDark);
-      ctx.lineWidth = 1.5;
-      ctx.shadowColor = activeTheme.boneGlow(isDark);
-      ctx.shadowBlur = isDark ? 8 : 4;
-      ctx.stroke();
+        // Soft halo around joint
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, radius + 2, 0, Math.PI * 2);
+        ctx.fillStyle = isDark ? "rgba(52, 211, 153, 0.25)" : "rgba(5, 150, 105, 0.18)";
+        ctx.fill();
 
-      // Soft micro-glow aura around the line
-      const laserAura = ctx.createLinearGradient(0, laserY - 8, 0, laserY + 8);
-      laserAura.addColorStop(0, "rgba(52, 211, 153, 0)");
-      laserAura.addColorStop(0.5, isDark ? "rgba(52, 211, 153, 0.08)" : "rgba(16, 185, 129, 0.05)");
-      laserAura.addColorStop(1, "rgba(52, 211, 153, 0)");
-      ctx.fillStyle = laserAura;
-      ctx.fillRect(centerX - scanWidth, laserY - 8, scanWidth * 2, 16);
+        // Solid core dot
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
+        ctx.fillStyle = activeTheme.jointCore(isDark, isFingertip);
+        ctx.shadowColor = activeTheme.boneGlow(isDark);
+        ctx.shadowBlur = isDark ? 10 : 5;
+        ctx.fill();
+
+        // Subtle pulse ring on fingertips only
+        if (isFingertip) {
+          const tipPulse = (Math.sin(t * 2.5 + idx) + 1) * 2.5 + radius;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, tipPulse, 0, Math.PI * 2);
+          ctx.strokeStyle = activeTheme.laserStroke(isDark);
+          ctx.lineWidth = 0.8;
+          ctx.stroke();
+        }
+      });
       ctx.restore();
 
       animId = requestAnimationFrame(render);
@@ -790,7 +538,7 @@ export function VolumetricHologramHand({
       } ${className}`}
       title="Mouse Wheel: Zoom in/out | Click & Drag: Rotate 360° | Double Click: Reset"
     >
-      {/* 60 FPS Procedural 3D Canvas */}
+      {/* Clean 60 FPS Procedural 3D Canvas */}
       <canvas
         ref={canvasRef}
         width={680}
@@ -798,23 +546,7 @@ export function VolumetricHologramHand({
         className="relative z-10 w-full h-full object-contain pointer-events-none"
       />
 
-      {/* Cyber Grid background matrix */}
-      <div
-        className={`absolute inset-0 pointer-events-none ${
-          isDark
-            ? "bg-[linear-gradient(to_right,#05966910_1px,transparent_1px),linear-gradient(to_bottom,#05966910_1px,transparent_1px)]"
-            : "bg-[linear-gradient(to_right,#0596690a_1px,transparent_1px),linear-gradient(to_bottom,#0596690a_1px,transparent_1px)]"
-        } bg-[size:24px_24px]`}
-      />
-
-      {/* Cyber Scanlines Overlay */}
-      <div
-        className={`absolute inset-0 pointer-events-none ${
-          isDark ? "opacity-20 bg-[linear-gradient(rgba(52,211,153,0.3)_1px,transparent_1px)]" : "opacity-10 bg-[linear-gradient(rgba(5,150,105,0.2)_1px,transparent_1px)]"
-        } bg-[size:100%_4px]`}
-      />
-
-      {/* Top-Left Cyber Status Badge */}
+      {/* Top-Left Status Badge — shows current sign */}
       <div
         className={`absolute top-3 left-3 z-20 pointer-events-none flex items-center gap-1.5 px-2.5 py-1 rounded-full border backdrop-blur-md transition-colors ${
           isDark
@@ -824,13 +556,13 @@ export function VolumetricHologramHand({
       >
         <span className={`w-1.5 h-1.5 rounded-full ${activeTheme.accentDot} animate-pulse`} />
         <span className="font-mono text-[9px] font-bold tracking-widest uppercase">
-          HOLO-PROJECTION 3D
+          SIGN: {signEnglish.toUpperCase()}
         </span>
       </div>
 
-      {/* Top-Right Telemetry Data with Dynamic Scroll Readout & Recenter */}
+      {/* Top-Right Telemetry Data with Theme Switcher & Recenter */}
       <div className="absolute top-3 right-3 z-20 flex items-center gap-1.5">
-        {/* Hologram Frequency / Color Preset Switcher */}
+        {/* Hologram Color Theme Switcher */}
         <button
           onClick={cycleTheme}
           className={`px-2 py-1 rounded-md border flex items-center gap-1.5 transition-all cursor-pointer ${
@@ -838,7 +570,7 @@ export function VolumetricHologramHand({
               ? "bg-black/60 hover:bg-black/80 border-slate-700 text-slate-200 hover:text-white"
               : "bg-white/85 hover:bg-white border-slate-200 text-slate-700 hover:text-slate-900 shadow-xs"
           }`}
-          title="Switch Hologram Color Frequency (Emerald / Cyan / Amber / Violet)"
+          title="Switch Hologram Color (Emerald / Cyan / Amber / Violet)"
         >
           <span className={`w-2 h-2 rounded-full ${activeTheme.accentDot}`} />
           <span className="font-mono text-[9px] font-bold uppercase hidden sm:inline">
