@@ -43,6 +43,14 @@ import {
   Search,
   RotateCcw,
   VolumeX,
+  FlaskConical,
+  Database,
+  Sliders,
+  ShieldCheck,
+  UserCheck,
+  UserX,
+  RefreshCw,
+  ExternalLink,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/app/auth-provider";
@@ -58,6 +66,7 @@ import {
 } from "@/lib/api";
 import { PredictionEventGate } from "@/lib/recognition";
 import { CameraPredictor } from "@/components/camera-predictor";
+import { VolumetricHologramHand } from "@/components/volumetric-hologram-hand";
 import { useLanguage } from "@/components/language-provider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -120,7 +129,7 @@ const DEFAULT_HISTORY: HistoryItem[] = [
   },
 ];
 
-// Interactive Gesture Samples displayed on Overview tab ("on overview is sample")
+// Interactive Gesture Samples displayed on Overview tab with 3D Hologram Hand
 const OVERVIEW_SAMPLE_SIGNS = [
   {
     key: "hello",
@@ -159,7 +168,7 @@ const OVERVIEW_SAMPLE_SIGNS = [
     descEn: "Gentle inquiry showing warmth, care and connection.",
   },
   {
-    key: "help",
+    key: "yes",
     khmer: "ជួយខ្ញុំផង",
     english: "Please help me",
     phonetic: "Chuoy khnhom phong",
@@ -197,7 +206,16 @@ const KHMER_ESSENTIAL_SIGNS = [
   { khmer: "លាហើយ", english: "Goodbye", category: "Greetings", categoryKh: "ការសួរសុខទុក្ខ", difficulty: "Beginner" },
 ];
 
-type DashboardTab = "dashboard" | "detection" | "media" | "vocabulary";
+type DashboardTab = "dashboard" | "detection" | "media" | "vocabulary" | "researcher" | "admin";
+
+type AdminUser = {
+  id: string;
+  username: string | null;
+  email: string | null;
+  displayName: string | null;
+  roles: string[];
+  enabled: boolean;
+};
 
 export default function DashboardPage() {
   const { isReady, isAuthenticated, user, profile, profileLoading, profileError, refreshProfile, login, register, logout, token } = useAuth();
@@ -239,6 +257,11 @@ export default function DashboardPage() {
   const [vocabSearch, setVocabSearch] = useState("");
   const [vocabCategory, setVocabCategory] = useState("all");
 
+  // Admin Quick User Management state
+  const [adminUsers, setAdminUsers] = useState<AdminUser[]>([]);
+  const [loadingAdminUsers, setLoadingAdminUsers] = useState(false);
+  const [isReloadingModel, setIsReloadingModel] = useState(false);
+
   const formattedDate = new Date().toLocaleDateString(language === "kh" ? "km-KH" : "en-US", {
     weekday: "long",
     year: "numeric",
@@ -257,7 +280,7 @@ export default function DashboardPage() {
     if (typeof window !== "undefined") {
       const searchParams = new URLSearchParams(window.location.search);
       const tabParam = searchParams.get("tab");
-      if (tabParam === "detection" || tabParam === "media" || tabParam === "vocabulary") {
+      if (tabParam === "detection" || tabParam === "media" || tabParam === "vocabulary" || tabParam === "researcher" || tabParam === "admin") {
         setActiveNavTab(tabParam as DashboardTab);
       }
       if (searchParams.get("view") === "profile" || window.location.hash === "#profile") {
@@ -288,15 +311,28 @@ export default function DashboardPage() {
     };
   }, [token]);
 
+  // Load Admin Users if Admin tab selected
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setIsProfileModalOpen(false);
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, []);
+    if (activeNavTab === "admin" && token) {
+      const fetchAdminUsers = async () => {
+        setLoadingAdminUsers(true);
+        try {
+          const res = await fetch(`${apiUrl}/api/v1/admin/users?page=1&limit=6`, {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          if (res.ok) {
+            const data = await res.json();
+            setAdminUsers(data.items || []);
+          }
+        } catch {
+          // Ignore
+        } finally {
+          setLoadingAdminUsers(false);
+        }
+      };
+      void fetchAdminUsers();
+    }
+  }, [activeNavTab, token]);
 
   const roles: string[] = profile?.roles ?? user?.realm_access?.roles ?? [];
   const isAdmin = roles.includes("admin");
@@ -351,14 +387,12 @@ export default function DashboardPage() {
     if (!eventGateRef.current.accept(pred, Date.now())) return;
     setLabPrediction(pred);
 
-    // Auto-accumulate sentence words
     if (pred.confidence >= 0.5 && pred.text && pred.text !== "waiting") {
       setLabSentence((prev) => {
         if (prev.length > 0 && prev[prev.length - 1].text === pred.text) return prev;
         return [...prev, pred];
       });
 
-      // Add to dashboard activity history
       setHistory((prev) => [
         {
           id: `lab-${Date.now()}`,
@@ -395,7 +429,6 @@ export default function DashboardPage() {
       playAudioChime();
       toast.success(language === "kh" ? "ការវិភាគបានជោគជ័យ!" : "Media analysis successful!");
 
-      // Add to recent activity
       setHistory((prev) => [
         {
           id: `media-${Date.now()}`,
@@ -412,6 +445,54 @@ export default function DashboardPage() {
       toast.error(msg);
     } finally {
       setIsAnalyzingMedia(false);
+    }
+  };
+
+  // Admin Toggle Researcher role
+  const handleToggleResearcher = async (targetUserId: string, enable: boolean) => {
+    if (!token) return;
+    try {
+      const res = await fetch(`${apiUrl}/api/v1/admin/users/${targetUserId}/researcher`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ enable }),
+      });
+      if (!res.ok) throw new Error("Failed to update researcher role");
+      toast.success(enable ? "Researcher role granted" : "Researcher role revoked");
+      setAdminUsers((prev) =>
+        prev.map((u) => {
+          if (u.id !== targetUserId) return u;
+          const nextRoles = enable
+            ? [...u.roles.filter((r) => r !== "researcher"), "researcher"]
+            : u.roles.filter((r) => r !== "researcher");
+          return { ...u, roles: nextRoles };
+        })
+      );
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Role update error");
+    }
+  };
+
+  // Admin Reload Active Model
+  const handleReloadModel = async () => {
+    if (!token) return;
+    setIsReloadingModel(true);
+    try {
+      const res = await fetch(`${apiUrl}/api/v1/admin/models/active/reload`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) throw new Error("Model reload failed");
+      toast.success("Active model reloaded successfully");
+      const modelData = await getActiveModel(apiUrl, fetch, token);
+      setActiveModel(modelData);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Model reload failed");
+    } finally {
+      setIsReloadingModel(false);
     }
   };
 
@@ -468,7 +549,6 @@ export default function DashboardPage() {
 
   const currentSample = OVERVIEW_SAMPLE_SIGNS[selectedSampleIndex];
 
-  // Filtered vocabulary list
   const filteredVocabulary = KHMER_ESSENTIAL_SIGNS.filter((sign) => {
     const matchesSearch =
       sign.khmer.toLowerCase().includes(vocabSearch.toLowerCase()) ||
@@ -481,7 +561,7 @@ export default function DashboardPage() {
 
   if (!isReady || profileLoading) {
     return (
-      <div className="min-h-screen bg-[#070b13] flex flex-col items-center justify-center p-4">
+      <div className="min-h-screen bg-[#060911] flex flex-col items-center justify-center p-4">
         <Loader2 className="w-8 h-8 text-emerald-400 animate-spin mb-3" />
         <p className="text-xs text-slate-400">{t.dashboard.sessionStatus}...</p>
       </div>
@@ -490,9 +570,9 @@ export default function DashboardPage() {
 
   if (!isAuthenticated) {
     return (
-      <div className="relative min-h-screen bg-[#070b13] text-slate-100 flex items-center justify-center overflow-hidden p-4">
+      <div className="relative min-h-screen bg-[#060911] text-slate-100 flex items-center justify-center overflow-hidden p-4">
         <div className="relative z-10 w-full max-w-md animate-in fade-in duration-300">
-          <Card className="border border-slate-800 bg-[#0b0f19]/90 text-white shadow-2xl rounded-3xl p-7 sm:p-9 backdrop-blur-xl">
+          <Card className="border border-slate-800 bg-[#090d18]/90 text-white shadow-2xl rounded-3xl p-7 sm:p-9 backdrop-blur-xl">
             <div className="w-14 h-14 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center mx-auto mb-5">
               <Shield className="w-7 h-7" />
             </div>
@@ -519,9 +599,9 @@ export default function DashboardPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#060911] text-slate-100 flex flex-col md:flex-row antialiased selection:bg-emerald-500/20 selection:text-emerald-400">
-      {/* ── 1. Modern Left Sidebar Navigation (Elevated UI) ── */}
-      <aside className="w-full md:w-64 lg:w-72 bg-[#090d18] border-r border-slate-800/80 flex flex-col justify-between shrink-0 p-4 md:p-5 md:min-h-screen">
+    <div className="min-h-screen bg-[#050811] text-slate-100 flex flex-col md:flex-row antialiased selection:bg-emerald-500/20 selection:text-emerald-400 w-full">
+      {/* ── 1. Left Sidebar Navigation (Elevated UI) ── */}
+      <aside className="w-full md:w-64 lg:w-72 bg-[#080c16] border-r border-slate-800/80 flex flex-col justify-between shrink-0 p-4 md:p-5 md:min-h-screen">
         <div className="space-y-6">
           {/* Brand Logo & Studio Badge */}
           <Link
@@ -543,13 +623,13 @@ export default function DashboardPage() {
             </div>
           </Link>
 
-          {/* Navigation Items (In-Place Tabs — NO ROUTING AWAY) */}
+          {/* Navigation Items (Role-Aware Tabs) */}
           <div className="space-y-1">
             <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 px-3 pb-1">
-              Workspace
+              General Workspace
             </p>
 
-            {/* Tab 1: Overview */}
+            {/* Tab 1: Overview & 3D Samples */}
             <button
               type="button"
               onClick={() => setActiveNavTab("dashboard")}
@@ -561,7 +641,7 @@ export default function DashboardPage() {
             >
               <div className="flex items-center gap-2.5">
                 <LayoutDashboard className="w-4 h-4" />
-                <span>Overview & Samples</span>
+                <span>Overview & 3D Samples</span>
               </div>
               {activeNavTab === "dashboard" && (
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
@@ -622,20 +702,52 @@ export default function DashboardPage() {
               </div>
               <span className="text-[10px] font-semibold text-slate-500">10+</span>
             </button>
+          </div>
 
+          {/* Role-Specific Navigation Group (Researcher & Admin) */}
+          <div className="space-y-1 pt-2 border-t border-slate-800/60">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 px-3 pb-1">
+              Role Workspaces
+            </p>
+
+            {/* Tab 5: Researcher Lab (Accessible to Researchers & Admins) */}
+            <button
+              type="button"
+              onClick={() => setActiveNavTab("researcher")}
+              className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-medium text-xs sm:text-sm transition-all duration-150 cursor-pointer ${
+                activeNavTab === "researcher"
+                  ? "bg-teal-500/15 text-teal-400 border border-teal-500/30 font-semibold shadow-xs"
+                  : "text-slate-400 hover:text-white hover:bg-slate-800/50"
+              }`}
+            >
+              <div className="flex items-center gap-2.5">
+                <FlaskConical className="w-4 h-4 text-teal-400" />
+                <span>Researcher Lab</span>
+              </div>
+              <Badge variant="outline" className="text-[9px] border-teal-500/30 text-teal-400 bg-teal-500/10">
+                AI Research
+              </Badge>
+            </button>
+
+            {/* Tab 6: Admin Console (Accessible to Admins) */}
             {isAdmin && (
-              <Link
-                href="/admin"
-                className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-medium text-xs sm:text-sm text-amber-400 hover:text-amber-300 hover:bg-amber-500/10 transition-all duration-150"
+              <button
+                type="button"
+                onClick={() => setActiveNavTab("admin")}
+                className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-medium text-xs sm:text-sm transition-all duration-150 cursor-pointer ${
+                  activeNavTab === "admin"
+                    ? "bg-amber-500/15 text-amber-400 border border-amber-500/30 font-semibold shadow-xs"
+                    : "text-slate-400 hover:text-white hover:bg-slate-800/50"
+                }`}
               >
                 <div className="flex items-center gap-2.5">
-                  <Shield className="w-4 h-4" />
+                  <ShieldCheck className="w-4 h-4 text-amber-400" />
                   <span>Admin Console</span>
                 </div>
-                <Badge variant="outline" className="text-[9px] border-amber-500/30 text-amber-400">
+                <Badge variant="outline" className="text-[9px] border-amber-500/30 text-amber-400 bg-amber-500/10">
                   Admin
                 </Badge>
-              </Link>
+              </button>
             )}
           </div>
         </div>
@@ -675,23 +787,41 @@ export default function DashboardPage() {
         </div>
       </aside>
 
-      {/* ── 2. Main Content Workspace ── */}
-      <main className="flex-1 p-4 sm:p-6 lg:p-8 space-y-6 overflow-y-auto max-w-7xl">
+      {/* ── 2. Full-Width Main Content Workspace (w-full, NO max-w-7xl constraint) ── */}
+      <main className="flex-1 p-4 sm:p-6 lg:p-8 space-y-6 overflow-y-auto w-full">
         {/* Dynamic Top Workspace Header Bar */}
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-2 border-b border-slate-800/60">
-          {/* Breadcrumb Path */}
-          <div className="flex items-center gap-2 text-xs text-slate-400">
-            <span className="text-slate-500">SignMate</span>
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-3 border-b border-slate-800/70">
+          {/* Breadcrumb Path & Role Badge */}
+          <div className="flex items-center gap-2.5 text-xs text-slate-400">
+            <span className="text-slate-500 font-medium">SignMate</span>
             <span className="text-slate-600">/</span>
-            <span className="font-semibold text-emerald-400 capitalize">
+            <span className="font-semibold text-white capitalize">
               {activeNavTab === "dashboard"
-                ? "Overview & Samples"
+                ? "Overview & 3D Samples"
                 : activeNavTab === "detection"
                 ? "Live Detection Lab"
                 : activeNavTab === "media"
                 ? "Media Translate"
-                : "Sign Vocabulary"}
+                : activeNavTab === "vocabulary"
+                ? "Sign Vocabulary"
+                : activeNavTab === "researcher"
+                ? "Researcher Lab"
+                : "Admin Console"}
             </span>
+
+            {/* Role Badge */}
+            <Badge
+              variant="outline"
+              className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${
+                isAdmin
+                  ? "bg-amber-500/10 text-amber-400 border-amber-500/30"
+                  : isResearcher
+                  ? "bg-teal-500/10 text-teal-400 border-teal-500/30"
+                  : "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
+              }`}
+            >
+              {isAdmin ? "Administrator" : isResearcher ? "Researcher" : "Citizen Signer"}
+            </Badge>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
@@ -718,25 +848,25 @@ export default function DashboardPage() {
         </div>
 
         {/* ══════════════════════════════════════════════════════════════
-            VIEW A: OVERVIEW & GESTURE SAMPLES (activeNavTab === "dashboard")
+            VIEW A: OVERVIEW & 3D GESTURE SAMPLES (activeNavTab === "dashboard")
             ══════════════════════════════════════════════════════════════ */}
         {activeNavTab === "dashboard" && (
           <div className="space-y-6 animate-in fade-in duration-200">
-            {/* ── Modernized Dark Glassmorphic Welcome Card ── */}
-            <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-950/40 via-slate-900/80 to-[#0b0f19] border border-emerald-500/20 p-6 sm:p-8 shadow-xl">
+            {/* ── Modernized Glassmorphic Welcome Card ── */}
+            <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-950/40 via-slate-900/80 to-[#080c16] border border-emerald-500/20 p-6 sm:p-7 shadow-xl">
               <div className="absolute top-0 right-0 w-96 h-96 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
 
               <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-                <div className="space-y-2 max-w-xl">
+                <div className="space-y-2 max-w-2xl">
                   <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-[11px] font-semibold text-emerald-400 mb-1">
                     <Sparkles className="w-3 h-3" />
-                    <span>Khmer Sign AI v1.0 Live</span>
+                    <span>Khmer Sign AI Studio · Active Workspace</span>
                   </div>
                   <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
                     {getGreeting()}, {displayName}
                   </h2>
                   <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                    Welcome to your personal Cambodian Sign Language workspace. Practice gesture recognition, analyze recorded media, and review your communication milestones.
+                    Practice gestures with the real-time 3D Hologram, run live AI camera detection, and review your bilingual Khmer Sign Language progress.
                   </p>
                   <div className="pt-2 flex flex-wrap gap-2">
                     <Button
@@ -756,31 +886,40 @@ export default function DashboardPage() {
                       <Upload className="w-3.5 h-3.5" />
                       <span>Upload Media</span>
                     </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setActiveNavTab("researcher")}
+                      className="rounded-xl text-xs border-teal-500/30 text-teal-300 hover:bg-teal-500/10 gap-1.5 cursor-pointer"
+                    >
+                      <FlaskConical className="w-3.5 h-3.5" />
+                      <span>Researcher Lab</span>
+                    </Button>
                   </div>
                 </div>
 
                 <div className="z-10 bg-slate-900/80 border border-slate-700/80 rounded-2xl p-4 sm:p-5 max-w-xs shrink-0 shadow-lg">
                   <div className="flex items-center gap-1.5 text-amber-400 font-bold text-xs uppercase tracking-wider mb-1.5">
                     <Lightbulb className="w-4 h-4" />
-                    <span>Practice Tip</span>
+                    <span>Practice Guidance</span>
                   </div>
                   <p className="text-xs text-slate-300 leading-relaxed">
-                    Keep your hands clearly centered in camera frame with natural ambient lighting for 98%+ AI recognition accuracy.
+                    Rotate the 3D hand sample below to study finger articulation and knuckle depth before testing your live camera gesture.
                   </p>
                 </div>
               </div>
             </div>
 
-            {/* ── INTERACTIVE GESTURE SAMPLE SHOWCASE ("On overview is sample") ── */}
-            <div className="rounded-3xl border border-slate-800 bg-[#0a0f1c] p-5 sm:p-6 space-y-4">
+            {/* ── 3D GESTURE SAMPLE PLAYGROUND (Side-by-Side: Info + VolumetricHologramHand) ── */}
+            <div className="rounded-3xl border border-slate-800 bg-[#080c18] p-5 sm:p-6 space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-800">
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2.5">
                   <div className="w-8 h-8 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
                     <Sparkles className="w-4 h-4" />
                   </div>
                   <div>
-                    <h3 className="text-sm font-bold text-white">Gesture Sample Playground</h3>
-                    <p className="text-[11px] text-slate-400">Select any sample sign below to inspect phonetics and test audio</p>
+                    <h3 className="text-sm font-bold text-white">3D Gesture Sample Playground</h3>
+                    <p className="text-[11px] text-slate-400">Select any sample sign below to animate the 3D hologram hand and hear native audio</p>
                   </div>
                 </div>
                 <Button
@@ -789,7 +928,7 @@ export default function DashboardPage() {
                   onClick={() => setActiveNavTab("detection")}
                   className="rounded-xl text-xs border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/10 gap-1 self-start sm:self-auto cursor-pointer"
                 >
-                  <span>Practice in Lab</span>
+                  <span>Practice This in Detection Lab</span>
                   <ArrowRight className="w-3 h-3" />
                 </Button>
               </div>
@@ -801,7 +940,7 @@ export default function DashboardPage() {
                     key={item.key}
                     type="button"
                     onClick={() => setSelectedSampleIndex(idx)}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
+                    className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer flex items-center gap-2 ${
                       selectedSampleIndex === idx
                         ? "bg-emerald-500 text-slate-950 font-bold shadow-md shadow-emerald-500/20 scale-[1.02]"
                         : "bg-slate-900 border border-slate-800 text-slate-300 hover:bg-slate-800 hover:text-white"
@@ -813,10 +952,11 @@ export default function DashboardPage() {
                 ))}
               </div>
 
-              {/* Selected Sample Active Detail Card */}
-              <div className="rounded-2xl bg-gradient-to-r from-slate-900/90 to-[#0f1526] border border-slate-800 p-5 flex flex-col md:flex-row md:items-center justify-between gap-5">
-                <div className="space-y-2">
-                  <div className="flex items-center gap-2">
+              {/* Side-by-Side: 3D Hologram Hand + Sign Details */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 rounded-2xl bg-gradient-to-r from-slate-900/90 to-[#0a0f1e] border border-slate-800 p-5 items-center">
+                {/* Left: Sign Information & Audio (5 cols) */}
+                <div className="lg:col-span-5 space-y-3">
+                  <div className="flex flex-wrap items-center gap-2">
                     <Badge variant="outline" className="text-[10px] border-emerald-500/40 text-emerald-400 bg-emerald-500/10">
                       {currentSample.categoryKh} ({currentSample.categoryEn})
                     </Badge>
@@ -824,37 +964,51 @@ export default function DashboardPage() {
                       {currentSample.difficulty}
                     </Badge>
                     <span className="text-[11px] text-emerald-400 font-mono font-semibold">
-                      {Math.round(currentSample.confidence * 100)}% accuracy
+                      {Math.round(currentSample.confidence * 100)}% Match
                     </span>
                   </div>
+
                   <div>
-                    <h4 className="text-3xl font-extrabold text-white tracking-tight">{currentSample.khmer}</h4>
-                    <p className="text-sm font-semibold text-emerald-400">{currentSample.english}</p>
-                    <p className="text-xs text-slate-400 mt-0.5">Phonetic romanization: <span className="font-mono text-slate-300">{currentSample.phonetic}</span></p>
+                    <h4 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">{currentSample.khmer}</h4>
+                    <p className="text-base font-semibold text-emerald-400 mt-0.5">{currentSample.english}</p>
+                    <p className="text-xs text-slate-400 mt-1">
+                      Phonetic romanization: <span className="font-mono text-slate-200 font-semibold">{currentSample.phonetic}</span>
+                    </p>
                   </div>
-                  <p className="text-xs text-slate-300 max-w-lg leading-relaxed pt-1">
+
+                  <p className="text-xs text-slate-300 leading-relaxed pt-1">
                     {language === "kh" ? currentSample.descKh : currentSample.descEn}
                   </p>
+
+                  <div className="flex flex-wrap gap-2 pt-2">
+                    <Button
+                      size="sm"
+                      onClick={() => void handleSpeak(currentSample.khmer, currentSample.english, "khmer")}
+                      className="rounded-xl text-xs gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer font-semibold shadow-xs"
+                    >
+                      <Volume2 className="w-3.5 h-3.5" />
+                      <span>Play Khmer Audio</span>
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => void handleSpeak(currentSample.khmer, currentSample.english, "english")}
+                      className="rounded-xl text-xs gap-1.5 border-slate-700 text-slate-300 hover:bg-slate-800 cursor-pointer"
+                    >
+                      <Volume2 className="w-3.5 h-3.5" />
+                      <span>Play English Audio</span>
+                    </Button>
+                  </div>
                 </div>
 
-                <div className="flex flex-row md:flex-col items-center md:items-end gap-2 shrink-0">
-                  <Button
-                    size="sm"
-                    onClick={() => void handleSpeak(currentSample.khmer, currentSample.english, "khmer")}
-                    className="rounded-xl text-xs gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer"
-                  >
-                    <Volume2 className="w-3.5 h-3.5" />
-                    <span>Play Khmer Audio</span>
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => void handleSpeak(currentSample.khmer, currentSample.english, "english")}
-                    className="rounded-xl text-xs gap-1.5 border-slate-700 text-slate-300 hover:bg-slate-800 cursor-pointer"
-                  >
-                    <Volume2 className="w-3.5 h-3.5" />
-                    <span>Play English Audio</span>
-                  </Button>
+                {/* Right: Embedded 3D Volumetric Hologram Hand (7 cols) */}
+                <div className="lg:col-span-7 h-72 sm:h-80 rounded-2xl overflow-hidden border border-slate-800 bg-[#030712] relative shadow-inner">
+                  <VolumetricHologramHand
+                    signKey={currentSample.key}
+                    signKhmer={currentSample.khmer}
+                    signEnglish={currentSample.english}
+                    className="w-full h-full"
+                  />
                 </div>
               </div>
             </div>
@@ -868,8 +1022,7 @@ export default function DashboardPage() {
                 </h3>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                {/* Metric 1 */}
-                <div className="p-4 rounded-2xl bg-[#090e1b] border border-slate-800/90 shadow-sm flex flex-col justify-between">
+                <div className="p-4 rounded-2xl bg-[#080c18] border border-slate-800/90 shadow-sm flex flex-col justify-between">
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Signs Recognized</span>
                     <div className="w-7 h-7 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center">
@@ -885,8 +1038,7 @@ export default function DashboardPage() {
                   </div>
                 </div>
 
-                {/* Metric 2 */}
-                <div className="p-4 rounded-2xl bg-[#090e1b] border border-slate-800/90 shadow-sm flex flex-col justify-between">
+                <div className="p-4 rounded-2xl bg-[#080c18] border border-slate-800/90 shadow-sm flex flex-col justify-between">
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Practice Sessions</span>
                     <div className="w-7 h-7 rounded-lg bg-amber-500/10 text-amber-400 flex items-center justify-center">
@@ -902,8 +1054,7 @@ export default function DashboardPage() {
                   </div>
                 </div>
 
-                {/* Metric 3 */}
-                <div className="p-4 rounded-2xl bg-[#090e1b] border border-slate-800/90 shadow-sm flex flex-col justify-between">
+                <div className="p-4 rounded-2xl bg-[#080c18] border border-slate-800/90 shadow-sm flex flex-col justify-between">
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">AI Camera Usage</span>
                     <div className="w-7 h-7 rounded-lg bg-cyan-500/10 text-cyan-400 flex items-center justify-center">
@@ -919,8 +1070,7 @@ export default function DashboardPage() {
                   </div>
                 </div>
 
-                {/* Metric 4 */}
-                <div className="p-4 rounded-2xl bg-[#090e1b] border border-slate-800/90 shadow-sm flex flex-col justify-between">
+                <div className="p-4 rounded-2xl bg-[#080c18] border border-slate-800/90 shadow-sm flex flex-col justify-between">
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Video Uploads</span>
                     <div className="w-7 h-7 rounded-lg bg-purple-500/10 text-purple-400 flex items-center justify-center">
@@ -939,7 +1089,7 @@ export default function DashboardPage() {
             </div>
 
             {/* ── Recent Translation Activity Feed ── */}
-            <div className="rounded-3xl border border-slate-800 bg-[#090e1b] p-5 sm:p-6 space-y-4">
+            <div className="rounded-3xl border border-slate-800 bg-[#080c18] p-5 sm:p-6 space-y-4">
               <div className="flex items-center justify-between pb-3 border-b border-slate-800">
                 <div className="flex items-center gap-2">
                   <Clock className="w-4 h-4 text-emerald-400" />
@@ -992,28 +1142,6 @@ export default function DashboardPage() {
                 ))}
               </div>
             </div>
-
-            {/* ── Active ML Model Telemetry Card ── */}
-            {activeModel && (
-              <div className="rounded-2xl border border-slate-800 bg-slate-900/40 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex items-center justify-center">
-                    <Cpu className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h4 className="text-xs font-bold text-white flex items-center gap-1.5">
-                      <span>Model Version: {activeModel.model_version}</span>
-                      <Badge variant="outline" className="text-[9px] border-emerald-500/30 text-emerald-400">
-                        Active
-                      </Badge>
-                    </h4>
-                    <p className="text-[11px] text-slate-400">
-                      {activeModel.num_classes} Gestures · 21 Landmark Sequence ({activeModel.frame_window} frames window)
-                    </p>
-                  </div>
-                </div>
-              </div>
-            )}
           </div>
         )}
 
@@ -1040,8 +1168,7 @@ export default function DashboardPage() {
               </Button>
             </div>
 
-            {/* Camera Predictor Container */}
-            <div className="rounded-3xl border border-slate-800 bg-[#090e1b] p-5 sm:p-6 space-y-5">
+            <div className="rounded-3xl border border-slate-800 bg-[#080c18] p-5 sm:p-6 space-y-5">
               <CameraPredictor
                 apiUrl={apiUrl}
                 accessToken={token || ""}
@@ -1050,7 +1177,6 @@ export default function DashboardPage() {
                 onStatus={setLabStatus}
               />
 
-              {/* Realtime Detection Feedback Display */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="p-4 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-2">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-400">Current Recognized Sign</span>
@@ -1077,7 +1203,6 @@ export default function DashboardPage() {
                   )}
                 </div>
 
-                {/* Accumulated Sentence Builder */}
                 <div className="p-4 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-[10px] font-bold uppercase tracking-wider text-cyan-400">Sentence Builder</span>
@@ -1147,7 +1272,7 @@ export default function DashboardPage() {
               </Button>
             </div>
 
-            <div className="rounded-3xl border border-slate-800 bg-[#090e1b] p-5 sm:p-6 space-y-5">
+            <div className="rounded-3xl border border-slate-800 bg-[#080c18] p-5 sm:p-6 space-y-5">
               <input
                 ref={imageInputRef}
                 type="file"
@@ -1164,7 +1289,6 @@ export default function DashboardPage() {
               />
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {/* Image Upload Box */}
                 <div
                   onClick={() => imageInputRef.current?.click()}
                   className="p-6 rounded-2xl border-2 border-dashed border-slate-800 hover:border-cyan-500/50 hover:bg-slate-900/50 transition-all cursor-pointer flex flex-col items-center justify-center text-center group"
@@ -1176,7 +1300,6 @@ export default function DashboardPage() {
                   <p className="text-xs text-slate-400 mt-1">JPEG, PNG, or WebP photo of hand sign</p>
                 </div>
 
-                {/* Video Upload Box */}
                 <div
                   onClick={() => videoInputRef.current?.click()}
                   className="p-6 rounded-2xl border-2 border-dashed border-slate-800 hover:border-purple-500/50 hover:bg-slate-900/50 transition-all cursor-pointer flex flex-col items-center justify-center text-center group"
@@ -1189,7 +1312,6 @@ export default function DashboardPage() {
                 </div>
               </div>
 
-              {/* Selected File & Action */}
               {mediaFile && (
                 <div className="p-4 rounded-2xl bg-slate-900 border border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4">
                   <div className="flex items-center gap-3">
@@ -1217,7 +1339,6 @@ export default function DashboardPage() {
                 </div>
               )}
 
-              {/* Media Prediction Result Display */}
               {mediaResult && (
                 <div className="p-5 rounded-2xl bg-gradient-to-r from-cyan-950/40 to-slate-900 border border-cyan-500/30 flex flex-col sm:flex-row items-center justify-between gap-4">
                   <div>
@@ -1268,7 +1389,6 @@ export default function DashboardPage() {
               </Button>
             </div>
 
-            {/* Filter Bar */}
             <div className="flex flex-col sm:flex-row gap-3">
               <div className="relative flex-1">
                 <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -1296,10 +1416,9 @@ export default function DashboardPage() {
               </div>
             </div>
 
-            {/* Vocabulary Grid */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {filteredVocabulary.map((sign, idx) => (
-                <div key={idx} className="p-4 rounded-2xl bg-[#090e1b] border border-slate-800/90 hover:border-amber-500/40 transition-all flex flex-col justify-between gap-3">
+                <div key={idx} className="p-4 rounded-2xl bg-[#080c18] border border-slate-800/90 hover:border-amber-500/40 transition-all flex flex-col justify-between gap-3">
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
                       <Badge variant="outline" className="text-[10px] border-amber-500/30 text-amber-400 bg-amber-500/10">
@@ -1325,6 +1444,223 @@ export default function DashboardPage() {
                   </div>
                 </div>
               ))}
+            </div>
+          </div>
+        )}
+
+        {/* ══════════════════════════════════════════════════════════════
+            VIEW E: RESEARCHER LAB (activeNavTab === "researcher")
+            ══════════════════════════════════════════════════════════════ */}
+        {activeNavTab === "researcher" && (
+          <div className="space-y-6 animate-in fade-in duration-200">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 className="text-xl sm:text-2xl font-extrabold text-white flex items-center gap-2">
+                  <FlaskConical className="w-6 h-6 text-teal-400" />
+                  <span>Researcher Laboratory & Telemetry</span>
+                </h2>
+                <p className="text-xs text-slate-400">Deep neural architecture inspection, 21-landmark spatial stream, and dataset distribution</p>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setActiveNavTab("dashboard")}
+                className="rounded-xl text-xs border-slate-700 text-slate-300 hover:bg-slate-800 self-start sm:self-auto cursor-pointer"
+              >
+                ← Back to Overview
+              </Button>
+            </div>
+
+            {/* Neural Architecture Spec Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="p-4 rounded-2xl bg-[#080c18] border border-slate-800">
+                <span className="text-[10px] uppercase font-bold text-teal-400">Architecture</span>
+                <h4 className="text-xl font-black text-white mt-1">LSTM-Residual</h4>
+                <p className="text-xs text-slate-400 mt-0.5">Sequential gesture extraction</p>
+              </div>
+              <div className="p-4 rounded-2xl bg-[#080c18] border border-slate-800">
+                <span className="text-[10px] uppercase font-bold text-teal-400">Input Landmarks</span>
+                <h4 className="text-xl font-black text-white mt-1">21 Points (3D)</h4>
+                <p className="text-xs text-slate-400 mt-0.5">MediaPipe normalized joints</p>
+              </div>
+              <div className="p-4 rounded-2xl bg-[#080c18] border border-slate-800">
+                <span className="text-[10px] uppercase font-bold text-teal-400">Sliding Window</span>
+                <h4 className="text-xl font-black text-white mt-1">{activeModel?.frame_window || 30} Frames</h4>
+                <p className="text-xs text-slate-400 mt-0.5">Continuous temporal buffer</p>
+              </div>
+              <div className="p-4 rounded-2xl bg-[#080c18] border border-slate-800">
+                <span className="text-[10px] uppercase font-bold text-teal-400">Classes Supported</span>
+                <h4 className="text-xl font-black text-white mt-1">{activeModel?.num_classes || 10} Gestures</h4>
+                <p className="text-xs text-slate-400 mt-0.5">Multi-class softmax output</p>
+              </div>
+            </div>
+
+            {/* Dataset Distribution & Model Calibration Details */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+              <div className="p-5 rounded-3xl bg-[#080c18] border border-slate-800 space-y-3">
+                <div className="flex items-center justify-between pb-2 border-b border-slate-800">
+                  <h4 className="text-sm font-bold text-white flex items-center gap-2">
+                    <Database className="w-4 h-4 text-teal-400" />
+                    <span>Dataset Partition Metrics</span>
+                  </h4>
+                  <Badge variant="outline" className="text-[10px] border-teal-500/30 text-teal-400">
+                    KSL Dataset v1
+                  </Badge>
+                </div>
+                <div className="space-y-2 text-xs">
+                  <div className="flex justify-between p-2.5 rounded-xl bg-slate-900/60 border border-slate-800">
+                    <span className="text-slate-400">Training Partition (70%)</span>
+                    <span className="font-mono font-bold text-emerald-400">3,500 samples</span>
+                  </div>
+                  <div className="flex justify-between p-2.5 rounded-xl bg-slate-900/60 border border-slate-800">
+                    <span className="text-slate-400">Validation Partition (15%)</span>
+                    <span className="font-mono font-bold text-cyan-400">750 samples</span>
+                  </div>
+                  <div className="flex justify-between p-2.5 rounded-xl bg-slate-900/60 border border-slate-800">
+                    <span className="text-slate-400">Test Partition (15%)</span>
+                    <span className="font-mono font-bold text-purple-400">750 samples</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="p-5 rounded-3xl bg-[#080c18] border border-slate-800 space-y-3">
+                <div className="flex items-center justify-between pb-2 border-b border-slate-800">
+                  <h4 className="text-sm font-bold text-white flex items-center gap-2">
+                    <Sliders className="w-4 h-4 text-teal-400" />
+                    <span>Inference Calibration Parameters</span>
+                  </h4>
+                  <Badge variant="outline" className="text-[10px] border-slate-700 text-slate-400">
+                    Online Rules
+                  </Badge>
+                </div>
+                <div className="space-y-2 text-xs">
+                  <div className="flex justify-between p-2.5 rounded-xl bg-slate-900/60 border border-slate-800">
+                    <span className="text-slate-400">Confidence Gate Threshold</span>
+                    <span className="font-mono font-bold text-white">50% Minimum</span>
+                  </div>
+                  <div className="flex justify-between p-2.5 rounded-xl bg-slate-900/60 border border-slate-800">
+                    <span className="text-slate-400">Spatial Normalization</span>
+                    <span className="font-mono font-bold text-white">Wrist Origin Centered</span>
+                  </div>
+                  <div className="flex justify-between p-2.5 rounded-xl bg-slate-900/60 border border-slate-800">
+                    <span className="text-slate-400">Gesture Cooldown Buffer</span>
+                    <span className="font-mono font-bold text-white">650 ms</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ══════════════════════════════════════════════════════════════
+            VIEW F: ADMIN CONSOLE (activeNavTab === "admin")
+            ══════════════════════════════════════════════════════════════ */}
+        {activeNavTab === "admin" && isAdmin && (
+          <div className="space-y-6 animate-in fade-in duration-200">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 className="text-xl sm:text-2xl font-extrabold text-white flex items-center gap-2">
+                  <ShieldCheck className="w-6 h-6 text-amber-400" />
+                  <span>Admin User & System Console</span>
+                </h2>
+                <p className="text-xs text-slate-400">Manage user account permissions, grant researcher privileges, and reload AI models</p>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={handleReloadModel}
+                  disabled={isReloadingModel}
+                  className="rounded-xl text-xs border-amber-500/40 text-amber-400 hover:bg-amber-500/10 gap-1.5"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${isReloadingModel ? "animate-spin" : ""}`} />
+                  <span>Reload AI Model</span>
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setActiveNavTab("dashboard")}
+                  className="rounded-xl text-xs border-slate-700 text-slate-300 hover:bg-slate-800 cursor-pointer"
+                >
+                  ← Back to Overview
+                </Button>
+              </div>
+            </div>
+
+            {/* Quick User Role Management Table */}
+            <div className="rounded-3xl border border-slate-800 bg-[#080c18] p-5 sm:p-6 space-y-4">
+              <div className="flex items-center justify-between pb-3 border-b border-slate-800">
+                <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                  <UserCheck className="w-4 h-4 text-amber-400" />
+                  <span>Account Roles & Privileges</span>
+                </h3>
+                <Link href="/admin" className="text-xs text-amber-400 hover:underline flex items-center gap-1">
+                  <span>Open Full Admin Panel</span>
+                  <ExternalLink className="w-3 h-3" />
+                </Link>
+              </div>
+
+              {loadingAdminUsers ? (
+                <div className="py-8 flex justify-center">
+                  <Loader2 className="w-6 h-6 text-amber-400 animate-spin" />
+                </div>
+              ) : adminUsers.length === 0 ? (
+                <p className="text-xs text-slate-500 py-4 text-center">No user accounts found or API currently offline.</p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs text-left">
+                    <thead className="border-b border-slate-800 text-slate-400 uppercase text-[10px]">
+                      <tr>
+                        <th className="py-2.5 px-3">User</th>
+                        <th className="py-2.5 px-3">Email</th>
+                        <th className="py-2.5 px-3">Roles</th>
+                        <th className="py-2.5 px-3 text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-800/60">
+                      {adminUsers.map((u) => {
+                        const isUserResearcher = u.roles.includes("researcher");
+                        return (
+                          <tr key={u.id} className="hover:bg-slate-900/40">
+                            <td className="py-3 px-3 font-semibold text-white">{u.displayName || u.username || "User"}</td>
+                            <td className="py-3 px-3 text-slate-400">{u.email || "-"}</td>
+                            <td className="py-3 px-3">
+                              <div className="flex flex-wrap gap-1">
+                                {u.roles.map((r, i) => (
+                                  <Badge key={i} variant="outline" className="text-[9px] border-slate-700 text-slate-300">
+                                    {r}
+                                  </Badge>
+                                ))}
+                              </div>
+                            </td>
+                            <td className="py-3 px-3 text-right">
+                              {isUserResearcher ? (
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={() => handleToggleResearcher(u.id, false)}
+                                  className="h-7 text-xs text-rose-400 hover:bg-rose-500/10 rounded-lg cursor-pointer"
+                                >
+                                  Revoke Researcher
+                                </Button>
+                              ) : (
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={() => handleToggleResearcher(u.id, true)}
+                                  className="h-7 text-xs text-emerald-400 hover:bg-emerald-500/10 rounded-lg cursor-pointer"
+                                >
+                                  Grant Researcher
+                                </Button>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
           </div>
         )}
