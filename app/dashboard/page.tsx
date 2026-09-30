@@ -44,8 +44,6 @@ import {
   RotateCcw,
   VolumeX,
   FlaskConical,
-  Database,
-  Sliders,
   ShieldCheck,
   UserCheck,
   UserX,
@@ -77,6 +75,8 @@ import { CameraPredictor } from "@/components/camera-predictor";
 import { VolumetricHologramHand } from "@/components/volumetric-hologram-hand";
 import { useLanguage } from "@/components/language-provider";
 import { useTheme } from "@/components/theme-provider";
+import { DatasetResearchWorkspace } from "@/components/dataset-research-workspace";
+import { DatasetAdminReviews } from "@/components/dataset-admin-reviews";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -2018,60 +2018,7 @@ export default function DashboardPage() {
               </div>
             </div>
 
-            {/* Dataset Distribution & Model Calibration Details */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-              <div className="p-5 rounded-3xl bg-white dark:bg-[#080c18] border border-slate-200 dark:border-slate-800 space-y-3 shadow-xs">
-                <div className="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-800">
-                  <h4 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                    <Database className="w-4 h-4 text-teal-500 dark:text-teal-400" />
-                    <span>Dataset Partition Metrics</span>
-                  </h4>
-                  <Badge variant="outline" className="text-[10px] border-teal-500/30 text-teal-600 dark:text-teal-400">
-                    KSL Dataset v1
-                  </Badge>
-                </div>
-                <div className="space-y-2 text-xs">
-                  <div className="flex justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800">
-                    <span className="text-slate-600 dark:text-slate-400">Training Partition (70%)</span>
-                    <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">3,500 samples</span>
-                  </div>
-                  <div className="flex justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800">
-                    <span className="text-slate-600 dark:text-slate-400">Validation Partition (15%)</span>
-                    <span className="font-mono font-bold text-cyan-600 dark:text-cyan-400">750 samples</span>
-                  </div>
-                  <div className="flex justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800">
-                    <span className="text-slate-600 dark:text-slate-400">Test Partition (15%)</span>
-                    <span className="font-mono font-bold text-purple-600 dark:text-purple-400">750 samples</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="p-5 rounded-3xl bg-white dark:bg-[#080c18] border border-slate-200 dark:border-slate-800 space-y-3 shadow-xs">
-                <div className="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-800">
-                  <h4 className="text-sm font-bold text-white flex items-center gap-2">
-                    <Sliders className="w-4 h-4 text-teal-400" />
-                    <span>Inference Calibration Parameters</span>
-                  </h4>
-                  <Badge variant="outline" className="text-[10px] border-slate-700 text-slate-400">
-                    Online Rules
-                  </Badge>
-                </div>
-                <div className="space-y-2 text-xs">
-                  <div className="flex justify-between p-2.5 rounded-xl bg-slate-900/60 border border-slate-800">
-                    <span className="text-slate-400">Confidence Gate Threshold</span>
-                    <span className="font-mono font-bold text-white">50% Minimum</span>
-                  </div>
-                  <div className="flex justify-between p-2.5 rounded-xl bg-slate-900/60 border border-slate-800">
-                    <span className="text-slate-400">Spatial Normalization</span>
-                    <span className="font-mono font-bold text-white">Wrist Origin Centered</span>
-                  </div>
-                  <div className="flex justify-between p-2.5 rounded-xl bg-slate-900/60 border border-slate-800">
-                    <span className="text-slate-400">Gesture Cooldown Buffer</span>
-                    <span className="font-mono font-bold text-white">650 ms</span>
-                  </div>
-                </div>
-              </div>
-            </div>
+            <DatasetResearchWorkspace token={token} />
           </div>
         )}
 
@@ -2109,6 +2056,8 @@ export default function DashboardPage() {
                 </Button>
               </div>
             </div>
+
+            <DatasetAdminReviews token={token} />
 
             {/* Quick User Role Management Table */}
             <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#080c18] p-5 sm:p-6 space-y-4 shadow-xs">

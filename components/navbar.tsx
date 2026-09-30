@@ -23,6 +23,7 @@ import {
   LayoutDashboard,
   BookOpen,
   MessageSquare,
+  Database,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -161,6 +162,15 @@ export function Navbar() {
       isActive: pathname === "/" && activeSection === "#about",
       descEn: "Mission & Privacy",
       descKh: "បេសកកម្ម និងឯកជនភាព",
+    },
+    {
+      id: "datasets",
+      href: "/datasets",
+      label: language === "kh" ? "សំណុំទិន្នន័យ" : "Datasets",
+      icon: Database,
+      isActive: pathname === "/datasets",
+      descEn: "Public sign-language research",
+      descKh: "ស្រាវជ្រាវភាសាសញ្ញាសាធារណៈ",
     },
     {
       id: "contact",

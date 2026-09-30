@@ -1,0 +1,80 @@
+import { describe, expect, it, vi } from "vitest";
+import { getPublicDatasets, listMyAccessRequests, requestDatasetAccess, resolveDatasetFinding } from "./datasets";
+
+describe("dataset API helpers", () => {
+  it("loads a searchable public page and preserves anonymous access", async () => {
+    const data = { items: [], page: 2, limit: 12, total: 0 };
+    const fetcher = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify(data), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+
+    await expect(
+      getPublicDatasets("http://localhost:8000", { query: "cadt", page: 2, limit: 12 }, fetcher),
+    ).resolves.toEqual(data);
+    expect(fetcher).toHaveBeenCalledWith(
+      "http://localhost:8000/api/v1/datasets/public?q=cadt&page=2&limit=12",
+      expect.objectContaining({ method: "GET" }),
+    );
+  });
+
+  it("surfaces backend validation messages", async () => {
+    const fetcher = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ detail: "Researcher role is required" }), {
+        status: 403,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+
+    await expect(
+      getPublicDatasets("http://localhost:8000", {}, fetcher),
+    ).rejects.toThrow("Researcher role is required");
+  });
+
+  it("submits access requests with the current researcher token", async () => {
+    const responseBody = { id: "request-1", status: "pending", message: "The dataset owner will review your request." };
+    const fetcher = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify(responseBody), {
+        status: 201,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+
+    await expect(
+      requestDatasetAccess("http://localhost:8000", "version/1", "Academic research", "researcher-token", fetcher),
+    ).resolves.toEqual(responseBody);
+    const [url, init] = fetcher.mock.calls[0];
+    expect(url).toBe("http://localhost:8000/api/v1/datasets/public/version%2F1/access-requests");
+    expect(init?.method).toBe("POST");
+    expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer researcher-token");
+    expect(new Headers(init?.headers).get("Content-Type")).toBe("application/json");
+    expect(init?.body).toBe(JSON.stringify({ reason: "Academic research" }));
+  });
+
+  it("loads only the current researcher's access requests", async () => {
+    const responseBody = { items: [{ id: "request-1", dataset_version_id: "version-1", status: "approved" }] };
+    const fetcher = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify(responseBody), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+
+    await expect(listMyAccessRequests("http://localhost:8000", "researcher-token", fetcher)).resolves.toEqual(responseBody);
+    const [url, init] = fetcher.mock.calls[0];
+    expect(url).toBe("http://localhost:8000/api/v1/datasets/researcher/access-requests");
+    expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer researcher-token");
+  });
+
+  it("records the owner's resolution note for a validation finding", async () => {
+    const fetcher = vi.fn().mockResolvedValue(new Response(JSON.stringify({ resolved: true }), { status: 200 }));
+    await expect(resolveDatasetFinding("http://localhost:8000", "version-1", "finding-1", "Updated the invalid sample", "owner-token", fetcher)).resolves.toEqual({ resolved: true });
+    const [url, init] = fetcher.mock.calls[0];
+    expect(url).toBe("http://localhost:8000/api/v1/datasets/versions/version-1/findings/finding-1/resolve");
+    expect(init?.method).toBe("POST");
+    expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer owner-token");
+    expect(init?.body).toBe(JSON.stringify({ note: "Updated the invalid sample" }));
+  });
+});
