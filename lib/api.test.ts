@@ -1,6 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { checkHealth, getActiveModel, predictLandmarks, predictMediaFile } from "./api";
+import {
+  checkHealth,
+  getActiveModel,
+  getSignPhrases,
+  predictLandmarks,
+  predictMediaFile,
+  predictSentenceVideo,
+  renderSignPhrase,
+} from "./api";
 
 describe("api helpers", () => {
   it("predictLandmarks returns the prediction returned by the gateway", async () => {
@@ -80,4 +88,75 @@ describe("api helpers", () => {
       processed_frames: 1,
     });
   });
+
+  it("predictSentenceVideo posts video file to sentence endpoint", async () => {
+    const fakeVideo = new File(["dummy video"], "test.mp4", { type: "video/mp4" });
+    const mockSentence = {
+      phrase_id: "hello_how_are_you",
+      text: "Hello, how are you?",
+      khmer_text: "ជំរាបសួរ អ្នកសុខសប្បាយទេ?",
+      supported: true,
+      confidence: 0.96,
+      model: "signmate-sentence-v1",
+      processed_frames: 30,
+    };
+    const fetcher = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          success: true,
+          data: mockSentence,
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      ),
+    );
+
+    const result = await predictSentenceVideo("http://localhost:8000", fakeVideo, fetcher, "token123");
+    expect(result).toEqual(mockSentence);
+  });
+
+  it("getSignPhrases retrieves available phrase list", async () => {
+    const mockPhrases = [
+      {
+        phrase_id: "hello",
+        text_en: "Hello",
+        text_kh: "ជំរាបសួរ",
+        clip_url: "/api/v1/signs/clips/hello",
+      },
+    ];
+    const fetcher = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          success: true,
+          data: mockPhrases,
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      ),
+    );
+
+    const result = await getSignPhrases("http://localhost:8000", fetcher, "token123");
+    expect(result).toEqual(mockPhrases);
+  });
+
+  it("renderSignPhrase queries phrase rendering for text", async () => {
+    const mockRender = {
+      phrase_id: "hello",
+      text: "Hello",
+      khmer_text: "ជំរាបសួរ",
+      supported: true,
+      clip_url: "/api/v1/signs/clips/hello",
+    };
+    const fetcher = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          success: true,
+          data: mockRender,
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      ),
+    );
+
+    const result = await renderSignPhrase("http://localhost:8000", "Hello", "en", fetcher, "token123");
+    expect(result).toEqual(mockRender);
+  });
 });
+

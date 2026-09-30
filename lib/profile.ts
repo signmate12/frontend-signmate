@@ -6,11 +6,19 @@ export type Profile = {
   roles: string[];
   emailVerified: boolean;
   imageUrl?: string | null;
+  primaryRole?: string;
+  accountStatus?: string;
+  createdAt?: string | null;
+  profilePreferences?: Record<string, unknown>;
 };
 
 type ProfilePayload = Partial<Profile> & {
   email_verified?: boolean;
   image_url?: string | null;
+  primary_role?: string;
+  account_status?: string;
+  created_at?: string | null;
+  profile_preferences?: Record<string, unknown>;
 };
 
 type ProfileResponsePayload = ProfilePayload | { data?: ProfilePayload; detail?: string; message?: string };
@@ -30,6 +38,10 @@ function normalizeProfile(payload: ProfilePayload): Profile {
     roles: payload.roles ?? [],
     emailVerified: payload.emailVerified ?? payload.email_verified ?? false,
     imageUrl: payload.imageUrl ?? payload.image_url ?? null,
+    primaryRole: payload.primaryRole ?? payload.primary_role ?? "user",
+    accountStatus: payload.accountStatus ?? payload.account_status ?? "ACTIVE",
+    createdAt: payload.createdAt ?? payload.created_at ?? null,
+    profilePreferences: payload.profilePreferences ?? payload.profile_preferences ?? {},
   };
 }
 

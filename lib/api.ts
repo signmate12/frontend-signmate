@@ -142,3 +142,119 @@ export async function predictMediaFile(
     processed_frames: payload.data.processed_frames,
   };
 }
+
+export type SentencePredictionResult = {
+  phrase_id: string | null;
+  text: string;
+  khmer_text: string;
+  supported: boolean;
+  confidence: number;
+  model: string;
+  processed_frames: number;
+};
+
+export async function predictSentenceVideo(
+  baseUrl: string,
+  file: File,
+  fetcher: Fetcher = fetch,
+  accessToken?: string,
+): Promise<SentencePredictionResult> {
+  const formData = new FormData();
+  formData.append("file", file);
+  const headers: HeadersInit = {};
+  if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+
+  const response = await fetcher(`${baseUrl.replace(/\/$/, "")}/api/v1/predictions/sentence`, {
+    method: "POST",
+    headers,
+    body: formData,
+  });
+
+  const payload = (await response.json()) as {
+    success?: boolean;
+    data?: SentencePredictionResult;
+    detail?: string;
+  };
+
+  if (!response.ok) {
+    throw new Error(payload.detail || "Sentence video prediction failed");
+  }
+  if (!payload.data) throw new Error("Sentence prediction response is invalid");
+
+  return payload.data;
+}
+
+export type SignPhraseOption = {
+  phrase_id: string;
+  text_en: string;
+  text_kh: string;
+  clip_url: string;
+};
+
+export async function getSignPhrases(
+  baseUrl: string,
+  fetcher: Fetcher = fetch,
+  accessToken?: string,
+): Promise<SignPhraseOption[]> {
+  const headers: HeadersInit = {};
+  if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+
+  const response = await fetcher(`${baseUrl.replace(/\/$/, "")}/api/v1/signs/phrases`, {
+    method: "GET",
+    headers,
+  });
+
+  const payload = (await response.json()) as {
+    success?: boolean;
+    data?: SignPhraseOption[];
+    detail?: string;
+  };
+
+  if (!response.ok) {
+    throw new Error(payload.detail || "Failed to retrieve sign phrases");
+  }
+  return payload.data || [];
+}
+
+export type SignRenderResult = {
+  phrase_id: string | null;
+  text: string;
+  khmer_text: string;
+  supported: boolean;
+  clip_url: string | null;
+};
+
+export async function renderSignPhrase(
+  baseUrl: string,
+  text: string,
+  language: "en" | "kh",
+  fetcher: Fetcher = fetch,
+  accessToken?: string,
+): Promise<SignRenderResult> {
+  const headers: HeadersInit = { "Content-Type": "application/json" };
+  if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+
+  const response = await fetcher(`${baseUrl.replace(/\/$/, "")}/api/v1/signs/render`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ text, language }),
+  });
+
+  const payload = (await response.json()) as {
+    success?: boolean;
+    data?: SignRenderResult;
+    detail?: string;
+  };
+
+  if (!response.ok) {
+    throw new Error(payload.detail || "Failed to render sign phrase");
+  }
+  if (!payload.data) throw new Error("Sign render response is invalid");
+
+  return payload.data;
+}
+
+export function getSignClipUrl(baseUrl: string, phraseId: string): string {
+  return `${baseUrl.replace(/\/$/, "")}/api/v1/signs/clips/${encodeURIComponent(phraseId)}`;
+}
+

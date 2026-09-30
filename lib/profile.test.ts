@@ -10,6 +10,10 @@ const profile: Profile = {
   roles: ["user"],
   emailVerified: true,
   imageUrl: "https://cdn.example.com/ada.png",
+  primaryRole: "user",
+  accountStatus: "ACTIVE",
+  createdAt: "2026-09-01T12:00:00Z",
+  profilePreferences: {},
 };
 
 describe("profile API", () => {
