@@ -4,6 +4,8 @@ import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
@@ -44,6 +46,9 @@ import {
   Cpu,
   Mail,
   Send,
+  Check,
+  Loader2,
+  User,
 } from "lucide-react";
 import { toast } from "sonner";
 import { speakTranslation, playAudioChime } from "@/lib/speech";
@@ -58,6 +63,61 @@ export default function LandingPage() {
   const { isAuthenticated } = useAuth();
   const [selectedSample, setSelectedSample] = useState(0);
   const [isDemoFullscreen, setIsDemoFullscreen] = useState(false);
+
+  // Get In Touch Form State
+  const [contactForm, setContactForm] = useState({
+    name: "",
+    email: "",
+    subject: "",
+    message: "",
+  });
+  const [isSubmittingContact, setIsSubmittingContact] = useState(false);
+  const [contactSuccess, setContactSuccess] = useState(false);
+
+  const handleContactSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (
+      !contactForm.name.trim() ||
+      !contactForm.email.trim() ||
+      !contactForm.subject.trim() ||
+      !contactForm.message.trim()
+    ) {
+      toast.error(
+        language === "kh"
+          ? "សូមបំពេញគ្រប់ប្រអប់ព័ត៌មានទាំងអស់"
+          : "Please fill out all contact form fields."
+      );
+      return;
+    }
+
+    setIsSubmittingContact(true);
+    try {
+      const res = await fetch("/api/contact", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(contactForm),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || "Failed to send message");
+      }
+      setContactSuccess(true);
+      toast.success(
+        language === "kh"
+          ? `សូមអរគុណ ${contactForm.name}! សាររបស់អ្នកត្រូវបានបញ្ជូនជោគជ័យ។`
+          : `Thank you, ${contactForm.name}! Your message has been sent.`
+      );
+      setContactForm({ name: "", email: "", subject: "", message: "" });
+    } catch {
+      toast.error(
+        language === "kh"
+          ? "មិនអាចផ្ញើសារបានទេ។ សូមសាកល្បងម្តងទៀត ឬផ្ញើអ៊ីមែលដោយផ្ទាល់។"
+          : "Failed to send message. Please try again or email us directly."
+      );
+    } finally {
+      setIsSubmittingContact(false);
+    }
+  };
 
   const sampleSigns = [
     {
@@ -780,7 +840,7 @@ export default function LandingPage() {
 
       {/* ── Get In Touch / Contact Section ── */}
       <section id="contact" className="py-20 border-t border-border relative scroll-mt-16 bg-card/25">
-        <div className="container mx-auto px-4 max-w-5xl">
+        <div className="container mx-auto px-4 max-w-6xl">
           <ScrollReveal variant="up">
             <div className="text-center max-w-2xl mx-auto mb-14">
               <div className="inline-flex items-center gap-1.5 px-3 py-1 mb-3 rounded-full bg-primary/10 text-primary text-xs font-semibold uppercase tracking-wider">
@@ -796,84 +856,229 @@ export default function LandingPage() {
             </div>
           </ScrollReveal>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {/* Direct Support */}
-            <ScrollReveal variant="up" delay={0} className="h-full">
-              <div className="h-full p-6 sm:p-7 rounded-2xl border border-border/80 glass-card bento-glow flex flex-col justify-between shadow-sm">
-                <div>
-                  <div className="w-12 h-12 rounded-xl bg-primary/10 text-primary flex items-center justify-center mb-5">
-                    <Mail className="w-6 h-6" />
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            {/* Left: Contact Channels & Inquiries */}
+            <div className="lg:col-span-5 space-y-4">
+              {/* Direct Support */}
+              <ScrollReveal variant="up" delay={0}>
+                <div className="p-5 sm:p-6 rounded-2xl border border-border/80 glass-card bento-glow shadow-xs">
+                  <div className="flex items-start gap-4">
+                    <div className="w-11 h-11 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                      <Mail className="w-5 h-5" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <h3 className="text-base font-bold mb-1 text-foreground">
+                        {t.contact.emailCardTitle}
+                      </h3>
+                      <p className="text-muted-foreground text-xs leading-relaxed mb-3">
+                        {t.contact.emailCardDesc}
+                      </p>
+                      <a
+                        href="mailto:support@signmate.app"
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
+                      >
+                        <span>support@signmate.app</span>
+                        <ArrowRight className="w-3 h-3" />
+                      </a>
+                    </div>
                   </div>
-                  <h3 className="text-lg font-bold mb-2 text-foreground">
-                    {t.contact.emailCardTitle}
-                  </h3>
-                  <p className="text-muted-foreground text-xs sm:text-sm leading-relaxed mb-6">
-                    {t.contact.emailCardDesc}
-                  </p>
                 </div>
-                <div className="pt-4 border-t border-border/50">
-                  <a
-                    href="mailto:support@signmate.app"
-                    className="inline-flex items-center gap-2 text-xs font-semibold text-primary hover:underline"
-                  >
-                    <span>support@signmate.app</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </a>
-                </div>
-              </div>
-            </ScrollReveal>
+              </ScrollReveal>
 
-            {/* Research & Healthcare */}
-            <ScrollReveal variant="up" delay={120} className="h-full">
-              <div className="h-full p-6 sm:p-7 rounded-2xl border border-border/80 glass-card bento-glow flex flex-col justify-between shadow-sm">
-                <div>
-                  <div className="w-12 h-12 rounded-xl bg-primary/10 text-primary flex items-center justify-center mb-5">
-                    <Building2 className="w-6 h-6" />
+              {/* Research & Healthcare */}
+              <ScrollReveal variant="up" delay={80}>
+                <div className="p-5 sm:p-6 rounded-2xl border border-border/80 glass-card bento-glow shadow-xs">
+                  <div className="flex items-start gap-4">
+                    <div className="w-11 h-11 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                      <Building2 className="w-5 h-5" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <h3 className="text-base font-bold mb-1 text-foreground">
+                        {t.contact.partnershipCardTitle}
+                      </h3>
+                      <p className="text-muted-foreground text-xs leading-relaxed mb-3">
+                        {t.contact.partnershipCardDesc}
+                      </p>
+                      <a
+                        href="mailto:research@signmate.app"
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
+                      >
+                        <span>research@signmate.app</span>
+                        <ArrowRight className="w-3 h-3" />
+                      </a>
+                    </div>
                   </div>
-                  <h3 className="text-lg font-bold mb-2 text-foreground">
-                    {t.contact.partnershipCardTitle}
-                  </h3>
-                  <p className="text-muted-foreground text-xs sm:text-sm leading-relaxed mb-6">
-                    {t.contact.partnershipCardDesc}
-                  </p>
                 </div>
-                <div className="pt-4 border-t border-border/50">
-                  <a
-                    href="mailto:research@signmate.app"
-                    className="inline-flex items-center gap-2 text-xs font-semibold text-primary hover:underline"
-                  >
-                    <span>research@signmate.app</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </a>
-                </div>
-              </div>
-            </ScrollReveal>
+              </ScrollReveal>
 
-            {/* Deaf Community */}
-            <ScrollReveal variant="up" delay={240} className="h-full">
-              <div className="h-full p-6 sm:p-7 rounded-2xl border border-border/80 glass-card bento-glow flex flex-col justify-between shadow-sm">
-                <div>
-                  <div className="w-12 h-12 rounded-xl bg-primary/10 text-primary flex items-center justify-center mb-5">
-                    <Hand className="w-6 h-6" />
+              {/* Deaf Community */}
+              <ScrollReveal variant="up" delay={160}>
+                <div className="p-5 sm:p-6 rounded-2xl border border-border/80 glass-card bento-glow shadow-xs">
+                  <div className="flex items-start gap-4">
+                    <div className="w-11 h-11 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                      <Hand className="w-5 h-5" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <h3 className="text-base font-bold mb-1 text-foreground">
+                        {t.contact.communityCardTitle}
+                      </h3>
+                      <p className="text-muted-foreground text-xs leading-relaxed mb-3">
+                        {t.contact.communityCardDesc}
+                      </p>
+                      <a
+                        href="mailto:community@signmate.app"
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
+                      >
+                        <span>community@signmate.app</span>
+                        <ArrowRight className="w-3 h-3" />
+                      </a>
+                    </div>
                   </div>
-                  <h3 className="text-lg font-bold mb-2 text-foreground">
-                    {t.contact.communityCardTitle}
-                  </h3>
-                  <p className="text-muted-foreground text-xs sm:text-sm leading-relaxed mb-6">
-                    {t.contact.communityCardDesc}
-                  </p>
                 </div>
-                <div className="pt-4 border-t border-border/50">
-                  <a
-                    href="mailto:community@signmate.app"
-                    className="inline-flex items-center gap-2 text-xs font-semibold text-primary hover:underline"
-                  >
-                    <span>community@signmate.app</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </a>
+              </ScrollReveal>
+            </div>
+
+            {/* Right: Interactive Contact Form */}
+            <div className="lg:col-span-7">
+              <ScrollReveal variant="up" delay={120}>
+                <div className="p-6 sm:p-8 rounded-3xl border border-border/90 glass-card bento-glow shadow-xl relative overflow-hidden">
+                  <div className="mb-6">
+                    <h3 className="text-xl sm:text-2xl font-bold text-foreground">
+                      {t.contact.formTitle}
+                    </h3>
+                    <p className="text-muted-foreground text-xs sm:text-sm mt-1">
+                      {t.contact.formSubtitle}
+                    </p>
+                  </div>
+
+                  {contactSuccess ? (
+                    <div className="p-6 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-center space-y-4 animate-in fade-in zoom-in-95 duration-200">
+                      <div className="w-12 h-12 rounded-full bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 mx-auto flex items-center justify-center shadow-xs">
+                        <Check className="w-6 h-6" />
+                      </div>
+                      <div>
+                        <h4 className="text-base font-bold text-foreground">
+                          {t.contact.successTitle}
+                        </h4>
+                        <p className="text-muted-foreground text-xs sm:text-sm mt-1 max-w-md mx-auto">
+                          {t.contact.successDesc}
+                        </p>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setContactSuccess(false)}
+                        className="rounded-xl text-xs font-semibold"
+                      >
+                        {language === "kh" ? "ផ្ញើសារថ្មីមួយទៀត" : "Send Another Message"}
+                      </Button>
+                    </div>
+                  ) : (
+                    <form onSubmit={handleContactSubmit} className="space-y-4">
+                      {/* Name & Email Row */}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                            <User className="w-3.5 h-3.5 text-primary" />
+                            <span>{t.contact.nameLabel}</span>
+                          </label>
+                          <Input
+                            required
+                            value={contactForm.name}
+                            onChange={(e) => setContactForm({ ...contactForm, name: e.target.value })}
+                            placeholder={t.contact.namePlaceholder}
+                            className="rounded-xl bg-background/60"
+                          />
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                            <Mail className="w-3.5 h-3.5 text-primary" />
+                            <span>{t.contact.emailLabel}</span>
+                          </label>
+                          <Input
+                            required
+                            type="email"
+                            value={contactForm.email}
+                            onChange={(e) => setContactForm({ ...contactForm, email: e.target.value })}
+                            placeholder={t.contact.emailPlaceholder}
+                            className="rounded-xl bg-background/60"
+                          />
+                        </div>
+                      </div>
+
+                      {/* Subject */}
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                          <MessageSquare className="w-3.5 h-3.5 text-primary" />
+                          <span>{t.contact.subjectLabel}</span>
+                        </label>
+                        <Input
+                          required
+                          value={contactForm.subject}
+                          onChange={(e) => setContactForm({ ...contactForm, subject: e.target.value })}
+                          placeholder={t.contact.subjectPlaceholder}
+                          className="rounded-xl bg-background/60"
+                        />
+                        {/* Quick Subject Suggestion Chips */}
+                        <div className="flex flex-wrap gap-1.5 pt-1">
+                          {[
+                            language === "kh" ? "ចម្ងល់អំពី SignMate" : "Question about SignMate",
+                            language === "kh" ? "កិច្ចសហការស្រាវជ្រាវ" : "Research Collaboration",
+                            language === "kh" ? "ជំនួយបច្ចេកទេស" : "Technical Support",
+                            language === "kh" ? "មតិសហគមន៍ជនថ្លង់" : "Deaf Community Review",
+                          ].map((topic) => (
+                            <button
+                              key={topic}
+                              type="button"
+                              onClick={() => setContactForm({ ...contactForm, subject: topic })}
+                              className="text-[10px] px-2 py-0.5 rounded-full border border-border/70 hover:border-primary/50 text-muted-foreground hover:text-foreground bg-muted/40 transition-colors cursor-pointer"
+                            >
+                              + {topic}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Message */}
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-semibold text-foreground">
+                          {t.contact.messageLabel}
+                        </label>
+                        <Textarea
+                          required
+                          rows={4}
+                          value={contactForm.message}
+                          onChange={(e) => setContactForm({ ...contactForm, message: e.target.value })}
+                          placeholder={t.contact.messagePlaceholder}
+                          className="rounded-xl bg-background/60 resize-none min-h-[120px]"
+                        />
+                      </div>
+
+                      {/* Submit Button */}
+                      <Button
+                        type="submit"
+                        disabled={isSubmittingContact}
+                        className="w-full h-11 rounded-xl font-bold bg-primary hover:bg-primary/90 text-primary-foreground gap-2 shadow-md cursor-pointer transition-all"
+                      >
+                        {isSubmittingContact ? (
+                          <>
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                            <span>{t.contact.sendingBtn}</span>
+                          </>
+                        ) : (
+                          <>
+                            <Send className="w-4 h-4" />
+                            <span>{t.contact.sendBtn}</span>
+                          </>
+                        )}
+                      </Button>
+                    </form>
+                  )}
                 </div>
-              </div>
-            </ScrollReveal>
+              </ScrollReveal>
+            </div>
           </div>
         </div>
       </section>

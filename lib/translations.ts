@@ -135,6 +135,20 @@ export interface Translations {
     communityCardDesc: string;
     getInTouchBtn: string;
     needHelp: string;
+    formTitle: string;
+    formSubtitle: string;
+    nameLabel: string;
+    namePlaceholder: string;
+    emailLabel: string;
+    emailPlaceholder: string;
+    subjectLabel: string;
+    subjectPlaceholder: string;
+    messageLabel: string;
+    messagePlaceholder: string;
+    sendBtn: string;
+    sendingBtn: string;
+    successTitle: string;
+    successDesc: string;
   };
   demo: {
     sectionBadge: string;
@@ -491,6 +505,20 @@ export const translations: Record<Language, Translations> = {
       communityCardDesc: "Join our native Khmer signer review board to shape new gestures, translations, and features.",
       getInTouchBtn: "Send Message / Email",
       needHelp: "Need assistance or organizational access? Get in touch with our team",
+      formTitle: "Send Us a Direct Message",
+      formSubtitle: "Fill in the details below and we will get back to you promptly.",
+      nameLabel: "Your Full Name",
+      namePlaceholder: "Alex Doe",
+      emailLabel: "Your Email Address",
+      emailPlaceholder: "alex@example.com",
+      subjectLabel: "Subject",
+      subjectPlaceholder: "Question about SignMate",
+      messageLabel: "Your Message",
+      messagePlaceholder: "I’d like to know more about the project.",
+      sendBtn: "Send Message",
+      sendingBtn: "Sending Message...",
+      successTitle: "Message Delivered!",
+      successDesc: "Thank you for reaching out! Our team has received your inquiry.",
     },
     translate: {
       title: "Translation Workspace",
@@ -796,6 +824,20 @@ export const translations: Record<Language, Translations> = {
       communityCardDesc: "ចូលរួមផ្តល់មតិយោបល់ដើម្បីរួមចំណែកកែលម្អកាយវិការថ្មីៗ និងការបកប្រែឱ្យកាន់តែត្រឹមត្រូវ។",
       getInTouchBtn: "ផ្ញើសារ / អ៊ីមែល",
       needHelp: "ត្រូវការជំនួយ ឬសិទ្ធិចូលដំណើរការស្ថាប័ន? សូមទាក់ទងមកកាន់ក្រុមការងារយើង",
+      formTitle: "ផ្ញើសារមកកាន់យើងដោយផ្ទាល់",
+      formSubtitle: "បំពេញព័ត៌មានខាងក្រោម ហើយក្រុមការងារយើងនឹងឆ្លើយតបទៅកាន់លោកអ្នកវិញក្នុងពេលឆាប់ៗ។",
+      nameLabel: "ឈ្មោះពេញរបស់អ្នក",
+      namePlaceholder: "Alex Doe",
+      emailLabel: "អាសយដ្ឋានអ៊ីមែល",
+      emailPlaceholder: "alex@example.com",
+      subjectLabel: "ប្រធានបទ",
+      subjectPlaceholder: "Question about SignMate",
+      messageLabel: "ខ្លឹមសារសាររបស់អ្នក",
+      messagePlaceholder: "I’d like to know more about the project.",
+      sendBtn: "ផ្ញើសារ",
+      sendingBtn: "កំពុងផ្ញើសារ...",
+      successTitle: "សារត្រូវបានបញ្ជូនដោយជោគជ័យ!",
+      successDesc: "សូមអរគុណសម្រាប់ការទាក់ទងមកកាន់យើង។ ក្រុមការងារយើងបានទទួលសាររបស់លោកអ្នកហើយ។",
     },
     translate: {
       title: "កន្លែងបកប្រែភាសាសញ្ញា",
