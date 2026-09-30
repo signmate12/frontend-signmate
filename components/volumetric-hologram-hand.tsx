@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState, useCallback } from "react";
 import datasetLandmarksRaw from "@/lib/dataset_landmarks.json";
 import { useTheme } from "@/components/theme-provider";
-import { RotateCcw, ZoomIn } from "lucide-react";
+import { RotateCcw, ZoomIn, Play, Pause } from "lucide-react";
 
 // MediaPipe 21 hand landmark connections — finger chains
 const FINGER_CHAINS: number[][] = [
@@ -262,6 +262,28 @@ export function VolumetricHologramHand({
   const [holoTheme, setHoloTheme] = useState<HologramTheme>("emerald");
   const activeTheme = THEME_CONFIGS[holoTheme];
 
+  // Auto-Orbit and Gesture Motion State
+  const [isAutoOrbiting, setIsAutoOrbiting] = useState(true);
+  const transitionProgressRef = useRef(1.0);
+  const lastSignKeyRef = useRef(signKey);
+
+  // Trigger pulse ripple on sign transition
+  if (lastSignKeyRef.current !== signKey) {
+    lastSignKeyRef.current = signKey;
+    transitionProgressRef.current = 0.0;
+  }
+
+  // 3D Ambient Hologram Cyber Dust Particles
+  const particlesRef = useRef(
+    Array.from({ length: 22 }, () => ({
+      x: 0.2 + Math.random() * 0.6,
+      y: 0.15 + Math.random() * 0.75,
+      speed: 0.0012 + Math.random() * 0.002,
+      size: 1.1 + Math.random() * 1.5,
+      phase: Math.random() * Math.PI * 2,
+    }))
+  );
+
   // Target landmarks from normalized sign templates or fallback
   const targetLandmarks =
     SIGN_TEMPLATES[signKey] ||
@@ -297,6 +319,7 @@ export function VolumetricHologramHand({
     targetYawRef.current = 0;
     targetPitchRef.current = 0;
     mouseTiltRef.current = { x: 0, y: 0 };
+    setIsAutoOrbiting(true);
     setHudStats({ zoom: "1.00x", angle: "0°" });
   }, []);
 
@@ -379,9 +402,26 @@ export function VolumetricHologramHand({
       t += 0.024;
       frameCount++;
 
-      // Spring LERP physics for orientation, zoom & parallax
-      currentYawRef.current += (targetYawRef.current - currentYawRef.current) * 0.1;
-      currentPitchRef.current += (targetPitchRef.current - currentPitchRef.current) * 0.1;
+      // Spring LERP physics with Auto-Orbit and Anti-Edge-Lock guard
+      if (isAutoOrbiting && !isDraggingRef.current) {
+        const autoSwayYaw = Math.sin(t * 0.7) * 0.22;
+        const autoSwayPitch = Math.cos(t * 0.5) * 0.05;
+        currentYawRef.current += (targetYawRef.current + autoSwayYaw - currentYawRef.current) * 0.06;
+        currentPitchRef.current += (targetPitchRef.current + autoSwayPitch - currentPitchRef.current) * 0.06;
+      } else {
+        currentYawRef.current += (targetYawRef.current - currentYawRef.current) * 0.1;
+        currentPitchRef.current += (targetPitchRef.current - currentPitchRef.current) * 0.1;
+      }
+
+      // Safeguard: Smoothly spring back if dragged to extreme side edge (preventing flat angle -89°)
+      if (!isDraggingRef.current) {
+        if (targetYawRef.current > 1.15) {
+          targetYawRef.current += (0.3 - targetYawRef.current) * 0.04;
+        } else if (targetYawRef.current < -1.15) {
+          targetYawRef.current += (-0.3 - targetYawRef.current) * 0.04;
+        }
+      }
+
       currentZoomRef.current += (targetZoomRef.current - currentZoomRef.current) * 0.09;
       scrollParallaxRef.current += (targetParallaxRef.current - scrollParallaxRef.current) * 0.08;
 
@@ -429,28 +469,106 @@ export function VolumetricHologramHand({
       ctx.fillStyle = bgRadial;
       ctx.fillRect(0, 0, width, height);
 
-      // ── 2. Smooth Landmark Physics & 3D Tilt ──
+      // ── 2. Floating 3D Cyber Dust Particles ──
+      ctx.save();
+      const pScale = Math.min(width, height) * 0.86 * currentZoomRef.current;
+      for (let pIdx = 0; pIdx < particlesRef.current.length; pIdx++) {
+        const p = particlesRef.current[pIdx];
+        p.y -= p.speed;
+        p.x += Math.sin(t * 1.5 + p.phase) * 0.0008;
+        if (p.y < 0.08) {
+          p.y = 0.92;
+          p.x = 0.2 + Math.random() * 0.6;
+        }
+        const px = (p.x - 0.5) * pScale + centerX;
+        const py = (p.y - 0.5) * pScale + centerY;
+        const pAlpha = Math.sin(t * 2.2 + p.phase) * 0.2 + 0.35;
+        ctx.fillStyle = activeTheme.dotColor(isDark, Math.max(0.08, pAlpha));
+        ctx.beginPath();
+        ctx.arc(px, py, p.size * currentZoomRef.current, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // ── 3. Smooth Landmark Physics & Articulated Gesture Choreography ──
       const curr = currentPointsRef.current;
       if (curr.length !== targetLandmarks.length) {
         currentPointsRef.current = targetLandmarks.map((p) => ({ ...p }));
       } else {
         for (let i = 0; i < curr.length; i++) {
           const target = targetLandmarks[i];
-          let floatX = Math.sin(t * 1.8 + i * 0.35) * 0.007;
-          let floatY = Math.cos(t * 1.5 + i * 0.4) * 0.007;
 
-          // Living sign-specific choreography
-          if (signKey === "bye" && i >= 5) {
-            floatX += Math.sin(t * 3.6 + (i % 4) * 0.4) * 0.035;
-          } else if (signKey === "hello" && i >= 5) {
-            floatX += Math.sin(t * 2.2 + (i % 4) * 0.3) * 0.015;
+          // Dynamic gesture choreography per sign
+          let gestureX = 0;
+          let gestureY = 0;
+          let gestureZ = 0;
+
+          if (signKey === "hello") {
+            // Welcoming greeting wave: wrist rocks gently, fingers flex warmly in wave sequence
+            const wave = Math.sin(t * 2.6);
+            if (i === 0) {
+              gestureX = wave * -0.012;
+            } else if (i >= 1 && i <= 4) {
+              gestureX = wave * 0.018 + Math.sin(t * 3.0) * 0.01;
+              gestureZ = Math.cos(t * 2.6) * 0.015;
+            } else if (i >= 5) {
+              const fingerIdx = Math.floor((i - 5) / 4);
+              const jointInFinger = (i - 5) % 4;
+              const fingerPhase = fingerIdx * 0.22 + jointInFinger * 0.14;
+              gestureX = Math.sin(t * 2.6 - fingerPhase) * (0.026 + jointInFinger * 0.009);
+              gestureY = Math.cos(t * 2.6) * 0.01;
+              gestureZ = Math.sin(t * 1.8 + fingerPhase) * 0.018;
+            }
           } else if (signKey === "thank_you") {
-            floatY += Math.sin(t * 1.8) * 0.02;
+            // Respectful bow / chest-to-forward motion
+            const bowCycle = Math.sin(t * 2.0);
+            const bowZ = Math.cos(t * 2.0);
+            gestureY = bowCycle * 0.025;
+            gestureZ = bowZ * -0.03;
+            if (i >= 5) {
+              const jointInFinger = (i - 5) % 4;
+              gestureY += bowCycle * 0.012 * jointInFinger;
+            }
+          } else if (signKey === "perfect") {
+            // Conversational inquiry ("How are you?"): gentle palm tilt and finger breathing
+            const inquire = Math.sin(t * 2.2);
+            gestureX = Math.cos(t * 1.8) * 0.016;
+            gestureY = inquire * 0.016;
+            if (i >= 5 && i <= 8) {
+              gestureZ = Math.sin(t * 2.2) * 0.022;
+            }
+            if (i >= 9 && i <= 12) {
+              gestureZ = Math.sin(t * 2.2 + 0.3) * 0.018;
+            }
+          } else if (signKey === "yes") {
+            // "Please help me": upward expressive reaching motion
+            const reach = Math.sin(t * 1.9);
+            gestureY = -Math.abs(reach) * 0.032;
+            gestureZ = reach * -0.022;
+            if (i >= 5) {
+              const jointInFinger = (i - 5) % 4;
+              gestureY -= (jointInFinger * 0.009) * Math.abs(reach);
+            }
+          } else if (signKey === "bye") {
+            // Continuous energetic goodbye wave
+            const waveFast = Math.sin(t * 3.8);
+            if (i === 0) {
+              gestureX = waveFast * -0.014;
+            } else if (i >= 5) {
+              const fingerIdx = Math.floor((i - 5) / 4);
+              const jointInFinger = (i - 5) % 4;
+              gestureX = waveFast * (0.042 + jointInFinger * 0.011 + fingerIdx * 0.004);
+              gestureY = Math.abs(Math.sin(t * 3.8)) * 0.012;
+            }
           }
 
-          curr[i].x += (target.x + floatX - curr[i].x) * 0.12;
-          curr[i].y += (target.y + floatY - curr[i].y) * 0.12;
-          curr[i].z += (target.z - curr[i].z) * 0.12;
+          // Subtle organic micro-drift
+          const microFloatX = Math.sin(t * 1.4 + i * 0.35) * 0.004;
+          const microFloatY = Math.cos(t * 1.2 + i * 0.4) * 0.004;
+
+          curr[i].x += (target.x + gestureX + microFloatX - curr[i].x) * 0.13;
+          curr[i].y += (target.y + gestureY + microFloatY - curr[i].y) * 0.13;
+          curr[i].z += (target.z + gestureZ - curr[i].z) * 0.13;
         }
       }
 
@@ -615,12 +733,66 @@ export function VolumetricHologramHand({
       });
       ctx.restore();
 
+      // ── 6. Sci-Fi Vertical Laser Scanline Sweep & Flares ──
+      ctx.save();
+      const laserY = centerY + Math.sin(t * 1.3) * (145 * currentZoomRef.current);
+      const laserHalfW = 220 * currentZoomRef.current;
+      const laserGrad = ctx.createLinearGradient(
+        centerX - laserHalfW, laserY,
+        centerX + laserHalfW, laserY
+      );
+      laserGrad.addColorStop(0, "rgba(0, 0, 0, 0)");
+      laserGrad.addColorStop(0.2, activeTheme.dotColor(isDark, 0.2));
+      laserGrad.addColorStop(0.5, activeTheme.dotColor(isDark, 0.85));
+      laserGrad.addColorStop(0.8, activeTheme.dotColor(isDark, 0.2));
+      laserGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+
+      ctx.beginPath();
+      ctx.moveTo(centerX - laserHalfW, laserY);
+      ctx.lineTo(centerX + laserHalfW, laserY);
+      ctx.strokeStyle = laserGrad;
+      ctx.lineWidth = isDark ? 1.6 : 2.0;
+      ctx.shadowColor = activeTheme.boneGlow(isDark);
+      ctx.shadowBlur = isDark ? 10 : 5;
+      ctx.stroke();
+
+      // Intersecting flare rings on joints near scanline
+      screenPoints.forEach((pt) => {
+        const dist = Math.abs(pt.y - laserY);
+        if (dist < 14) {
+          const intensity = 1 - dist / 14;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, 10 * currentZoomRef.current, 0, Math.PI * 2);
+          ctx.strokeStyle = activeTheme.jointCore(isDark, true);
+          ctx.lineWidth = 1.4 * intensity;
+          ctx.shadowBlur = 12 * intensity;
+          ctx.stroke();
+        }
+      });
+      ctx.restore();
+
+      // ── 7. Sign Transition Pulse Ripple ──
+      if (transitionProgressRef.current < 1.0) {
+        transitionProgressRef.current += 0.035;
+        const rippleR = transitionProgressRef.current * 180 * currentZoomRef.current;
+        const rippleAlpha = (1.0 - transitionProgressRef.current) * 0.45;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(centerX, centerY, rippleR, 0, Math.PI * 2);
+        ctx.strokeStyle = activeTheme.dotColor(isDark, rippleAlpha);
+        ctx.lineWidth = 2.0;
+        ctx.shadowColor = activeTheme.boneGlow(isDark);
+        ctx.shadowBlur = 10;
+        ctx.stroke();
+        ctx.restore();
+      }
+
       animId = requestAnimationFrame(render);
     };
 
     animId = requestAnimationFrame(render);
     return () => cancelAnimationFrame(animId);
-  }, [targetLandmarks, isDark, holoTheme, activeTheme, signKey]);
+  }, [targetLandmarks, isDark, holoTheme, activeTheme, signKey, isAutoOrbiting]);
 
   return (
     <div
@@ -658,8 +830,25 @@ export function VolumetricHologramHand({
         </span>
       </div>
 
-      {/* Top-Right Telemetry Data with Theme Switcher & Recenter */}
+      {/* Top-Right Telemetry Data with Theme Switcher, Auto-Motion & Recenter */}
       <div className="absolute top-3 right-3 z-20 flex items-center gap-1.5">
+        {/* Auto Orbit & Motion Toggle */}
+        <button
+          onClick={() => setIsAutoOrbiting((prev) => !prev)}
+          className={`p-1.5 rounded-md border flex items-center gap-1 transition-all cursor-pointer ${
+            isAutoOrbiting
+              ? isDark
+                ? "bg-emerald-500/20 border-emerald-500/50 text-emerald-300"
+                : "bg-emerald-50 border-emerald-300 text-emerald-700 shadow-xs"
+              : isDark
+              ? "bg-black/60 hover:bg-black/80 border-slate-700 text-slate-400 hover:text-white"
+              : "bg-white/85 hover:bg-white border-slate-200 text-slate-500 hover:text-slate-900 shadow-xs"
+          }`}
+          title={isAutoOrbiting ? "Pause Auto-Motion" : "Resume Auto-Motion"}
+        >
+          {isAutoOrbiting ? <Play className="w-3 h-3 fill-current" /> : <Pause className="w-3 h-3" />}
+        </button>
+
         {/* Hologram Color Theme Switcher */}
         <button
           onClick={cycleTheme}

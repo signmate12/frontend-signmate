@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -49,6 +49,8 @@ import {
   Check,
   Loader2,
   User,
+  Play,
+  Pause,
 } from "lucide-react";
 import { toast } from "sonner";
 import { speakTranslation, playAudioChime } from "@/lib/speech";
@@ -63,6 +65,17 @@ export default function LandingPage() {
   const { isAuthenticated } = useAuth();
   const [selectedSample, setSelectedSample] = useState(0);
   const [isDemoFullscreen, setIsDemoFullscreen] = useState(false);
+  const [speakingAudio, setSpeakingAudio] = useState<"khmer" | "english" | null>(null);
+  const [isAutoTour, setIsAutoTour] = useState(false);
+
+  // Auto-tour signs cycler
+  useEffect(() => {
+    if (!isAutoTour) return;
+    const timer = setInterval(() => {
+      setSelectedSample((prev) => (prev + 1) % 5);
+    }, 4500);
+    return () => clearInterval(timer);
+  }, [isAutoTour]);
 
   // Get In Touch Form State
   const [contactForm, setContactForm] = useState({
@@ -174,35 +187,40 @@ export default function LandingPage() {
   ) => {
     // 1. Play immediate pleasant Web Audio chime so user hears audio feedback right away
     playAudioChime();
+    setSpeakingAudio(mode === "both" ? "khmer" : mode);
 
-    // 2. Perform speech synthesis with graceful English fallback if Khmer voice pack is not installed
-    const result = await speakTranslation({
-      text: khmerText,
-      english: englishText,
-      langMode: mode,
-      onKhmerUnavailable: () => {
-        toast.info(
-          language === "kh"
-            ? `រកមិនឃើញសម្លេងខ្មែរលើឧបករណ៍នេះទេ។ កំពុងអានអត្ថន័យ "${englishText}"។`
-            : `Khmer voice not installed on device; speaking "${englishText}".`
-        );
-      },
-      onError: (msg) => {
-        toast.error(
-          language === "kh"
-            ? "មិនអាចចាក់សម្លេងបានទេ។ សូមពិនិត្យមើលសម្លេងឧបករណ៍របស់អ្នក។"
-            : msg
-        );
-      },
-    });
+    try {
+      // 2. Perform speech synthesis with graceful English fallback if Khmer voice pack is not installed
+      const result = await speakTranslation({
+        text: khmerText,
+        english: englishText,
+        langMode: mode,
+        onKhmerUnavailable: () => {
+          toast.info(
+            language === "kh"
+              ? `រកមិនឃើញសម្លេងខ្មែរលើឧបករណ៍នេះទេ។ កំពុងអានអត្ថន័យ "${englishText}"។`
+              : `Khmer voice not installed on device; speaking "${englishText}".`
+          );
+        },
+        onError: (msg) => {
+          toast.error(
+            language === "kh"
+              ? "មិនអាចចាក់សម្លេងបានទេ។ សូមពិនិត្យមើលសម្លេងឧបករណ៍របស់អ្នក។"
+              : msg
+          );
+        },
+      });
 
-    if (result === "spoken") {
-      const modeLabel = mode === "both" ? "Khmer + English" : mode === "khmer" ? "Khmer" : "English";
-      toast.success(
-        language === "kh"
-          ? `កំពុងចាក់សម្លេង (${modeLabel}): "${khmerText}" / "${englishText}"`
-          : `Playing sound (${modeLabel}): "${khmerText}" / "${englishText}"`
-      );
+      if (result === "spoken") {
+        const modeLabel = mode === "both" ? "Khmer + English" : mode === "khmer" ? "Khmer" : "English";
+        toast.success(
+          language === "kh"
+            ? `កំពុងចាក់សម្លេង (${modeLabel}): "${khmerText}" / "${englishText}"`
+            : `Playing sound (${modeLabel}): "${khmerText}" / "${englishText}"`
+        );
+      }
+    } finally {
+      setTimeout(() => setSpeakingAudio(null), 1400);
     }
   };
 
@@ -226,7 +244,7 @@ export default function LandingPage() {
               {/* Heading */}
               <h1 className="animate-slide-up-2 text-4xl sm:text-5xl md:text-6xl lg:text-5xl xl:text-6xl 2xl:text-7xl font-extrabold tracking-tight leading-[1.12] mb-5 text-foreground">
                 {t.hero.titlePart1}{" "}
-                <span className="text-primary relative inline-block">
+                <span className="relative inline-block bg-gradient-to-r from-emerald-600 via-emerald-400 to-emerald-600 dark:from-emerald-400 dark:via-emerald-200 dark:to-emerald-400 bg-clip-text text-transparent animate-shimmer">
                   {t.hero.titleHighlight}
                   <span className="absolute -bottom-1.5 left-0 right-0 h-1.5 bg-primary/30 rounded-full blur-[1px]" />
                 </span>
@@ -356,7 +374,15 @@ export default function LandingPage() {
                             className="rounded-lg text-[11px] gap-1 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:bg-white/20 dark:hover:bg-white/30 dark:text-white border border-emerald-500/20 dark:border-transparent shadow-xs px-2 h-7"
                             title="Play Khmer Voice"
                           >
-                            <Volume2 className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                            {speakingAudio === "khmer" ? (
+                              <div className="flex items-end gap-0.5 h-3 px-0.5">
+                                <span className="w-0.5 bg-emerald-600 dark:bg-emerald-300 rounded-full animate-sound-1" />
+                                <span className="w-0.5 bg-emerald-600 dark:bg-emerald-300 rounded-full animate-sound-2" />
+                                <span className="w-0.5 bg-emerald-600 dark:bg-emerald-300 rounded-full animate-sound-3" />
+                              </div>
+                            ) : (
+                              <Volume2 className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                            )}
                             <span>ខ្មែរ</span>
                           </Button>
                           <Button
@@ -366,7 +392,15 @@ export default function LandingPage() {
                             className="rounded-lg text-[11px] gap-1 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:bg-white/20 dark:hover:bg-white/30 dark:text-white border border-emerald-500/20 dark:border-transparent shadow-xs px-2 h-7"
                             title="Play English Voice"
                           >
-                            <Volume2 className="w-3 h-3 text-emerald-600 dark:text-primary" />
+                            {speakingAudio === "english" ? (
+                              <div className="flex items-end gap-0.5 h-3 px-0.5">
+                                <span className="w-0.5 bg-emerald-600 dark:bg-primary rounded-full animate-sound-1" />
+                                <span className="w-0.5 bg-emerald-600 dark:bg-primary rounded-full animate-sound-2" />
+                                <span className="w-0.5 bg-emerald-600 dark:bg-primary rounded-full animate-sound-3" />
+                              </div>
+                            ) : (
+                              <Volume2 className="w-3 h-3 text-emerald-600 dark:text-primary" />
+                            )}
                             <span>EN</span>
                           </Button>
                         </div>
@@ -374,8 +408,20 @@ export default function LandingPage() {
                     </div>
                   </div>
 
-                  {/* Sample Signs Clicker Bar */}
+                  {/* Sample Signs Clicker Bar with Auto-Tour Toggle */}
                   <div className="mt-3 pt-2.5 border-t border-border/50 flex flex-wrap items-center gap-1.5">
+                    <button
+                      onClick={() => setIsAutoTour((prev) => !prev)}
+                      className={`px-1.5 py-1 rounded-md text-[10px] font-semibold flex items-center gap-1 border transition-all cursor-pointer ${
+                        isAutoTour
+                          ? "bg-emerald-500/20 text-emerald-600 dark:text-emerald-300 border-emerald-500/40 shadow-xs"
+                          : "bg-secondary/60 hover:bg-secondary text-muted-foreground border-border/50"
+                      }`}
+                      title={isAutoTour ? "Pause Auto-Tour of Gestures" : "Auto-Play Signs Tour"}
+                    >
+                      {isAutoTour ? <Pause className="w-2.5 h-2.5" /> : <Play className="w-2.5 h-2.5 fill-current" />}
+                      <span className="font-mono text-[9px]">{isAutoTour ? "TOUR ON" : "TOUR"}</span>
+                    </button>
                     <span className="text-[11px] text-muted-foreground font-medium mr-0.5">
                       {language === "kh" ? "សាកល្បង:" : "Try:"}
                     </span>
@@ -383,13 +429,16 @@ export default function LandingPage() {
                       <button
                         key={item.kh}
                         onClick={() => setSelectedSample(idx)}
-                        className={`px-2 py-1 rounded-md text-[11px] font-semibold transition-all ${
+                        className={`relative px-2 py-1 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${
                           selectedSample === idx
                             ? "bg-primary text-primary-foreground shadow-sm scale-105"
                             : "bg-secondary/60 hover:bg-secondary text-foreground border border-border/50"
                         }`}
                       >
-                        {item.kh}
+                        <span>{item.kh}</span>
+                        {selectedSample === idx && isAutoTour && (
+                          <span className="absolute bottom-0 left-1 right-1 h-0.5 bg-white/70 rounded-full animate-pulse" />
+                        )}
                       </button>
                     ))}
                   </div>
@@ -676,8 +725,8 @@ export default function LandingPage() {
         <div className="container mx-auto px-4 max-w-5xl">
           <ScrollReveal variant="up">
             <div className="text-center max-w-2xl mx-auto mb-14">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 mb-3 rounded-full bg-primary/10 text-primary text-xs font-semibold uppercase tracking-wider">
-                <Cpu className="w-3.5 h-3.5" />
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 mb-3 rounded-full bg-primary/10 text-primary text-xs font-semibold uppercase tracking-wider border border-primary/20 shadow-xs">
+                <Cpu className="w-3.5 h-3.5 animate-pulse" />
                 <span>{t.howItWorks.sectionBadge}</span>
               </div>
               <h2 className="text-3xl sm:text-4xl font-bold tracking-tight mb-3 text-foreground">
@@ -689,18 +738,29 @@ export default function LandingPage() {
             </div>
           </ScrollReveal>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 relative">
+            {/* Connecting Pipeline Beam (Desktop) */}
+            <div className="hidden md:block absolute top-[68px] left-[20%] right-[20%] h-[2px] bg-emerald-500/20 z-0 pointer-events-none overflow-hidden">
+              <div className="w-1/3 h-full bg-gradient-to-r from-transparent via-emerald-400 to-transparent animate-pipeline-beam" />
+            </div>
+
             {/* Step 1 */}
-            <ScrollReveal variant="up" delay={0} className="h-full">
-              <div className="h-full p-6 sm:p-7 rounded-2xl border border-border/80 glass-card bento-glow flex flex-col justify-between shadow-sm">
+            <ScrollReveal variant="up" delay={0} className="h-full z-10">
+              <div className="group h-full p-6 sm:p-7 rounded-2xl border border-border/80 glass-card bento-glow flex flex-col justify-between shadow-sm hover:-translate-y-1.5 hover:border-emerald-500/50 hover:shadow-lg transition-all duration-300">
                 <div>
-                  <div className="w-12 h-12 rounded-xl bg-primary/10 text-primary flex items-center justify-center mb-5 font-bold text-lg">
-                    <Camera className="w-6 h-6" />
+                  <div className="relative w-14 h-14 rounded-2xl bg-primary/10 text-primary flex items-center justify-center mb-5 font-bold text-lg border border-primary/20 group-hover:scale-105 transition-transform duration-300">
+                    {/* Scanning Reticle Accents */}
+                    <span className="absolute -top-1 -left-1 w-2.5 h-2.5 border-t-2 border-l-2 border-emerald-500 animate-reticle" />
+                    <span className="absolute -top-1 -right-1 w-2.5 h-2.5 border-t-2 border-r-2 border-emerald-500 animate-reticle" />
+                    <span className="absolute -bottom-1 -left-1 w-2.5 h-2.5 border-b-2 border-l-2 border-emerald-500 animate-reticle" />
+                    <span className="absolute -bottom-1 -right-1 w-2.5 h-2.5 border-b-2 border-r-2 border-emerald-500 animate-reticle" />
+                    <Camera className="w-6 h-6 text-primary" />
                   </div>
-                  <div className="text-[11px] font-mono font-bold text-primary uppercase tracking-widest mb-1.5">
-                    STEP 01
+                  <div className="text-[11px] font-mono font-bold text-primary uppercase tracking-widest mb-1.5 flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping" />
+                    <span>STEP 01</span>
                   </div>
-                  <h3 className="text-lg font-bold mb-2 text-foreground">
+                  <h3 className="text-lg font-bold mb-2 text-foreground group-hover:text-primary transition-colors">
                     {t.howItWorks.step1Title}
                   </h3>
                   <p className="text-muted-foreground text-xs sm:text-sm leading-relaxed">
@@ -708,23 +768,28 @@ export default function LandingPage() {
                   </p>
                 </div>
                 <div className="mt-5 pt-3 border-t border-border/50 text-[11px] text-emerald-600 dark:text-emerald-400 font-medium flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
                   <span>{language === "kh" ? "កាមេរ៉ាធម្មតា មិនបាច់ឧបករណ៍ជំនួយ" : "Standard Web Camera"}</span>
                 </div>
               </div>
             </ScrollReveal>
 
             {/* Step 2 */}
-            <ScrollReveal variant="up" delay={120} className="h-full">
-              <div className="h-full p-6 sm:p-7 rounded-2xl border border-border/80 glass-card bento-glow flex flex-col justify-between shadow-sm">
+            <ScrollReveal variant="up" delay={120} className="h-full z-10">
+              <div className="group h-full p-6 sm:p-7 rounded-2xl border border-border/80 glass-card bento-glow flex flex-col justify-between shadow-sm hover:-translate-y-1.5 hover:border-emerald-500/50 hover:shadow-lg transition-all duration-300">
                 <div>
-                  <div className="w-12 h-12 rounded-xl bg-primary/10 text-primary flex items-center justify-center mb-5 font-bold text-lg">
-                    <Cpu className="w-6 h-6" />
+                  <div className="relative w-14 h-14 rounded-2xl bg-primary/10 text-primary flex items-center justify-center mb-5 font-bold text-lg border border-primary/20 group-hover:scale-105 transition-transform duration-300">
+                    {/* Rotating Cyber Neural Ring */}
+                    <svg className="absolute inset-0 w-full h-full p-1 animate-spin-slow pointer-events-none" viewBox="0 0 100 100">
+                      <circle cx="50" cy="50" r="46" fill="none" stroke="currentColor" strokeWidth="2.5" strokeDasharray="8 6" className="text-emerald-500/40" />
+                    </svg>
+                    <Cpu className="w-6 h-6 text-primary" />
                   </div>
-                  <div className="text-[11px] font-mono font-bold text-primary uppercase tracking-widest mb-1.5">
-                    STEP 02
+                  <div className="text-[11px] font-mono font-bold text-primary uppercase tracking-widest mb-1.5 flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping" />
+                    <span>STEP 02</span>
                   </div>
-                  <h3 className="text-lg font-bold mb-2 text-foreground">
+                  <h3 className="text-lg font-bold mb-2 text-foreground group-hover:text-primary transition-colors">
                     {t.howItWorks.step2Title}
                   </h3>
                   <p className="text-muted-foreground text-xs sm:text-sm leading-relaxed">
@@ -732,23 +797,30 @@ export default function LandingPage() {
                   </p>
                 </div>
                 <div className="mt-5 pt-3 border-t border-border/50 text-[11px] text-emerald-600 dark:text-emerald-400 font-medium flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
                   <span>{language === "kh" ? "MediaPipe ២១ ចំណុចលើឧបករណ៍" : "21 On-Device Landmarks"}</span>
                 </div>
               </div>
             </ScrollReveal>
 
             {/* Step 3 */}
-            <ScrollReveal variant="up" delay={240} className="h-full">
-              <div className="h-full p-6 sm:p-7 rounded-2xl border border-border/80 glass-card bento-glow flex flex-col justify-between shadow-sm">
+            <ScrollReveal variant="up" delay={240} className="h-full z-10">
+              <div className="group h-full p-6 sm:p-7 rounded-2xl border border-border/80 glass-card bento-glow flex flex-col justify-between shadow-sm hover:-translate-y-1.5 hover:border-emerald-500/50 hover:shadow-lg transition-all duration-300">
                 <div>
-                  <div className="w-12 h-12 rounded-xl bg-primary/10 text-primary flex items-center justify-center mb-5 font-bold text-lg">
-                    <Volume2 className="w-6 h-6" />
+                  <div className="relative w-14 h-14 rounded-2xl bg-primary/10 text-primary flex items-center justify-center mb-5 font-bold text-lg border border-primary/20 group-hover:scale-105 transition-transform duration-300">
+                    <Volume2 className="w-6 h-6 text-primary" />
+                    {/* Mini Bouncing Equalizer Bars */}
+                    <div className="absolute -bottom-1.5 right-1 flex items-end gap-0.5 h-3 px-1 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-500/30">
+                      <span className="w-0.5 bg-emerald-500 rounded-full animate-sound-1" />
+                      <span className="w-0.5 bg-emerald-500 rounded-full animate-sound-2" />
+                      <span className="w-0.5 bg-emerald-500 rounded-full animate-sound-3" />
+                    </div>
                   </div>
-                  <div className="text-[11px] font-mono font-bold text-primary uppercase tracking-widest mb-1.5">
-                    STEP 03
+                  <div className="text-[11px] font-mono font-bold text-primary uppercase tracking-widest mb-1.5 flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping" />
+                    <span>STEP 03</span>
                   </div>
-                  <h3 className="text-lg font-bold mb-2 text-foreground">
+                  <h3 className="text-lg font-bold mb-2 text-foreground group-hover:text-primary transition-colors">
                     {t.howItWorks.step3Title}
                   </h3>
                   <p className="text-muted-foreground text-xs sm:text-sm leading-relaxed">
@@ -756,7 +828,7 @@ export default function LandingPage() {
                   </p>
                 </div>
                 <div className="mt-5 pt-3 border-t border-border/50 text-[11px] text-emerald-600 dark:text-emerald-400 font-medium flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
                   <span>{language === "kh" ? "សំឡេងអានខ្មែរ និងអង់គ្លេស" : "Dual Spoken Audio"}</span>
                 </div>
               </div>
@@ -770,8 +842,8 @@ export default function LandingPage() {
         <div className="container mx-auto px-4 max-w-5xl">
           <ScrollReveal variant="up">
             <div className="text-center max-w-2xl mx-auto mb-14">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 mb-3 rounded-full bg-primary/10 text-primary text-xs font-semibold uppercase tracking-wider">
-                <HeartHandshake className="w-3.5 h-3.5" />
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 mb-3 rounded-full bg-primary/10 text-primary text-xs font-semibold uppercase tracking-wider border border-primary/20 shadow-xs">
+                <HeartHandshake className="w-3.5 h-3.5 animate-pulse" />
                 <span>{t.about.sectionBadge}</span>
               </div>
               <h2 className="text-3xl sm:text-4xl font-bold tracking-tight mb-3 text-foreground">
@@ -786,12 +858,13 @@ export default function LandingPage() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {/* Mission */}
             <ScrollReveal variant="up" delay={0} className="h-full">
-              <div className="h-full p-6 sm:p-7 rounded-2xl border border-border/80 glass-card bento-glow flex flex-col justify-between shadow-sm">
+              <div className="group h-full p-6 sm:p-7 rounded-2xl border border-border/80 glass-card bento-glow flex flex-col justify-between shadow-sm hover:-translate-y-1.5 hover:border-emerald-500/50 hover:shadow-lg transition-all duration-300">
                 <div>
-                  <div className="w-12 h-12 rounded-xl bg-primary/10 text-primary flex items-center justify-center mb-5">
-                    <HeartHandshake className="w-6 h-6" />
+                  <div className="relative w-14 h-14 rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-5 border border-emerald-500/20 group-hover:scale-105 transition-transform duration-300">
+                    <HeartHandshake className="w-6 h-6 animate-heartbeat" />
+                    <span className="absolute inset-0 rounded-2xl bg-emerald-500/10 animate-pulse pointer-events-none" />
                   </div>
-                  <h3 className="text-lg font-bold mb-2 text-foreground">
+                  <h3 className="text-lg font-bold mb-2 text-foreground group-hover:text-primary transition-colors">
                     {t.about.missionTitle}
                   </h3>
                   <p className="text-muted-foreground text-xs sm:text-sm leading-relaxed">
@@ -803,12 +876,13 @@ export default function LandingPage() {
 
             {/* Privacy */}
             <ScrollReveal variant="up" delay={120} className="h-full">
-              <div className="h-full p-6 sm:p-7 rounded-2xl border border-border/80 glass-card bento-glow flex flex-col justify-between shadow-sm">
+              <div className="group h-full p-6 sm:p-7 rounded-2xl border border-border/80 glass-card bento-glow flex flex-col justify-between shadow-sm hover:-translate-y-1.5 hover:border-emerald-500/50 hover:shadow-lg transition-all duration-300">
                 <div>
-                  <div className="w-12 h-12 rounded-xl bg-primary/10 text-primary flex items-center justify-center mb-5">
+                  <div className="relative w-14 h-14 rounded-2xl bg-primary/10 text-primary flex items-center justify-center mb-5 border border-primary/20 group-hover:scale-105 transition-transform duration-300">
+                    <span className="absolute inset-0 rounded-2xl border border-emerald-500 animate-shield-protect pointer-events-none" />
                     <Lock className="w-6 h-6" />
                   </div>
-                  <h3 className="text-lg font-bold mb-2 text-foreground">
+                  <h3 className="text-lg font-bold mb-2 text-foreground group-hover:text-primary transition-colors">
                     {t.about.privacyTitle}
                   </h3>
                   <p className="text-muted-foreground text-xs sm:text-sm leading-relaxed">
@@ -820,12 +894,13 @@ export default function LandingPage() {
 
             {/* Community */}
             <ScrollReveal variant="up" delay={240} className="h-full">
-              <div className="h-full p-6 sm:p-7 rounded-2xl border border-border/80 glass-card bento-glow flex flex-col justify-between shadow-sm">
+              <div className="group h-full p-6 sm:p-7 rounded-2xl border border-border/80 glass-card bento-glow flex flex-col justify-between shadow-sm hover:-translate-y-1.5 hover:border-amber-500/50 hover:shadow-lg transition-all duration-300">
                 <div>
-                  <div className="w-12 h-12 rounded-xl bg-primary/10 text-primary flex items-center justify-center mb-5">
-                    <BookOpen className="w-6 h-6" />
+                  <div className="relative w-14 h-14 rounded-2xl bg-amber-500/10 text-amber-500 flex items-center justify-center mb-5 border border-amber-500/20 group-hover:scale-105 transition-transform duration-300">
+                    <BookOpen className="w-6 h-6 group-hover:scale-110 transition-transform duration-300" />
+                    <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-amber-400 animate-ping pointer-events-none" />
                   </div>
-                  <h3 className="text-lg font-bold mb-2 text-foreground">
+                  <h3 className="text-lg font-bold mb-2 text-foreground group-hover:text-amber-500 transition-colors">
                     {t.about.communityTitle}
                   </h3>
                   <p className="text-muted-foreground text-xs sm:text-sm leading-relaxed">
