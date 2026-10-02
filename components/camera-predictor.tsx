@@ -293,6 +293,33 @@ export function CameraPredictor({
           className="absolute inset-0 w-full h-full pointer-events-none object-cover"
         />
 
+        {/* Unauthenticated guest barrier */}
+        {!accessToken && !running && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3.5 bg-neutral-950/90 backdrop-blur-sm z-20 p-6 text-center select-none">
+            <div className="w-14 h-14 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 shadow-lg shadow-amber-500/10">
+              <Camera className="h-7 w-7" />
+            </div>
+            <div className="max-w-sm">
+              <p className="text-base font-bold text-white mb-1">
+                {language === "kh" ? "ទាមទារការចូលគណនី" : "Account Required for Live AI"}
+              </p>
+              <p className="text-xs text-neutral-300 leading-relaxed">
+                {language === "kh"
+                  ? "សូមចូលគណនីរបស់អ្នកដើម្បីដំណើរការការចាប់កាយវិការកាមេរ៉ាផ្ទាល់ និងកត់ត្រាប្រវត្តិបកប្រែ។"
+                  : "Sign in to enable real-time 21-joint hand landmark telemetry and save your session predictions."}
+              </p>
+            </div>
+            <Button
+              asChild
+              className="rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-md shadow-emerald-600/20 px-5 h-9"
+            >
+              <a href="/login?redirect=/dashboard%3Ftab%3Ddetection">
+                {language === "kh" ? "ចូលគណនីឥឡូវនេះ" : "Sign In to Enable"}
+              </a>
+            </Button>
+          </div>
+        )}
+
         {/* Idle prompt state */}
         {!running && !errorMessage && !loading && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-gradient-to-b from-neutral-900/90 via-neutral-950/95 to-neutral-950 p-6 text-center z-10 select-none">
@@ -370,30 +397,43 @@ export function CameraPredictor({
 
       {/* Control button */}
       <div className="flex gap-2">
-        <Button
-          onClick={running ? stopCamera : startCamera}
-          disabled={loading}
-          variant={running ? "destructive" : "default"}
-          className="w-full h-12 rounded-xl text-base font-semibold transition-all shadow-md"
-          size="lg"
-        >
-          {loading ? (
-            <>
-              <Loader2 className="h-5 w-5 animate-spin mr-2" />
-              {t.translate.loadingCamera}
-            </>
-          ) : running ? (
-            <>
-              <StopCircle className="h-5 w-5 mr-2" />
-              {t.translate.stopCamera}
-            </>
-          ) : (
-            <>
+        {!accessToken ? (
+          <Button
+            asChild
+            className="w-full h-12 rounded-xl text-base font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-md cursor-pointer"
+            size="lg"
+          >
+            <a href="/login?redirect=/dashboard%3Ftab%3Ddetection">
               <Play className="h-5 w-5 mr-2" />
-              {t.translate.startCamera}
-            </>
-          )}
-        </Button>
+              {language === "kh" ? "ចូលគណនីដើម្បីចាប់ផ្តើមកាមេរ៉ា" : "Sign In to Start Camera"}
+            </a>
+          </Button>
+        ) : (
+          <Button
+            onClick={running ? stopCamera : startCamera}
+            disabled={loading}
+            variant={running ? "destructive" : "default"}
+            className="w-full h-12 rounded-xl text-base font-semibold transition-all shadow-md cursor-pointer"
+            size="lg"
+          >
+            {loading ? (
+              <>
+                <Loader2 className="h-5 w-5 animate-spin mr-2" />
+                {t.translate.loadingCamera}
+              </>
+            ) : running ? (
+              <>
+                <StopCircle className="h-5 w-5 mr-2" />
+                {t.translate.stopCamera}
+              </>
+            ) : (
+              <>
+                <Play className="h-5 w-5 mr-2" />
+                {t.translate.startCamera}
+              </>
+            )}
+          </Button>
+        )}
       </div>
     </div>
   );
