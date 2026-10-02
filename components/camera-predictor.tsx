@@ -33,17 +33,20 @@ export function CameraPredictor({
   onStatus,
 }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const landmarkerRef = useRef<HandLandmarker | null>(null);
   const frameRef = useRef<number | null>(null);
   const lastRequestRef = useRef(0);
   const requestingRef = useRef(false);
   const rulesRef = useRef<RecognitionRules | null>(null);
-
+  const lastVideoTimeRef = useRef<number>(-1);
+  const lastTimestampRef = useRef<number>(0);
 
   const [running, setRunning] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [handsCount, setHandsCount] = useState<number>(0);
 
   const { t, language } = useLanguage();
 
@@ -53,10 +56,17 @@ export function CameraPredictor({
     streamRef.current?.getTracks().forEach((track) => track.stop());
     streamRef.current = null;
     if (videoRef.current) videoRef.current.srcObject = null;
+    if (canvasRef.current) {
+      const ctx = canvasRef.current.getContext("2d");
+      ctx?.clearRect(0, 0, canvasRef.current.width, canvasRef.current.height);
+    }
     landmarkerRef.current?.close();
     landmarkerRef.current = null;
     eventGate.reset();
     rulesRef.current = null;
+    lastVideoTimeRef.current = -1;
+    lastTimestampRef.current = 0;
+    setHandsCount(0);
     setRunning(false);
     onStatus(language === "kh" ? "កាមេរ៉ាត្រូវបានបញ្ឈប់។" : "Camera stopped.");
   }
@@ -186,43 +196,81 @@ export function CameraPredictor({
     const landmarker = landmarkerRef.current;
     const rules = rulesRef.current;
 
-
     if (!video || !landmarker || !rules || video.readyState < 2) {
       frameRef.current = requestAnimationFrame(processFrame);
       return;
     }
 
-    try {
-      const result = landmarker.detectForVideo(video, performance.now());
-      const hands: DetectedHand[] = result.landmarks.map((landmarks, index) => ({
-        handedness: result.handedness[index]?.[0]?.categoryName ?? "",
-        landmarks,
-      }));
+    if (video.currentTime !== lastVideoTimeRef.current) {
+      lastVideoTimeRef.current = video.currentTime;
+      try {
+        const nowMs = performance.now();
+        const monotonicTimestamp = Math.max(nowMs, lastTimestampRef.current + 1);
+        lastTimestampRef.current = monotonicTimestamp;
 
-      const now = Date.now();
-      eventGate.observeHandPresence(hands.length > 0, now);
-      if (
-        hands.length &&
-        !requestingRef.current &&
-        now - lastRequestRef.current >= rules.request_interval_ms
-      ) {
-        requestingRef.current = true;
-        lastRequestRef.current = now;
-        predictLandmarks(apiUrl, buildPredictionSequence(hands), fetch, accessToken)
-          .then((result) =>
-            onPrediction(result)
-          )
-          .catch((error) =>
-            onStatus(
-              error instanceof Error ? error.message : "Prediction request failed"
-            )
-          )
-          .finally(() => {
-            requestingRef.current = false;
-          });
+        const result = landmarker.detectForVideo(video, monotonicTimestamp);
+        const hands: DetectedHand[] = result.landmarks.map((landmarks, index) => ({
+          handedness: result.handedness[index]?.[0]?.categoryName ?? "",
+          landmarks,
+        }));
+
+        setHandsCount(hands.length);
+
+        // Render landmark points on overlay canvas
+        if (canvasRef.current) {
+          const canvas = canvasRef.current;
+          if (canvas.width !== video.videoWidth || canvas.height !== video.videoHeight) {
+            canvas.width = video.videoWidth || 640;
+            canvas.height = video.videoHeight || 480;
+          }
+          const ctx = canvas.getContext("2d");
+          if (ctx) {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            if (hands.length > 0) {
+              for (const hand of hands) {
+                ctx.fillStyle = "#10b981";
+                for (const pt of hand.landmarks) {
+                  ctx.beginPath();
+                  ctx.arc(pt.x * canvas.width, pt.y * canvas.height, 3.5, 0, 2 * Math.PI);
+                  ctx.fill();
+                }
+              }
+            }
+          }
+        }
+
+        const now = Date.now();
+        eventGate.observeHandPresence(hands.length > 0, now);
+        if (
+          hands.length &&
+          !requestingRef.current &&
+          now - lastRequestRef.current >= rules.request_interval_ms
+        ) {
+          requestingRef.current = true;
+          lastRequestRef.current = now;
+          predictLandmarks(apiUrl, buildPredictionSequence(hands), fetch, accessToken)
+            .then((res) => {
+              onPrediction(res);
+              onStatus(
+                language === "kh"
+                  ? `បានរកឃើញ: ${res.khmer_text || res.text} (${Math.round(res.confidence * 100)}%)`
+                  : `Detected: ${res.text} (${Math.round(res.confidence * 100)}%)`
+              );
+            })
+            .catch((error) => {
+              onStatus(
+                error instanceof Error ? error.message : "Prediction request failed"
+              );
+            })
+            .finally(() => {
+              requestingRef.current = false;
+            });
+        }
+      } catch (err) {
+        if (process.env.NODE_ENV !== "production") {
+          console.warn("Hand landmark detection frame error:", err);
+        }
       }
-    } catch {
-      // Ignore individual frame detection drop
     }
 
     frameRef.current = requestAnimationFrame(processFrame);
@@ -239,6 +287,10 @@ export function CameraPredictor({
           className="camera-preview w-full h-full object-cover"
           muted
           playsInline
+        />
+        <canvas
+          ref={canvasRef}
+          className="absolute inset-0 w-full h-full pointer-events-none object-cover"
         />
 
         {/* Idle prompt state */}
@@ -304,6 +356,14 @@ export function CameraPredictor({
           <div className="absolute top-4 left-4 flex items-center gap-2 rounded-full bg-black/70 border border-white/10 px-3.5 py-1.5 text-xs font-semibold text-green-400 backdrop-blur-md shadow-lg">
             <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-green-400 shadow-[0_0_8px_rgba(74,222,128,0.8)]" />
             <span>{t.translate.recording}</span>
+          </div>
+        )}
+
+        {/* Live hand presence indicator */}
+        {running && handsCount > 0 && (
+          <div className="absolute top-4 right-4 flex items-center gap-1.5 rounded-full bg-emerald-950/80 border border-emerald-500/40 px-3 py-1 text-xs font-semibold text-emerald-400 backdrop-blur-md shadow-lg">
+            <span className="h-2 w-2 rounded-full bg-emerald-400 animate-ping" />
+            <span>{language === "kh" ? `ចាប់បានដៃ (${handsCount})` : `Hand Detected (${handsCount})`}</span>
           </div>
         )}
       </div>
