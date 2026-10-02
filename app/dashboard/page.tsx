@@ -406,7 +406,7 @@ export default function DashboardPage() {
         setAdminUsers(items);
       } else {
         const errData = await res.json().catch(() => ({}));
-        setAdminUsersError(errData.detail || "Unable to retrieve user accounts");
+        setAdminUsersError(errData.message || errData.detail || `Unable to retrieve user accounts (HTTP ${res.status})`);
       }
     } catch (err) {
       setAdminUsersError(err instanceof Error ? err.message : "Network error");
