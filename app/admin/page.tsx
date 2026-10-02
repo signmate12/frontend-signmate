@@ -47,47 +47,19 @@ import {
   DropdownMenuLabel,
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  type AdminUser,
+  type AdminUserPage,
+  type ActiveModelInfo as ModelInfo,
+  getAdminUsers,
+  getActiveModel,
+  reloadActiveModel,
+  toggleUserResearcherRole,
+  toggleUserAccountStatus,
+  sendUserEmailAction,
+} from "@/lib/api";
 
 const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
-
-type AdminUser = {
-  id: string;
-  username: string | null;
-  email: string | null;
-  displayName: string | null;
-  firstName: string | null;
-  lastName: string | null;
-  roles: string[];
-  enabled: boolean;
-  emailVerified: boolean;
-  accountStatus: "ACTIVE" | "DISABLED";
-  createdAt: string | null;
-};
-
-type AdminUserPage = {
-  items: AdminUser[];
-  page: number;
-  limit: number;
-  total: number;
-};
-
-type ModelInfo = {
-  model_version: string;
-  labels: string[];
-  num_classes: number;
-  feature_dimension: number;
-  frame_window: number;
-  status: string;
-  test_accuracy: number | null;
-  counts: Record<string, { train: number; validation: number; test: number }>;
-  calibration: {
-    temperature?: number;
-    min_confidence?: number;
-    max_confidence?: number;
-    hand_support?: string;
-    spatial_invariance?: string;
-  };
-};
 
 function getInitials(name: string | null, email: string | null): string {
   if (name && name.trim()) {
@@ -151,23 +123,13 @@ export default function AdminPage() {
     if (!token) return;
     setLoading(true);
     try {
-      const params = new URLSearchParams();
-      params.set("page", String(page));
-      params.set("limit", String(limit));
-      if (search) params.set("search", search);
-      if (roleFilter) params.set("role", roleFilter);
-
-      const response = await fetch(
-        `${apiUrl}/api/v1/admin/users?${params.toString()}`,
-        { headers: { Authorization: `Bearer ${token}` } }
+      const data = await getAdminUsers(
+        apiUrl,
+        { page, limit, search, role: roleFilter ?? undefined },
+        token,
       );
-      const json = await response.json();
-      if (!response.ok)
-        throw new Error(json.detail || "Failed to fetch users");
-
-      const data = json.data as AdminUserPage;
-      setUsers(data.items);
-      setTotal(data.total);
+      setUsers(data.items ?? []);
+      setTotal(data.total ?? 0);
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : "Failed to load users"
@@ -181,13 +143,8 @@ export default function AdminPage() {
     if (!token) return;
     setModelLoading(true);
     try {
-      const response = await fetch(`${apiUrl}/api/v1/models/active`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      const json = await response.json();
-      if (!response.ok)
-        throw new Error(json.detail || "Failed to fetch model info");
-      setModelInfo(json.data as ModelInfo);
+      const info = await getActiveModel(apiUrl, fetch, token);
+      setModelInfo(info);
     } catch (error) {
       console.warn("Model info fetch note:", error);
     } finally {
@@ -199,14 +156,8 @@ export default function AdminPage() {
     if (!token) return;
     setModelReloading(true);
     try {
-      const response = await fetch(`${apiUrl}/api/v1/admin/models/reload`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      const json = await response.json();
-      if (!response.ok)
-        throw new Error(json.detail || "Failed to reload model");
-      setModelInfo(json.data as ModelInfo);
+      const info = await reloadActiveModel(apiUrl, token);
+      setModelInfo(info);
       toast.success(language === "kh" ? "ម៉ូដែលត្រូវបានផ្ទុកឡើងវិញដោយជោគជ័យ!" : "Model weights reloaded successfully!");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Failed to reload model");
@@ -223,21 +174,10 @@ export default function AdminPage() {
   }, [isReady, isAuthenticated, isAdmin, fetchUsers, fetchModelInfo]);
 
   async function toggleResearcher(userId: string, enable: boolean) {
+    if (!token) return;
     setActionLoading(userId);
     try {
-      const response = await fetch(
-        `${apiUrl}/api/v1/admin/users/${userId}/researcher`,
-        {
-          method: "PATCH",
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ enabled: enable }),
-        }
-      );
-      const json = await response.json();
-      if (!response.ok) throw new Error(json.detail || "Failed to update role");
+      await toggleUserResearcherRole(apiUrl, userId, enable, token);
       toast.success(
         enable ? "Researcher role granted" : "Researcher role revoked"
       );
@@ -258,22 +198,10 @@ export default function AdminPage() {
   }
 
   async function toggleStatus(userId: string, enable: boolean) {
+    if (!token) return;
     setActionLoading(userId);
     try {
-      const response = await fetch(
-        `${apiUrl}/api/v1/admin/users/${userId}/status`,
-        {
-          method: "PATCH",
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ enabled: enable }),
-        }
-      );
-      const json = await response.json();
-      if (!response.ok)
-        throw new Error(json.detail || "Failed to update status");
+      await toggleUserAccountStatus(apiUrl, userId, enable, token);
       toast.success(enable ? "Account enabled" : "Account disabled");
       if (selectedUser && selectedUser.id === userId) {
         setSelectedUser({
@@ -294,22 +222,10 @@ export default function AdminPage() {
     userId: string,
     action: "VERIFY_EMAIL" | "UPDATE_PASSWORD"
   ) {
+    if (!token) return;
     setActionLoading(userId);
     try {
-      const response = await fetch(
-        `${apiUrl}/api/v1/admin/users/${userId}/email-actions`,
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ actions: [action] }),
-        }
-      );
-      const json = await response.json();
-      if (!response.ok)
-        throw new Error(json.detail || "Failed to send email action");
+      await sendUserEmailAction(apiUrl, userId, action, token);
       toast.success(
         action === "VERIFY_EMAIL"
           ? "Verification email dispatched"

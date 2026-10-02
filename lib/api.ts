@@ -405,3 +405,165 @@ export async function reloadActiveModel(
   return payload.data;
 }
 
+export type AdminUser = {
+  id: string;
+  username: string | null;
+  email: string | null;
+  displayName: string | null;
+  firstName: string | null;
+  lastName: string | null;
+  roles: string[];
+  enabled: boolean;
+  emailVerified: boolean;
+  accountStatus: "ACTIVE" | "DISABLED";
+  createdAt: string | null;
+};
+
+export type AdminUserPage = {
+  items: AdminUser[];
+  page: number;
+  limit: number;
+  total: number;
+};
+
+export type AdminUserQueryOptions = {
+  page?: number;
+  limit?: number;
+  search?: string;
+  role?: string;
+};
+
+export async function getAdminUsers(
+  baseUrl: string,
+  options: AdminUserQueryOptions = {},
+  token?: string,
+  fetcher: Fetcher = fetch,
+): Promise<AdminUserPage> {
+  const headers: HeadersInit = {};
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  const params = new URLSearchParams();
+  params.set("page", String(options.page ?? 1));
+  params.set("limit", String(options.limit ?? 20));
+  if (options.search?.trim()) params.set("search", options.search.trim());
+  if (options.role?.trim()) params.set("role", options.role.trim());
+
+  const response = await fetcher(
+    `${baseUrl.replace(/\/$/, "")}/api/v1/admin/users?${params.toString()}`,
+    { method: "GET", headers },
+  );
+
+  const payload = (await response.json().catch(() => ({}))) as {
+    data?: AdminUserPage;
+    detail?: string;
+    message?: string;
+  } & Partial<AdminUserPage>;
+
+  if (!response.ok) {
+    throw new Error(payload.message || payload.detail || `Failed to fetch users (HTTP ${response.status})`);
+  }
+
+  const data = (payload.data ?? payload) as AdminUserPage;
+  return {
+    items: data.items ?? [],
+    page: data.page ?? 1,
+    limit: data.limit ?? 20,
+    total: data.total ?? (data.items ?? []).length,
+  };
+}
+
+export async function toggleUserResearcherRole(
+  baseUrl: string,
+  userId: string,
+  enabled: boolean,
+  token: string,
+  fetcher: Fetcher = fetch,
+): Promise<{ user: AdminUser; action: string }> {
+  const response = await fetcher(
+    `${baseUrl.replace(/\/$/, "")}/api/v1/admin/users/${encodeURIComponent(userId)}/researcher`,
+    {
+      method: "PATCH",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ enabled }),
+    },
+  );
+
+  const payload = (await response.json().catch(() => ({}))) as {
+    data?: { user: AdminUser; action: string };
+    detail?: string;
+    message?: string;
+  };
+
+  if (!response.ok) {
+    throw new Error(payload.message || payload.detail || "Failed to update researcher role");
+  }
+
+  return payload.data ?? { user: { id: userId } as AdminUser, action: enabled ? "researcher_granted" : "researcher_revoked" };
+}
+
+export async function toggleUserAccountStatus(
+  baseUrl: string,
+  userId: string,
+  enabled: boolean,
+  token: string,
+  fetcher: Fetcher = fetch,
+): Promise<{ user: AdminUser; action: string }> {
+  const response = await fetcher(
+    `${baseUrl.replace(/\/$/, "")}/api/v1/admin/users/${encodeURIComponent(userId)}/status`,
+    {
+      method: "PATCH",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ enabled }),
+    },
+  );
+
+  const payload = (await response.json().catch(() => ({}))) as {
+    data?: { user: AdminUser; action: string };
+    detail?: string;
+    message?: string;
+  };
+
+  if (!response.ok) {
+    throw new Error(payload.message || payload.detail || "Failed to update account status");
+  }
+
+  return payload.data ?? { user: { id: userId, enabled } as AdminUser, action: enabled ? "account_enabled" : "account_disabled" };
+}
+
+export async function sendUserEmailAction(
+  baseUrl: string,
+  userId: string,
+  action: "VERIFY_EMAIL" | "UPDATE_PASSWORD",
+  token: string,
+  fetcher: Fetcher = fetch,
+): Promise<{ userUuid: string; actions: string[] }> {
+  const response = await fetcher(
+    `${baseUrl.replace(/\/$/, "")}/api/v1/admin/users/${encodeURIComponent(userId)}/email-actions`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ actions: [action] }),
+    },
+  );
+
+  const payload = (await response.json().catch(() => ({}))) as {
+    data?: { userUuid: string; actions: string[] };
+    detail?: string;
+    message?: string;
+  };
+
+  if (!response.ok) {
+    throw new Error(payload.message || payload.detail || "Failed to send email action");
+  }
+
+  return payload.data ?? { userUuid: userId, actions: [action] };
+}

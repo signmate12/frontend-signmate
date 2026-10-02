@@ -12,6 +12,10 @@ import {
   renderSignPhrase,
   savePredictionHistory,
   deletePredictionHistory,
+  getAdminUsers,
+  toggleUserResearcherRole,
+  toggleUserAccountStatus,
+  sendUserEmailAction,
 } from "./api";
 
 describe("api helpers", () => {
@@ -274,5 +278,144 @@ describe("api helpers", () => {
       }),
     );
   });
+
+  it("getAdminUsers queries users with pagination and search parameters", async () => {
+    const mockUser = {
+      id: "u-1",
+      username: "researcher1",
+      email: "res@signmate.org",
+      displayName: "Researcher One",
+      firstName: "Researcher",
+      lastName: "One",
+      roles: ["researcher"],
+      enabled: true,
+      emailVerified: true,
+      accountStatus: "ACTIVE" as const,
+      createdAt: "2026-09-01T00:00:00Z",
+    };
+    const fetcher = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          success: true,
+          data: {
+            items: [mockUser],
+            page: 2,
+            limit: 10,
+            total: 25,
+          },
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      ),
+    );
+
+    const result = await getAdminUsers(
+      "http://localhost:8000",
+      { page: 2, limit: 10, search: "researcher", role: "researcher" },
+      "admin-token",
+      fetcher,
+    );
+
+    expect(result).toEqual({
+      items: [mockUser],
+      page: 2,
+      limit: 10,
+      total: 25,
+    });
+    expect(fetcher).toHaveBeenCalledWith(
+      "http://localhost:8000/api/v1/admin/users?page=2&limit=10&search=researcher&role=researcher",
+      expect.objectContaining({
+        method: "GET",
+        headers: { Authorization: "Bearer admin-token" },
+      }),
+    );
+  });
+
+  it("toggleUserResearcherRole patches researcher endpoint with boolean flag", async () => {
+    const fetcher = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          success: true,
+          data: {
+            user: { id: "u-1", roles: ["researcher"] },
+            action: "researcher_granted",
+          },
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      ),
+    );
+
+    const result = await toggleUserResearcherRole("http://localhost:8000", "u-1", true, "admin-token", fetcher);
+    expect(result.action).toBe("researcher_granted");
+    expect(fetcher).toHaveBeenCalledWith(
+      "http://localhost:8000/api/v1/admin/users/u-1/researcher",
+      expect.objectContaining({
+        method: "PATCH",
+        headers: {
+          Authorization: "Bearer admin-token",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ enabled: true }),
+      }),
+    );
+  });
+
+  it("toggleUserAccountStatus patches status endpoint with boolean flag", async () => {
+    const fetcher = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          success: true,
+          data: {
+            user: { id: "u-1", enabled: false, accountStatus: "DISABLED" },
+            action: "account_disabled",
+          },
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      ),
+    );
+
+    const result = await toggleUserAccountStatus("http://localhost:8000", "u-1", false, "admin-token", fetcher);
+    expect(result.action).toBe("account_disabled");
+    expect(fetcher).toHaveBeenCalledWith(
+      "http://localhost:8000/api/v1/admin/users/u-1/status",
+      expect.objectContaining({
+        method: "PATCH",
+        headers: {
+          Authorization: "Bearer admin-token",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ enabled: false }),
+      }),
+    );
+  });
+
+  it("sendUserEmailAction posts email action trigger", async () => {
+    const fetcher = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          success: true,
+          data: {
+            userUuid: "u-1",
+            actions: ["VERIFY_EMAIL"],
+          },
+        }),
+        { status: 202, headers: { "content-type": "application/json" } },
+      ),
+    );
+
+    const result = await sendUserEmailAction("http://localhost:8000", "u-1", "VERIFY_EMAIL", "admin-token", fetcher);
+    expect(result).toEqual({ userUuid: "u-1", actions: ["VERIFY_EMAIL"] });
+    expect(fetcher).toHaveBeenCalledWith(
+      "http://localhost:8000/api/v1/admin/users/u-1/email-actions",
+      expect.objectContaining({
+        method: "POST",
+        headers: {
+          Authorization: "Bearer admin-token",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ actions: ["VERIFY_EMAIL"] }),
+      }),
+    );
+  });
 });
+
 
