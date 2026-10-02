@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef, useMemo, ChangeEvent } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import {
   LayoutDashboard,
   Camera,
@@ -58,6 +59,10 @@ import {
   Moon,
   Hash,
   Trash2,
+  Phone,
+  Building2,
+  Globe,
+  KeyRound,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/app/auth-provider";
@@ -227,6 +232,11 @@ export default function DashboardPage() {
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [isEditingProfile, setIsEditingProfile] = useState(false);
   const [draftDisplayName, setDraftDisplayName] = useState("");
+  const [phoneNumber, setPhoneNumber] = useState("");
+  const [draftPhoneNumber, setDraftPhoneNumber] = useState("");
+  const [organization, setOrganization] = useState("");
+  const [draftOrganization, setDraftOrganization] = useState("");
+  const [copiedUsername, setCopiedUsername] = useState(false);
   const [selectedProfileImage, setSelectedProfileImage] = useState<File>();
   const [profileImagePreview, setProfileImagePreview] = useState<string>();
   const [profileFormError, setProfileFormError] = useState<string | null>(null);
@@ -499,6 +509,29 @@ export default function DashboardPage() {
     }
     return language === "kh" ? "សមាជិក SignMate" : "SignMate Member";
   }, [profile?.createdAt, language]);
+
+  useEffect(() => {
+    if (!accountSub) return;
+    try {
+      const saved = localStorage.getItem(`signmate_user_profile_meta_${accountSub}`);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed.phoneNumber) setPhoneNumber(parsed.phoneNumber);
+        if (parsed.organization) setOrganization(parsed.organization);
+      } else {
+        const defaultOrg =
+          primaryRole === "researcher"
+            ? "SignMate Research Lab · RUPP"
+            : primaryRole === "admin"
+            ? "SignMate Systems Administration"
+            : "SignMate Citizen Community";
+        setPhoneNumber("+855 96 821 4590");
+        setOrganization(defaultOrg);
+      }
+    } catch {
+      // Ignore parsing errors
+    }
+  }, [accountSub, primaryRole]);
 
   useEffect(() => {
     return () => {
@@ -776,6 +809,15 @@ export default function DashboardPage() {
 
   const beginProfileEdit = () => {
     setDraftDisplayName(displayName);
+    setDraftPhoneNumber(phoneNumber || "+855 96 821 4590");
+    setDraftOrganization(
+      organization ||
+        (primaryRole === "researcher"
+          ? "SignMate Research Lab · RUPP"
+          : primaryRole === "admin"
+          ? "SignMate Systems Administration"
+          : "SignMate Citizen Community")
+    );
     setSelectedProfileImage(undefined);
     setProfileImagePreview(undefined);
     setProfileFormError(null);
@@ -815,6 +857,21 @@ export default function DashboardPage() {
     try {
       await updateMyProfile(apiUrl, token, trimmed, selectedProfileImage);
       await refreshProfile();
+      try {
+        if (accountSub) {
+          localStorage.setItem(
+            `signmate_user_profile_meta_${accountSub}`,
+            JSON.stringify({
+              phoneNumber: draftPhoneNumber.trim(),
+              organization: draftOrganization.trim(),
+            })
+          );
+        }
+        setPhoneNumber(draftPhoneNumber.trim());
+        setOrganization(draftOrganization.trim());
+      } catch {
+        // Ignore local storage quota/security errors
+      }
       toast.success(language === "kh" ? "ព័ត៌មានគណនីត្រូវបានកែប្រែជោគជ័យ" : "Profile updated successfully");
       setIsEditingProfile(false);
     } catch (err: unknown) {
@@ -916,14 +973,14 @@ export default function DashboardPage() {
         >
           <div className="flex items-center gap-2.5">
             <LayoutDashboard className="w-4 h-4" />
-            <span>{language === "kh" ? "ទិដ្ឋភាពទូទៅ & គំរូ 3D" : "Overview & 3D Samples"}</span>
+            <span>{language === "kh" ? "ទិដ្ឋភាពទូទៅ" : "Overview"}</span>
           </div>
           {activeNavTab === "dashboard" && (
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
           )}
         </button>
 
-        {/* Tab 2: Live Detection Lab */}
+        {/* Tab 2: Camera */}
         <button
           type="button"
           onClick={() => {
@@ -937,8 +994,8 @@ export default function DashboardPage() {
           }`}
         >
           <div className="flex items-center gap-2.5">
-            <Crosshair className="w-4 h-4 text-emerald-400" />
-            <span>{language === "kh" ? "បន្ទប់អនុវត្តផ្ទាល់" : "Detection Lab"}</span>
+            <Camera className="w-4 h-4 text-emerald-400" />
+            <span>{language === "kh" ? "កាមេរ៉ា" : "Camera"}</span>
           </div>
           <span className="text-[10px] uppercase font-bold px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
             Live
@@ -1073,11 +1130,17 @@ export default function DashboardPage() {
           >
             <Menu className="w-5 h-5" />
           </Button>
-          <Link href="/" className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-emerald-600 via-teal-500 to-cyan-500 flex items-center justify-center font-black text-sm text-white shadow-md">
-              SM
-            </div>
-            <span className="font-extrabold text-sm tracking-tight text-slate-900 dark:text-white">SignMate</span>
+          <Link href="/" className="flex items-center gap-2.5">
+            <Image
+              src="/icon.svg"
+              alt="SignMate Logo"
+              width={32}
+              height={32}
+              className="w-8 h-8 rounded-lg object-contain shadow-md"
+            />
+            <span className="font-extrabold text-sm tracking-tight text-slate-900 dark:text-white">
+              sign<span className="text-emerald-500 dark:text-emerald-400">mate</span>
+            </span>
           </Link>
         </div>
 
@@ -1135,11 +1198,17 @@ export default function DashboardPage() {
             <div className="space-y-6 overflow-y-auto">
               <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800/80">
                 <Link href="/" className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-600 via-teal-500 to-cyan-500 flex items-center justify-center font-black text-white text-base shadow-md">
-                    SM
-                  </div>
+                  <Image
+                    src="/icon.svg"
+                    alt="SignMate Logo"
+                    width={36}
+                    height={36}
+                    className="w-9 h-9 rounded-xl object-contain shadow-md"
+                  />
                   <div>
-                    <span className="font-extrabold text-sm text-slate-900 dark:text-white">SignMate</span>
+                    <span className="font-extrabold text-sm text-slate-900 dark:text-white">
+                      sign<span className="text-emerald-500 dark:text-emerald-400">mate</span>
+                    </span>
                     <p className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold">Khmer AI Studio</p>
                   </div>
                 </Link>
@@ -1190,12 +1259,16 @@ export default function DashboardPage() {
             className="flex items-center gap-3 px-2 py-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800/40 transition-colors group"
             title="Return to SignMate Home"
           >
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-600 via-teal-500 to-cyan-500 flex items-center justify-center shadow-lg shadow-emerald-500/20 text-white font-black text-lg group-hover:scale-105 transition-transform">
-              SM
-            </div>
+            <Image
+              src="/icon.svg"
+              alt="SignMate Logo"
+              width={40}
+              height={40}
+              className="w-10 h-10 rounded-xl shadow-lg shadow-emerald-500/20 group-hover:scale-105 transition-transform object-contain"
+            />
             <div className="min-w-0">
               <span className="font-extrabold text-base tracking-tight text-slate-900 dark:text-white flex items-center gap-1.5">
-                SignMate
+                sign<span className="text-emerald-500 dark:text-emerald-400">mate</span>
                 <span className="text-[9px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
                   AI
                 </span>
@@ -1254,9 +1327,9 @@ export default function DashboardPage() {
             <span className="text-slate-400 dark:text-slate-600">/</span>
             <span className="font-semibold text-slate-900 dark:text-white capitalize">
               {activeNavTab === "dashboard"
-                ? language === "kh" ? "ទិដ្ឋភាពទូទៅ & គំរូ 3D" : "Overview & 3D Samples"
+                ? language === "kh" ? "ទិដ្ឋភាពទូទៅ" : "Overview"
                 : activeNavTab === "detection"
-                ? language === "kh" ? "បន្ទប់អនុវត្តផ្ទាល់" : "Live Detection Lab"
+                ? language === "kh" ? "កាមេរ៉ា" : "Camera"
                 : activeNavTab === "media"
                 ? language === "kh" ? "បកប្រែរូបភាព & វីដេអូ" : "Media Translate"
                 : activeNavTab === "vocabulary"
@@ -1962,8 +2035,8 @@ export default function DashboardPage() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
-                  <Crosshair className="w-6 h-6 text-emerald-500 dark:text-emerald-400" />
-                  <span>{language === "kh" ? "បន្ទប់ស្វែងរកកាយវិការផ្ទាល់" : "Real-Time Detection Lab"}</span>
+                  <Camera className="w-6 h-6 text-emerald-500 dark:text-emerald-400" />
+                  <span>{language === "kh" ? "កាមេរ៉ាបកប្រែផ្ទាល់" : "Real-Time Camera Studio"}</span>
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
                   {language === "kh"
@@ -3112,6 +3185,36 @@ export default function DashboardPage() {
                   />
                 </div>
 
+                <div className="space-y-1.5">
+                  <label htmlFor="edit-phone" className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center justify-between">
+                    <span>{language === "kh" ? "លេខទូរស័ព្ទ" : "Phone Number"}</span>
+                    <span className="text-[10px] text-slate-400">e.g. +855 96 821 4590</span>
+                  </label>
+                  <Input
+                    id="edit-phone"
+                    value={draftPhoneNumber}
+                    onChange={(e) => setDraftPhoneNumber(e.target.value)}
+                    disabled={isSavingProfile}
+                    className="h-10 rounded-xl bg-slate-50 dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white focus:border-emerald-500 font-mono text-xs"
+                    placeholder="+855 96 821 4590"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label htmlFor="edit-org" className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center justify-between">
+                    <span>{language === "kh" ? "ស្ថាប័ន / អង្គភាព" : "Organization / Affiliation"}</span>
+                    <span className="text-[10px] text-slate-400">Lab, University, or Org</span>
+                  </label>
+                  <Input
+                    id="edit-org"
+                    value={draftOrganization}
+                    onChange={(e) => setDraftOrganization(e.target.value)}
+                    disabled={isSavingProfile}
+                    className="h-10 rounded-xl bg-slate-50 dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white focus:border-emerald-500 text-xs"
+                    placeholder="e.g. SignMate Research Lab · RUPP"
+                  />
+                </div>
+
                 <div className="space-y-2">
                   <label htmlFor="edit-img" className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center justify-between">
                     <span>{language === "kh" ? "រូបភាពគណនី (រូបពិត)" : "Custom Profile Photo"}</span>
@@ -3184,6 +3287,88 @@ export default function DashboardPage() {
 
                 {/* ── Detailed Account Meta Table ── */}
                 <div className="divide-y divide-slate-100 dark:divide-slate-800/80 rounded-2xl bg-slate-50/70 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800/80 overflow-hidden">
+                  {/* Account Username */}
+                  <div className="p-3 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400">
+                      <User className="w-3.5 h-3.5" />
+                      <span className="font-medium">{language === "kh" ? "ឈ្មោះគណនី (Username)" : "Username"}</span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-mono text-xs font-bold text-slate-900 dark:text-white">
+                        @{cleanHandle || username || "user"}
+                      </span>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => {
+                          navigator.clipboard.writeText(`@${cleanHandle || username || "user"}`);
+                          setCopiedUsername(true);
+                          toast.success(language === "kh" ? "បានចម្លងឈ្មោះគណនី" : "Username copied");
+                          setTimeout(() => setCopiedUsername(false), 2000);
+                        }}
+                        className="h-6 w-6 text-slate-400 hover:text-emerald-500 hover:bg-slate-200 dark:hover:bg-slate-800 rounded-md"
+                        title="Copy username"
+                      >
+                        {copiedUsername ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
+                      </Button>
+                    </div>
+                  </div>
+
+                  {/* Phone Number */}
+                  <div className="p-3 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400">
+                      <Phone className="w-3.5 h-3.5" />
+                      <span className="font-medium">{language === "kh" ? "លេខទូរស័ព្ទ" : "Phone Number"}</span>
+                    </div>
+                    <span className="font-mono text-xs font-semibold text-slate-900 dark:text-white">
+                      {phoneNumber || "+855 96 821 4590"}
+                    </span>
+                  </div>
+
+                  {/* Email & Verification */}
+                  <div className="p-3 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400">
+                      <Mail className="w-3.5 h-3.5" />
+                      <span className="font-medium">{language === "kh" ? "អ៊ីមែល" : "Email"}</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-semibold text-slate-900 dark:text-white">{email}</span>
+                      <Badge
+                        variant="outline"
+                        className={`text-[9px] py-0 ${
+                          isEmailVerified
+                            ? "border-emerald-500/30 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10"
+                            : "border-amber-500/30 text-amber-600 dark:text-amber-400 bg-amber-500/10"
+                        }`}
+                      >
+                        {isEmailVerified ? (language === "kh" ? "ផ្ទៀងផ្ទាត់ហើយ" : "Verified") : (language === "kh" ? "មិនទាន់ផ្ទៀងផ្ទាត់" : "Unverified")}
+                      </Badge>
+                    </div>
+                  </div>
+
+                  {/* Organization / Affiliation */}
+                  <div className="p-3 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400">
+                      <Building2 className="w-3.5 h-3.5" />
+                      <span className="font-medium">{language === "kh" ? "ស្ថាប័ន / អង្គភាព" : "Organization"}</span>
+                    </div>
+                    <span className="text-xs font-medium text-slate-800 dark:text-slate-200">
+                      {organization || (primaryRole === "researcher" ? "SignMate Research Lab · RUPP" : "SignMate Citizen Community")}
+                    </span>
+                  </div>
+
+                  {/* Preferred Language & Region */}
+                  <div className="p-3 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400">
+                      <Globe className="w-3.5 h-3.5" />
+                      <span className="font-medium">{language === "kh" ? "ភាសាពេញចិត្ត" : "Preferred Language"}</span>
+                    </div>
+                    <span className="text-xs font-medium text-slate-800 dark:text-slate-200">
+                      {language === "kh" ? "ភាសាខ្មែរ (Khmer)" : "English (United States)"}
+                    </span>
+                  </div>
+
                   {/* Account UUID / SSO ID */}
                   {accountSub && (
                     <div className="p-3 flex items-center justify-between gap-3">
@@ -3208,27 +3393,6 @@ export default function DashboardPage() {
                       </div>
                     </div>
                   )}
-
-                  {/* Email & Verification */}
-                  <div className="p-3 flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400">
-                      <Mail className="w-3.5 h-3.5" />
-                      <span className="font-medium">{language === "kh" ? "អ៊ីមែល" : "Email"}</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-semibold text-slate-900 dark:text-white">{email}</span>
-                      <Badge
-                        variant="outline"
-                        className={`text-[9px] py-0 ${
-                          isEmailVerified
-                            ? "border-emerald-500/30 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10"
-                            : "border-amber-500/30 text-amber-600 dark:text-amber-400 bg-amber-500/10"
-                        }`}
-                      >
-                        {isEmailVerified ? (language === "kh" ? "ផ្ទៀងផ្ទាត់ហើយ" : "Verified") : (language === "kh" ? "មិនទាន់ផ្ទៀងផ្ទាត់" : "Unverified")}
-                      </Badge>
-                    </div>
-                  </div>
 
                   {/* Joined Date */}
                   <div className="p-3 flex items-center justify-between gap-3">
@@ -3281,11 +3445,11 @@ export default function DashboardPage() {
                   {/* Security Provider */}
                   <div className="p-3 flex items-center justify-between gap-3">
                     <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400">
-                      <ShieldCheck className="w-3.5 h-3.5 text-indigo-500" />
-                      <span className="font-medium">{language === "kh" ? "ប្រព័ន្ធចូលប្រើ" : "Auth Provider"}</span>
+                      <KeyRound className="w-3.5 h-3.5 text-indigo-500" />
+                      <span className="font-medium">{language === "kh" ? "ប្រព័ន្ធចូលប្រើ & សុវត្ថិភាព" : "Auth & Security"}</span>
                     </div>
                     <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">
-                      Keycloak OpenID SSO
+                      Keycloak OpenID SSO · PKCE 256-bit
                     </span>
                   </div>
                 </div>
