@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Database, Search, ShieldCheck } from "lucide-react";
 import { useAuth } from "@/app/auth-provider";
@@ -17,8 +17,16 @@ export function DatasetCatalog() {
   const { language } = useLanguage();
   const copy = datasetCopy[language];
   const { token, user, profile } = useAuth();
-  const roles = profile?.roles ?? user?.realm_access?.roles ?? [];
-  const isResearcher = roles.includes("researcher");
+  const roles = useMemo(() => {
+    const collected = [
+      ...(Array.isArray(profile?.roles) ? profile.roles : []),
+      ...(Array.isArray(user?.realm_access?.roles) ? user.realm_access.roles : []),
+      ...(Array.isArray(user?.resource_access?.["signmate-web"]?.roles) ? user.resource_access["signmate-web"].roles : []),
+      ...(profile?.primaryRole ? [profile.primaryRole] : []),
+    ];
+    return Array.from(new Set(collected.map((r) => String(r).trim().toLowerCase())));
+  }, [profile, user]);
+  const isResearcher = roles.includes("researcher") || roles.includes("admin");
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
   const [items, setItems] = useState<PublicDataset[]>([]);

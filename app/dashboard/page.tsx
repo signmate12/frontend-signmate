@@ -57,6 +57,7 @@ import {
   Sun,
   Moon,
   Hash,
+  Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/app/auth-provider";
@@ -66,6 +67,10 @@ import {
   checkHealth,
   getActiveModel,
   predictMediaFile,
+  getPredictionHistory,
+  savePredictionHistory,
+  deletePredictionHistory,
+  reloadActiveModel,
   type ActiveModelInfo,
   type Prediction,
   type MediaPredictionResult,
@@ -78,7 +83,8 @@ import { useTheme } from "@/components/theme-provider";
 import { DatasetResearchWorkspace } from "@/components/dataset-research-workspace";
 import { DatasetAdminReviews } from "@/components/dataset-admin-reviews";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Input } from "@/components/ui/input";
@@ -94,49 +100,6 @@ interface HistoryItem {
   mode: "camera" | "image" | "video";
   time: string;
 }
-
-const DEFAULT_HISTORY: HistoryItem[] = [
-  {
-    id: "h-1",
-    khmer: "ជំរាបសួរ",
-    english: "Hello / Greetings",
-    confidence: 0.98,
-    mode: "camera",
-    time: "2 mins ago",
-  },
-  {
-    id: "h-2",
-    khmer: "អរគុណ",
-    english: "Thank you",
-    confidence: 0.95,
-    mode: "camera",
-    time: "15 mins ago",
-  },
-  {
-    id: "h-3",
-    khmer: "សុខសប្បាយ",
-    english: "How are you? / Fine",
-    confidence: 0.91,
-    mode: "image",
-    time: "1 hour ago",
-  },
-  {
-    id: "h-4",
-    khmer: "សុំទោស",
-    english: "Excuse me / Sorry",
-    confidence: 0.88,
-    mode: "camera",
-    time: "3 hours ago",
-  },
-  {
-    id: "h-5",
-    khmer: "ស្រឡាញ់",
-    english: "Love",
-    confidence: 0.94,
-    mode: "video",
-    time: "Yesterday",
-  },
-];
 
 // Interactive Gesture Samples displayed on Overview tab with 3D Hologram Hand
 const OVERVIEW_SAMPLE_SIGNS = [
@@ -252,7 +215,7 @@ export default function DashboardPage() {
 
   const [isApiHealthy, setIsApiHealthy] = useState<boolean | null>(null);
   const [activeModel, setActiveModel] = useState<ActiveModelInfo | null>(null);
-  const [history, setHistory] = useState<HistoryItem[]>(DEFAULT_HISTORY);
+  const [history, setHistory] = useState<HistoryItem[]>([]);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   // Profile modal state
@@ -266,10 +229,15 @@ export default function DashboardPage() {
 
   // In-Dashboard Detection Lab state
   const [labPrediction, setLabPrediction] = useState<Prediction | null>(null);
-  const [, setLabStatus] = useState<string>("Ready");
+  const [labStatus, setLabStatus] = useState<string>("Ready");
   const [labSentence, setLabSentence] = useState<Prediction[]>([]);
   const [targetPracticeSign, setTargetPracticeSign] = useState<string>("ជំរាបសួរ");
   const [hasMatchedTarget, setHasMatchedTarget] = useState(false);
+  const [labCopied, setLabCopied] = useState(false);
+  const [isLabUploading, setIsLabUploading] = useState(false);
+  const [labUploadStatus, setLabUploadStatus] = useState("");
+  const labImageInputRef = useRef<HTMLInputElement>(null);
+  const labVideoInputRef = useRef<HTMLInputElement>(null);
   const eventGateRef = useRef(new PredictionEventGate());
 
   // In-Dashboard Media Translate state
@@ -339,18 +307,57 @@ export default function DashboardPage() {
     };
   }, [token]);
 
+  // Load User Prediction History from API
+  useEffect(() => {
+    if (!token) return;
+    let mounted = true;
+    const loadHistory = async () => {
+      try {
+        const historyData = await getPredictionHistory(apiUrl, 20, 0, token);
+        if (!mounted || !historyData?.items) return;
+        const mapped: HistoryItem[] = historyData.items.map((item) => {
+          let formattedTime = "Recently";
+          try {
+            const d = new Date(item.created_at);
+            if (!isNaN(d.getTime())) {
+              formattedTime = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+            }
+          } catch {
+            // fallback
+          }
+          return {
+            id: item.id,
+            khmer: item.khmer_text || item.text,
+            english: item.text,
+            confidence: item.confidence ?? 0.95,
+            mode: item.category === "video" || item.category === "image" ? item.category : "camera",
+            time: formattedTime,
+          };
+        });
+        setHistory(mapped);
+      } catch {
+        // Keep existing history if API is offline
+      }
+    };
+    void loadHistory();
+    return () => {
+      mounted = false;
+    };
+  }, [token]);
+
   // Load Admin Users if Admin tab selected
   useEffect(() => {
     if (activeNavTab === "admin" && token) {
       const fetchAdminUsers = async () => {
         setLoadingAdminUsers(true);
         try {
-          const res = await fetch(`${apiUrl}/api/v1/admin/users?page=1&limit=6`, {
+          const res = await fetch(`${apiUrl}/api/v1/admin/users?page=1&limit=20`, {
             headers: { Authorization: `Bearer ${token}` },
           });
           if (res.ok) {
             const data = await res.json();
-            setAdminUsers(data.items || []);
+            const items = (data.data?.items ?? data.items ?? []) as AdminUser[];
+            setAdminUsers(items);
           }
         } catch {
           // Ignore
@@ -362,9 +369,32 @@ export default function DashboardPage() {
     }
   }, [activeNavTab, token]);
 
-  const roles: string[] = profile?.roles ?? user?.realm_access?.roles ?? [];
-  const isAdmin = roles.includes("admin");
-  const isResearcher = roles.includes("researcher");
+  const roles: string[] = useMemo(() => {
+    const collected = [
+      ...(Array.isArray(profile?.roles) ? profile.roles : []),
+      ...(Array.isArray(user?.realm_access?.roles) ? user.realm_access.roles : []),
+      ...(Array.isArray(user?.resource_access?.["signmate-web"]?.roles) ? user.resource_access["signmate-web"].roles : []),
+      ...(profile?.primaryRole ? [profile.primaryRole] : []),
+    ];
+    return Array.from(new Set(collected.map((r) => String(r).trim()))).filter(Boolean);
+  }, [profile, user]);
+
+  const isAdmin = useMemo(
+    () => roles.some((r) => r.toLowerCase() === "admin"),
+    [roles]
+  );
+  const hasResearcherRole = useMemo(
+    () => roles.some((r) => r.toLowerCase() === "researcher"),
+    [roles]
+  );
+  const isResearcher = useMemo(
+    () => hasResearcherRole || isAdmin,
+    [hasResearcherRole, isAdmin]
+  );
+  const isStandardUser = useMemo(
+    () => !isAdmin && !hasResearcherRole,
+    [isAdmin, hasResearcherRole]
+  );
 
   const displayName =
     profile?.name?.trim() ||
@@ -416,7 +446,12 @@ export default function DashboardPage() {
   }, [roles]);
 
   const accountSub = profile?.id || user?.sub || "";
-  const primaryRole = profile?.primaryRole || (isAdmin ? "admin" : isResearcher ? "researcher" : "user");
+  const primaryRole = useMemo(() => {
+    if (isAdmin) return "admin";
+    if (hasResearcherRole) return "researcher";
+    if (profile?.primaryRole) return profile.primaryRole.toLowerCase();
+    return "user";
+  }, [isAdmin, hasResearcherRole, profile?.primaryRole]);
   const accountStatus = profile?.accountStatus || "ACTIVE";
   const isEmailVerified = profile?.emailVerified ?? Boolean(user?.email_verified);
 
@@ -470,8 +505,10 @@ export default function DashboardPage() {
 
   // Detection Lab handlers
   const handleLabPrediction = (pred: Prediction) => {
+    if (pred && pred.text) {
+      setLabPrediction(pred);
+    }
     if (!eventGateRef.current.accept(pred, Date.now())) return;
-    setLabPrediction(pred);
 
     const detectedText = pred.khmer_text || pred.text;
     if (
@@ -505,9 +542,64 @@ export default function DashboardPage() {
           mode: "camera",
           time: language === "kh" ? "ទើបតែឥឡូវ" : "Just now",
         },
-        ...prev.slice(0, 9),
+        ...prev.slice(0, 19),
       ]);
+
+      if (token) {
+        void savePredictionHistory(
+          apiUrl,
+          {
+            kind: "sign_result",
+            text: pred.text,
+            khmer_text: pred.khmer_text || null,
+            category: "camera",
+            confidence: pred.confidence,
+          },
+          token
+        ).catch(() => {});
+      }
     }
+  };
+
+  const copyLabPrediction = () => {
+    if (labPrediction?.text) {
+      const copyVal =
+        language === "kh" && labPrediction.khmer_text
+          ? `${labPrediction.khmer_text} (${labPrediction.text})`
+          : labPrediction.text;
+      navigator.clipboard.writeText(copyVal);
+      setLabCopied(true);
+      toast.success(language === "kh" ? "បានចម្លងទៅក្ដារតម្បៀតខ្ទាស់" : "Copied to clipboard");
+      setTimeout(() => setLabCopied(false), 2000);
+    }
+  };
+
+  const handleLabFileUpload = async (file: File, type: "image" | "video") => {
+    if (!token) {
+      toast.error(language === "kh" ? "សូមចូលប្រើប្រាស់គណនីជាមុនសិន" : "Please sign in first");
+      return;
+    }
+    setIsLabUploading(true);
+    setLabUploadStatus(language === "kh" ? "កំពុងវិភាគឯកសារ..." : "Analyzing media file...");
+    try {
+      const result = await predictMediaFile(apiUrl, file, type, fetch, token);
+      handleLabPrediction(result);
+      setLabUploadStatus(language === "kh" ? "វិភាគបានជោគជ័យ" : "Analysis complete.");
+      setLabStatus("Media prediction complete.");
+    } catch (error) {
+      const errorMsg = error instanceof Error ? error.message : "Upload failed";
+      setLabUploadStatus(errorMsg);
+      toast.error(errorMsg);
+    } finally {
+      setIsLabUploading(false);
+    }
+  };
+
+  const speakLabSentence = (mode: "khmer" | "english" = language === "kh" ? "khmer" : "english") => {
+    if (labSentence.length === 0) return;
+    const khmerSentence = labSentence.map((w) => w.khmer_text || w.text).join(" ");
+    const engSentence = labSentence.map((w) => w.text || w.khmer_text).join(" ");
+    void handleSpeak(khmerSentence, engSentence, mode);
   };
 
   // Media Translate handlers
@@ -541,8 +633,22 @@ export default function DashboardPage() {
           mode: mediaFileType,
           time: language === "kh" ? "ទើបតែឥឡូវ" : "Just now",
         },
-        ...prev.slice(0, 9),
+        ...prev.slice(0, 19),
       ]);
+
+      if (token) {
+        void savePredictionHistory(
+          apiUrl,
+          {
+            kind: "sign_result",
+            text: res.text,
+            khmer_text: res.khmer_text || null,
+            category: mediaFileType,
+            confidence: res.confidence,
+          },
+          token
+        ).catch(() => {});
+      }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Media analysis failed";
       toast.error(msg);
@@ -551,26 +657,39 @@ export default function DashboardPage() {
     }
   };
 
+  const handleDeleteHistoryItem = async (id: string) => {
+    setHistory((prev) => prev.filter((item) => item.id !== id));
+    if (token && !id.startsWith("h-") && !id.startsWith("lab-") && !id.startsWith("media-")) {
+      try {
+        await deletePredictionHistory(apiUrl, id, token);
+      } catch {
+        // Non-blocking
+      }
+    }
+  };
+
   // Admin Toggle Researcher role
   const handleToggleResearcher = async (targetUserId: string, enable: boolean) => {
     if (!token) return;
     try {
       const res = await fetch(`${apiUrl}/api/v1/admin/users/${targetUserId}/researcher`, {
-        method: "POST",
+        method: "PATCH",
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ enable }),
+        body: JSON.stringify({ enabled: enable }),
       });
-      if (!res.ok) throw new Error("Failed to update researcher role");
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.detail || json.message || "Failed to update researcher role");
       toast.success(enable ? "Researcher role granted" : "Researcher role revoked");
       setAdminUsers((prev) =>
         prev.map((u) => {
           if (u.id !== targetUserId) return u;
+          const currentRoles = u.roles || [];
           const nextRoles = enable
-            ? [...u.roles.filter((r) => r !== "researcher"), "researcher"]
-            : u.roles.filter((r) => r !== "researcher");
+            ? [...currentRoles.filter((r) => r.toLowerCase() !== "researcher"), "researcher"]
+            : currentRoles.filter((r) => r.toLowerCase() !== "researcher");
           return { ...u, roles: nextRoles };
         })
       );
@@ -584,14 +703,9 @@ export default function DashboardPage() {
     if (!token) return;
     setIsReloadingModel(true);
     try {
-      const res = await fetch(`${apiUrl}/api/v1/admin/models/active/reload`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (!res.ok) throw new Error("Model reload failed");
-      toast.success("Active model reloaded successfully");
-      const modelData = await getActiveModel(apiUrl, fetch, token);
+      const modelData = await reloadActiveModel(apiUrl, token);
       setActiveModel(modelData);
+      toast.success(language === "kh" ? "បានផ្ទុកឡើងវិញនូវម៉ូឌែល AI!" : "Active model reloaded successfully");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Model reload failed");
     } finally {
@@ -678,26 +792,26 @@ export default function DashboardPage() {
 
   if (!isReady || profileLoading) {
     return (
-      <div className="min-h-screen bg-[#060911] flex flex-col items-center justify-center p-4">
-        <Loader2 className="w-8 h-8 text-emerald-400 animate-spin mb-3" />
-        <p className="text-xs text-slate-400">{t.dashboard.sessionStatus}...</p>
+      <div className="min-h-screen bg-slate-50 dark:bg-[#060911] flex flex-col items-center justify-center p-4">
+        <Loader2 className="w-8 h-8 text-emerald-500 dark:text-emerald-400 animate-spin mb-3" />
+        <p className="text-xs text-slate-500 dark:text-slate-400">{t.dashboard.sessionStatus}...</p>
       </div>
     );
   }
 
   if (!isAuthenticated) {
     return (
-      <div className="relative min-h-screen bg-[#060911] text-slate-100 flex items-center justify-center overflow-hidden p-4">
+      <div className="relative min-h-screen bg-slate-50 dark:bg-[#060911] text-slate-900 dark:text-slate-100 flex items-center justify-center overflow-hidden p-4">
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,_var(--tw-gradient-stops))] from-emerald-500/10 via-transparent to-transparent pointer-events-none" />
         <div className="relative z-10 w-full max-w-md animate-in fade-in duration-300">
-          <Card className="border border-slate-800 bg-[#090d18]/90 text-white shadow-2xl rounded-3xl p-7 sm:p-9 backdrop-blur-xl">
-            <div className="w-14 h-14 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center mx-auto mb-5 shadow-lg shadow-emerald-500/10">
+          <Card className="border border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-[#090d18]/90 text-slate-900 dark:text-white shadow-2xl rounded-3xl p-7 sm:p-9 backdrop-blur-xl">
+            <div className="w-14 h-14 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto mb-5 shadow-lg shadow-emerald-500/10">
               <Shield className="w-7 h-7" />
             </div>
             <h2 className="text-2xl font-bold text-center mb-2">
               {language === "kh" ? "សូមចូលគណនីដើម្បីបន្ត" : "Sign In Required"}
             </h2>
-            <p className="text-xs text-slate-400 text-center mb-6 leading-relaxed">
+            <p className="text-xs text-slate-500 dark:text-slate-400 text-center mb-6 leading-relaxed">
               {language === "kh"
                 ? "សូមចូលគណនីដើម្បីចូលមើលផ្ទាំងគ្រប់គ្រង និងការបកប្រែកាយវិការភាសាផ្ទាល់ខ្លួន។"
                 : "Please sign in to access your personal SignMate recognition studio, practice lab, and history."}
@@ -706,7 +820,7 @@ export default function DashboardPage() {
               <Button onClick={() => login()} className="w-full h-11 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-semibold text-white shadow-lg shadow-emerald-600/25 cursor-pointer">
                 {language === "kh" ? "ចូលគណនីជាមួយ Keycloak" : "Sign In with Keycloak"}
               </Button>
-              <Button asChild variant="outline" className="w-full h-11 rounded-xl border-slate-700 text-slate-300 hover:bg-slate-800 cursor-pointer">
+              <Button asChild variant="outline" className="w-full h-11 rounded-xl border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">
                 <Link href="/">{language === "kh" ? "ត្រឡប់ទៅទំព័រដើម" : "Back to Website"}</Link>
               </Button>
             </div>
@@ -845,8 +959,15 @@ export default function DashboardPage() {
             <FlaskConical className="w-4 h-4 text-teal-400" />
             <span>{language === "kh" ? "បន្ទប់ស្រាវជ្រាវ AI" : "Researcher Lab"}</span>
           </div>
-          <Badge variant="outline" className="text-[9px] border-teal-500/30 text-teal-400 bg-teal-500/10">
-            AI Lab
+          <Badge
+            variant="outline"
+            className={`text-[9px] ${
+              isResearcher
+                ? "border-teal-500/30 text-teal-400 bg-teal-500/10 font-semibold"
+                : "border-slate-300 dark:border-slate-700 text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800/60"
+            }`}
+          >
+            {isResearcher ? "AI Lab" : language === "kh" ? "កម្រិតខ្ពស់" : "Restricted"}
           </Badge>
         </button>
 
@@ -976,13 +1097,17 @@ export default function DashboardPage() {
 
             {/* Drawer Footer */}
             <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2">
-              <Link
-                href="/translate"
-                className="w-full flex items-center justify-center gap-2 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition-all shadow-md shadow-emerald-600/20"
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveNavTab("detection");
+                  setIsMobileSidebarOpen(false);
+                }}
+                className="w-full flex items-center justify-center gap-2 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition-all shadow-md shadow-emerald-600/20 cursor-pointer"
               >
                 <Sparkles className="w-3.5 h-3.5" />
                 <span>{language === "kh" ? "បើកស្ទូឌីយោពេញលេញ" : "Launch Full Studio"}</span>
-              </Link>
+              </button>
               <Link
                 href="/"
                 className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
@@ -1085,13 +1210,17 @@ export default function DashboardPage() {
               variant="outline"
               className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${
                 isAdmin
-                  ? "bg-amber-500/10 text-amber-500 dark:text-amber-400 border-amber-500/30"
-                  : isResearcher
+                  ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30"
+                  : hasResearcherRole
                   ? "bg-teal-500/10 text-teal-600 dark:text-teal-400 border-teal-500/30"
                   : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
               }`}
             >
-              {isAdmin ? "Administrator" : isResearcher ? "Researcher" : "Citizen Signer"}
+              {isAdmin
+                ? language === "kh" ? "អ្នកគ្រប់គ្រង (Admin)" : "Administrator"
+                : hasResearcherRole
+                ? language === "kh" ? "អ្នកស្រាវជ្រាវ (Researcher)" : "Researcher"
+                : language === "kh" ? "អ្នកប្រើប្រាស់ (User)" : "Citizen Signer"}
             </Badge>
           </div>
 
@@ -1146,15 +1275,13 @@ export default function DashboardPage() {
 
             {/* Primary Action Button: Launch Full Live Studio */}
             <Button
-              asChild
               size="sm"
+              onClick={() => setActiveNavTab("detection")}
               className="h-8 rounded-full text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white gap-1.5 shadow-md shadow-emerald-600/20 cursor-pointer"
             >
-              <Link href="/translate">
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>{language === "kh" ? "បើកស្ទូឌីយោពេញ" : "Launch Studio"}</span>
-                <ArrowRight className="w-3 h-3" />
-              </Link>
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>{language === "kh" ? "បើកស្ទូឌីយោពេញ" : "Launch Studio"}</span>
+              <ArrowRight className="w-3 h-3" />
             </Button>
           </div>
         </div>
@@ -1165,59 +1292,143 @@ export default function DashboardPage() {
         {activeNavTab === "dashboard" && (
           <div className="space-y-6 animate-in fade-in duration-200">
             {/* ── Modernized Glassmorphic Welcome Card ── */}
-            <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-950/40 via-slate-900/80 to-[#080c18] border border-emerald-500/20 p-6 sm:p-7 shadow-xl">
+            <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-50/90 via-white to-slate-50 dark:from-emerald-950/40 dark:via-slate-900/80 dark:to-[#080c18] border border-emerald-200/80 dark:border-emerald-500/20 p-6 sm:p-7 shadow-lg dark:shadow-xl">
               <div className="absolute top-0 right-0 w-96 h-96 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
 
               <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
                 <div className="space-y-2 max-w-2xl">
-                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-[11px] font-semibold text-emerald-400 mb-1">
+                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 mb-1">
                     <Sparkles className="w-3 h-3" />
-                    <span>{language === "kh" ? "ស្ទូឌីយោកាយវិការខ្មែរ AI · កន្លែងធ្វើការសកម្ម" : "Khmer Sign AI Studio · Active Workspace"}</span>
+                    <span>
+                      {isAdmin
+                        ? language === "kh"
+                          ? "ស្ទូឌីយោកាយវិការខ្មែរ AI · ផ្ទាំងគ្រប់គ្រងអ្នកគ្រប់គ្រង"
+                          : "Khmer Sign AI Studio · Administrator Workspace"
+                        : hasResearcherRole
+                        ? language === "kh"
+                          ? "ស្ទូឌីយោកាយវិការខ្មែរ AI · បន្ទប់ស្រាវជ្រាវ AI"
+                          : "Khmer Sign AI Studio · Researcher Workspace"
+                        : language === "kh"
+                        ? "ស្ទូឌីយោកាយវិការខ្មែរ AI · កន្លែងអនុវត្តផ្ទាល់"
+                        : "Khmer Sign AI Studio · Citizen Signer Workspace"}
+                    </span>
                   </div>
-                  <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
+                  <h2 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
                     {getGreeting()}, {displayName}
                   </h2>
-                  <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                    {language === "kh"
+                  <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                    {isAdmin
+                      ? language === "kh"
+                        ? "គ្រប់គ្រងគណនីអ្នកប្រើប្រាស់ ពិនិត្យសំណុំទិន្នន័យស្រាវជ្រាវ តាមដានស្ថានភាព AI Model និងសាកល្បងការបកប្រែកាយវិការតាមពេលវេលាជាក់ស្តែង។"
+                        : "Manage user account privileges, review submitted datasets, monitor inference model health, and inspect real-time gesture translation."
+                      : hasResearcherRole
+                      ? language === "kh"
+                        ? "វិភាគគំរូនឺរ៉ូន 21-Landmarks បង្កើតនិងគ្រប់គ្រងសំណុំទិន្នន័យកាយវិការខ្មែរ ចូលរួមការវាយតម្លៃ Peer-Review និងសាកល្បងម៉ូដែល AI ផ្ទាល់។"
+                        : "Analyze 21-landmark neural streams, manage dataset collections, participate in peer review workflows, and benchmark live AI inference."
+                      : language === "kh"
                       ? "ហ្វឹកហាត់កាយវិការជាមួយរូបតំណាងដៃ 3D Hologram ជាក់ស្តែង ដំណើរការការស្វែងរកកាយវិការកាមេរ៉ា AI ផ្ទាល់ និងតាមដានវឌ្ឍនភាពរបស់អ្នក។"
                       : "Practice gestures with the interactive 3D Hologram Hand, run real-time camera AI detection, and explore Cambodian Sign Language vocabulary."}
                   </p>
                   <div className="pt-2 flex flex-wrap gap-2">
-                    <Button
-                      size="sm"
-                      onClick={() => setActiveNavTab("detection")}
-                      className="rounded-xl text-xs bg-emerald-600 hover:bg-emerald-500 text-white gap-1.5 cursor-pointer font-semibold shadow-xs"
-                    >
-                      <Crosshair className="w-3.5 h-3.5" />
-                      <span>{language === "kh" ? "ចាប់ផ្តើមអនុវត្តកាមេរ៉ា" : "Start Live Detection"}</span>
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => setActiveNavTab("media")}
-                      className="rounded-xl text-xs border-slate-700 text-slate-200 hover:bg-slate-800 gap-1.5 cursor-pointer"
-                    >
-                      <Upload className="w-3.5 h-3.5" />
-                      <span>{language === "kh" ? "បញ្ចូលឯកសារមេឌៀ" : "Upload Media"}</span>
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => setActiveNavTab("vocabulary")}
-                      className="rounded-xl text-xs border-amber-500/30 text-amber-300 hover:bg-amber-500/10 gap-1.5 cursor-pointer"
-                    >
-                      <BookOpen className="w-3.5 h-3.5" />
-                      <span>{language === "kh" ? "វាក្យសព្ទកាយវិការ" : "Sign Vocabulary"}</span>
-                    </Button>
+                    {isAdmin ? (
+                      <>
+                        <Button
+                          size="sm"
+                          onClick={() => setActiveNavTab("admin")}
+                          className="rounded-xl text-xs bg-amber-600 hover:bg-amber-500 text-white gap-1.5 cursor-pointer font-semibold shadow-xs"
+                        >
+                          <ShieldCheck className="w-3.5 h-3.5" />
+                          <span>{language === "kh" ? "ផ្ទាំងគ្រប់គ្រង Admin" : "Admin Console"}</span>
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setActiveNavTab("researcher")}
+                          className="rounded-xl text-xs border-teal-300 dark:border-teal-500/40 text-teal-700 dark:text-teal-300 hover:bg-teal-50 dark:hover:bg-teal-500/10 gap-1.5 cursor-pointer"
+                        >
+                          <FlaskConical className="w-3.5 h-3.5" />
+                          <span>{language === "kh" ? "បន្ទប់ស្រាវជ្រាវ" : "Researcher Lab"}</span>
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setActiveNavTab("detection")}
+                          className="rounded-xl text-xs border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 gap-1.5 cursor-pointer"
+                        >
+                          <Crosshair className="w-3.5 h-3.5" />
+                          <span>{language === "kh" ? "កាមេរ៉ាផ្ទាល់" : "Live Camera"}</span>
+                        </Button>
+                      </>
+                    ) : hasResearcherRole ? (
+                      <>
+                        <Button
+                          size="sm"
+                          onClick={() => setActiveNavTab("researcher")}
+                          className="rounded-xl text-xs bg-teal-600 hover:bg-teal-500 text-white gap-1.5 cursor-pointer font-semibold shadow-xs"
+                        >
+                          <FlaskConical className="w-3.5 h-3.5" />
+                          <span>{language === "kh" ? "ចូលបន្ទប់ស្រាវជ្រាវ AI" : "Enter Researcher Lab"}</span>
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          asChild
+                          className="rounded-xl text-xs border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 gap-1.5 cursor-pointer"
+                        >
+                          <Link href="/datasets">
+                            <FolderOpen className="w-3.5 h-3.5" />
+                            <span>{language === "kh" ? "សំណុំទិន្នន័យ" : "Public Datasets"}</span>
+                          </Link>
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setActiveNavTab("detection")}
+                          className="rounded-xl text-xs border-emerald-300 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 gap-1.5 cursor-pointer"
+                        >
+                          <Crosshair className="w-3.5 h-3.5" />
+                          <span>{language === "kh" ? "កាមេរ៉ាផ្ទាល់" : "Live Camera"}</span>
+                        </Button>
+                      </>
+                    ) : (
+                      <>
+                        <Button
+                          size="sm"
+                          onClick={() => setActiveNavTab("detection")}
+                          className="rounded-xl text-xs bg-emerald-600 hover:bg-emerald-500 text-white gap-1.5 cursor-pointer font-semibold shadow-xs"
+                        >
+                          <Crosshair className="w-3.5 h-3.5" />
+                          <span>{language === "kh" ? "ចាប់ផ្តើមអនុវត្តកាមេរ៉ា" : "Start Live Detection"}</span>
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setActiveNavTab("media")}
+                          className="rounded-xl text-xs border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 gap-1.5 cursor-pointer"
+                        >
+                          <Upload className="w-3.5 h-3.5" />
+                          <span>{language === "kh" ? "បញ្ចូលឯកសារមេឌៀ" : "Upload Media"}</span>
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setActiveNavTab("vocabulary")}
+                          className="rounded-xl text-xs border-amber-300 dark:border-amber-500/30 text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-500/10 gap-1.5 cursor-pointer"
+                        >
+                          <BookOpen className="w-3.5 h-3.5" />
+                          <span>{language === "kh" ? "វាក្យសព្ទកាយវិការ" : "Sign Vocabulary"}</span>
+                        </Button>
+                      </>
+                    )}
                   </div>
                 </div>
 
-                <div className="z-10 bg-slate-900/80 border border-slate-700/80 rounded-2xl p-4 sm:p-5 max-w-xs shrink-0 shadow-lg">
-                  <div className="flex items-center gap-1.5 text-amber-400 font-bold text-xs uppercase tracking-wider mb-1.5">
+                <div className="z-10 bg-amber-50/80 dark:bg-slate-900/80 border border-amber-200/80 dark:border-slate-700/80 rounded-2xl p-4 sm:p-5 max-w-xs shrink-0 shadow-md">
+                  <div className="flex items-center gap-1.5 text-amber-700 dark:text-amber-400 font-bold text-xs uppercase tracking-wider mb-1.5">
                     <Lightbulb className="w-4 h-4" />
                     <span>{language === "kh" ? "ការណែនាំអនុវត្ត" : "Practice Guidance"}</span>
                   </div>
-                  <p className="text-xs text-slate-300 leading-relaxed">
+                  <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
                     {language === "kh"
                       ? "ពិនិត្យគំរូដៃ 3D ខាងក្រោម ដើម្បីស្វែងយល់ពីសន្លាក់ម្រាមដៃ និងកាយវិការ មុនពេលបើកកាមេរ៉ាអនុវត្តផ្ទាល់។"
                       : "Rotate the 3D hand sample below to study finger articulation and knuckle depth before testing your live camera gesture."}
@@ -1225,6 +1436,101 @@ export default function DashboardPage() {
                 </div>
               </div>
             </div>
+
+            {/* ── Role-Specific Operational Quick Banner ── */}
+            {isAdmin && (
+              <div className="p-4 rounded-2xl bg-amber-500/5 border border-amber-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-xl bg-amber-500/15 text-amber-500 flex items-center justify-center shrink-0">
+                    <ShieldCheck className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold text-slate-900 dark:text-white">
+                        {language === "kh" ? "របៀបអ្នកគ្រប់គ្រងប្រព័ន្ធ (Admin Mode)" : "System Administrator Control Strip"}
+                      </span>
+                      <Badge variant="outline" className="text-[9px] border-amber-500/40 text-amber-500 bg-amber-500/10">
+                        Admin Privileges
+                      </Badge>
+                    </div>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      {language === "kh"
+                        ? "គ្រប់គ្រងសិទ្ធិគណនីអ្នកប្រើប្រាស់ ពិនិត្យសំណុំទិន្នន័យ និងបញ្ជា reload AI model"
+                        : "Manage user account privileges, review submitted datasets, and trigger live model reloads."}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={handleReloadModel}
+                    disabled={isReloadingModel}
+                    className="h-8 rounded-xl text-xs border-amber-300 dark:border-amber-500/30 text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-500/10 gap-1.5 cursor-pointer"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${isReloadingModel ? "animate-spin" : ""}`} />
+                    <span>Reload AI Model</span>
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setActiveNavTab("admin")}
+                    className="h-8 rounded-xl text-xs border-amber-300 dark:border-amber-500/30 text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-500/10 gap-1 cursor-pointer"
+                  >
+                    <span>{language === "kh" ? "ផ្ទាំងគ្រប់គ្រង" : "Admin Console"}</span>
+                    <ArrowRight className="w-3 h-3" />
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {hasResearcherRole && !isAdmin && (
+              <div className="p-4 rounded-2xl bg-teal-500/5 border border-teal-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                <div className="flex items-center gap-3">
+                  <div className="w-9 h-9 rounded-xl bg-teal-500/15 text-teal-500 flex items-center justify-center shrink-0">
+                    <FlaskConical className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold text-slate-900 dark:text-white">
+                        {language === "kh" ? "សិទ្ធិស្រាវជ្រាវសកម្ម (Researcher Active)" : "Researcher Telemetry & Workspace"}
+                      </span>
+                      <Badge variant="outline" className="text-[9px] border-teal-500/40 text-teal-400 bg-teal-500/10">
+                        Researcher Privileges
+                      </Badge>
+                    </div>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      {language === "kh"
+                        ? "ចូលដំណើរការបន្ទប់ពិសោធន៍ AI បង្កើត Version សំណុំទិន្នន័យ និងចូលរួមវាយតម្លៃ Peer-Review"
+                        : "Access 21-landmark neural telemetry, author dataset versions, and participate in peer reviews."}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    asChild
+                    className="h-8 rounded-xl text-xs border-teal-300 dark:border-teal-500/30 text-teal-700 dark:text-teal-300 hover:bg-teal-50 dark:hover:bg-teal-500/10 gap-1.5 cursor-pointer"
+                  >
+                    <Link href="/datasets">
+                      <FolderOpen className="w-3.5 h-3.5" />
+                      <span>{language === "kh" ? "សំណុំទិន្នន័យ" : "Catalog"}</span>
+                    </Link>
+                  </Button>
+                  <Button
+                    size="sm"
+                    onClick={() => setActiveNavTab("researcher")}
+                    className="h-8 rounded-xl text-xs bg-teal-600 hover:bg-teal-500 text-white gap-1 font-semibold cursor-pointer shadow-xs"
+                  >
+                    <span>{language === "kh" ? "បន្ទប់ស្រាវជ្រាវ" : "Open Lab"}</span>
+                    <ArrowRight className="w-3 h-3" />
+                  </Button>
+                </div>
+              </div>
+            )}
 
             {/* ── 4 Fast-Discovery Action Cards ── */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -1279,9 +1585,10 @@ export default function DashboardPage() {
                 </div>
               </div>
 
-              <Link
-                href="/translate"
-                className="p-4 rounded-2xl bg-gradient-to-br from-emerald-500/10 via-white to-slate-50 dark:from-emerald-950/30 dark:to-[#080c18] border border-emerald-500/30 hover:border-emerald-500/60 transition-all group space-y-2.5 block shadow-xs"
+              <button
+                type="button"
+                onClick={() => setActiveNavTab("detection")}
+                className="p-4 rounded-2xl bg-gradient-to-br from-emerald-500/10 via-white to-slate-50 dark:from-emerald-950/30 dark:to-[#080c18] border border-emerald-500/30 hover:border-emerald-500/60 transition-all group space-y-2.5 block text-left w-full shadow-xs cursor-pointer"
               >
                 <div className="w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-500 dark:text-emerald-400 border border-emerald-500/30 flex items-center justify-center group-hover:scale-105 transition-transform">
                   <Sparkles className="w-5 h-5" />
@@ -1295,21 +1602,21 @@ export default function DashboardPage() {
                     {language === "kh" ? "ចូលប្រើស្ទូឌីយោបកប្រែពេញលេញ" : "Fullscreen translation & sentence builder"}
                   </p>
                 </div>
-              </Link>
+              </button>
             </div>
 
             {/* ── 3D GESTURE SAMPLE PLAYGROUND (Side-by-Side: Info + VolumetricHologramHand) ── */}
             <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#080c18] p-5 sm:p-6 space-y-4 shadow-xs">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-200 dark:border-slate-800">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+                  <div className="w-8 h-8 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-500 dark:text-emerald-400">
                     <Sparkles className="w-4 h-4" />
                   </div>
                   <div>
-                    <h3 className="text-sm font-bold text-white">
+                    <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                       {language === "kh" ? "កន្លែងហ្វឹកហាត់គំរូកាយវិការ 3D" : "3D Gesture Sample Playground"}
                     </h3>
-                    <p className="text-[11px] text-slate-400">
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
                       {language === "kh"
                         ? "ជ្រើសរើសគំរូកាយវិការខាងក្រោម ដើម្បីមើលចលនាដៃ 3D Hologram និងចាក់សំឡេង"
                         : "Select any sample sign below to animate the 3D hologram hand and hear native audio"}
@@ -1325,7 +1632,7 @@ export default function DashboardPage() {
                     setHasMatchedTarget(false);
                     setActiveNavTab("detection");
                   }}
-                  className="rounded-xl text-xs border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/10 gap-1.5 self-start sm:self-auto cursor-pointer"
+                  className="rounded-xl text-xs border-emerald-500/30 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 gap-1.5 self-start sm:self-auto cursor-pointer"
                 >
                   <Target className="w-3.5 h-3.5" />
                   <span>{language === "kh" ? "អនុវត្តកាយវិការនេះក្នុង Lab" : "Practice This in Detection Lab"}</span>
@@ -1343,7 +1650,7 @@ export default function DashboardPage() {
                     className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer flex items-center gap-2 ${
                       selectedSampleIndex === idx
                         ? "bg-emerald-500 text-slate-950 font-bold shadow-md shadow-emerald-500/20 scale-[1.02]"
-                        : "bg-slate-900 border border-slate-800 text-slate-300 hover:bg-slate-800 hover:text-white"
+                        : "bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white"
                     }`}
                   >
                     <span>{item.khmer}</span>
@@ -1353,31 +1660,31 @@ export default function DashboardPage() {
               </div>
 
               {/* Side-by-Side: 3D Hologram Hand + Sign Details */}
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 rounded-2xl bg-gradient-to-r from-slate-900/90 to-[#0a0f1e] border border-slate-800 p-5 items-center">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 rounded-2xl bg-gradient-to-br from-slate-50/90 via-white to-emerald-50/20 dark:from-slate-900/90 dark:to-[#0a0f1e] border border-slate-200 dark:border-slate-800 p-5 items-center">
                 {/* Left: Sign Information & Audio (5 cols) */}
                 <div className="lg:col-span-5 space-y-3">
                   <div className="flex flex-wrap items-center gap-2">
-                    <Badge variant="outline" className="text-[10px] border-emerald-500/40 text-emerald-400 bg-emerald-500/10">
+                    <Badge variant="outline" className="text-[10px] border-emerald-500/40 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10">
                       {language === "kh" ? currentSample.categoryKh : currentSample.categoryEn}
                     </Badge>
-                    <Badge variant="outline" className="text-[10px] border-slate-700 text-slate-400">
+                    <Badge variant="outline" className="text-[10px] border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-400">
                       {currentSample.difficulty}
                     </Badge>
-                    <span className="text-[11px] text-emerald-400 font-mono font-semibold">
+                    <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-mono font-semibold">
                       {Math.round(currentSample.confidence * 100)}% Match
                     </span>
                   </div>
 
                   <div>
-                    <h4 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">{currentSample.khmer}</h4>
-                    <p className="text-base font-semibold text-emerald-400 mt-0.5">{currentSample.english}</p>
-                    <p className="text-xs text-slate-400 mt-1">
+                    <h4 className="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight">{currentSample.khmer}</h4>
+                    <p className="text-base font-semibold text-emerald-600 dark:text-emerald-400 mt-0.5">{currentSample.english}</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                       {language === "kh" ? "សូរសព្ទអក្សរកាត់" : "Phonetic reading"}:{" "}
-                      <span className="font-mono text-slate-200 font-semibold">{currentSample.phonetic}</span>
+                      <span className="font-mono text-slate-800 dark:text-slate-200 font-semibold">{currentSample.phonetic}</span>
                     </p>
                   </div>
 
-                  <p className="text-xs text-slate-300 leading-relaxed pt-1">
+                  <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed pt-1">
                     {language === "kh" ? currentSample.descKh : currentSample.descEn}
                   </p>
 
@@ -1394,7 +1701,7 @@ export default function DashboardPage() {
                       size="sm"
                       variant="outline"
                       onClick={() => void handleSpeak(currentSample.khmer, currentSample.english, "english")}
-                      className="rounded-xl text-xs gap-1.5 border-slate-700 text-slate-300 hover:bg-slate-800 cursor-pointer"
+                      className="rounded-xl text-xs gap-1.5 border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                     >
                       <Volume2 className="w-3.5 h-3.5" />
                       <span>{language === "kh" ? "សំឡេង English" : "Play English Audio"}</span>
@@ -1403,7 +1710,7 @@ export default function DashboardPage() {
                 </div>
 
                 {/* Right: Embedded 3D Volumetric Hologram Hand (7 cols) */}
-                <div className="lg:col-span-7 h-72 sm:h-80 rounded-2xl overflow-hidden border border-slate-800 bg-[#030712] relative shadow-inner">
+                <div className="lg:col-span-7 h-72 sm:h-80 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-[#030712] relative shadow-inner">
                   <VolumetricHologramHand
                     signKey={currentSample.key}
                     signKhmer={currentSample.khmer}
@@ -1530,20 +1837,20 @@ export default function DashboardPage() {
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                   {history.map((item) => (
-                    <div key={item.id} className="p-4 rounded-2xl bg-slate-900/60 border border-slate-800/80 hover:border-slate-700 transition-all space-y-2">
-                      <div className="flex items-center justify-between text-xs text-slate-400">
+                    <div key={item.id} className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800/80 hover:border-slate-300 dark:hover:border-slate-700 transition-all space-y-2">
+                      <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
                         <span className="flex items-center gap-1 font-mono text-[11px]">
-                          <Clock className="w-3 h-3 text-slate-500" />
+                          <Clock className="w-3 h-3 text-slate-400 dark:text-slate-500" />
                           {item.time}
                         </span>
-                        <Badge variant="outline" className="text-[10px] uppercase font-bold border-emerald-500/30 text-emerald-400 bg-emerald-500/10">
+                        <Badge variant="outline" className="text-[10px] uppercase font-bold border-emerald-500/30 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10">
                           {Math.round(item.confidence * 100)}% match
                         </Badge>
                       </div>
                       <div className="flex items-baseline justify-between pt-1">
                         <div>
-                          <p className="text-xl font-bold text-white">{item.khmer}</p>
-                          <p className="text-xs text-slate-400">{item.english}</p>
+                          <p className="text-xl font-bold text-slate-900 dark:text-white">{item.khmer}</p>
+                          <p className="text-xs text-slate-500 dark:text-slate-400">{item.english}</p>
                         </div>
                         <div className="flex items-center gap-1">
                           <Button
@@ -1551,7 +1858,7 @@ export default function DashboardPage() {
                             variant="ghost"
                             size="icon"
                             onClick={() => void handleSpeak(item.khmer, item.english, "khmer")}
-                            className="h-8 w-8 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg cursor-pointer"
+                            className="h-8 w-8 text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-slate-800 rounded-lg cursor-pointer"
                             title="Play audio"
                           >
                             <Volume2 className="w-4 h-4" />
@@ -1561,10 +1868,20 @@ export default function DashboardPage() {
                             variant="ghost"
                             size="icon"
                             onClick={() => handleCopyText(`${item.khmer} (${item.english})`, item.id)}
-                            className="h-8 w-8 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg cursor-pointer"
+                            className="h-8 w-8 text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-slate-800 rounded-lg cursor-pointer"
                             title="Copy translation"
                           >
-                            {copiedId === item.id ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
+                            {copiedId === item.id ? <Check className="w-4 h-4 text-emerald-500 dark:text-emerald-400" /> : <Copy className="w-4 h-4" />}
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => void handleDeleteHistoryItem(item.id)}
+                            className="h-8 w-8 text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 rounded-lg cursor-pointer"
+                            title="Delete entry"
+                          >
+                            <X className="w-3.5 h-3.5" />
                           </Button>
                         </div>
                       </div>
@@ -1583,11 +1900,11 @@ export default function DashboardPage() {
           <div className="space-y-6 animate-in fade-in duration-200">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <h2 className="text-xl sm:text-2xl font-extrabold text-white flex items-center gap-2">
-                  <Crosshair className="w-6 h-6 text-emerald-400" />
+                <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                  <Crosshair className="w-6 h-6 text-emerald-500 dark:text-emerald-400" />
                   <span>{language === "kh" ? "បន្ទប់ស្វែងរកកាយវិការផ្ទាល់" : "Real-Time Detection Lab"}</span>
                 </h2>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-slate-500 dark:text-slate-400">
                   {language === "kh"
                     ? "អនុវត្តការបកប្រែកាយវិការតាមកាមេរ៉ាផ្ទាល់ក្នុងផ្ទាំងគ្រប់គ្រងរបស់អ្នក"
                     : "Perform live camera gesture inference and practice targeted signs directly inside your dashboard"}
@@ -1597,29 +1914,29 @@ export default function DashboardPage() {
                 variant="outline"
                 size="sm"
                 onClick={() => setActiveNavTab("dashboard")}
-                className="rounded-xl text-xs border-slate-700 text-slate-300 hover:bg-slate-800 self-start sm:self-auto cursor-pointer"
+                className="rounded-xl text-xs border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 self-start sm:self-auto cursor-pointer"
               >
                 ← {language === "kh" ? "ត្រឡប់ទៅទិដ្ឋភាពទូទៅ" : "Back to Overview"}
               </Button>
             </div>
 
             {/* Target Practice Selector Banner */}
-            <div className="rounded-2xl border border-emerald-500/30 bg-emerald-950/20 p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+            <div className="rounded-2xl border border-emerald-500/20 bg-emerald-50/70 dark:bg-emerald-950/20 p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center justify-center shrink-0">
+                <div className="w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 flex items-center justify-center shrink-0">
                   <Target className="w-5 h-5" />
                 </div>
                 <div>
-                  <span className="text-[10px] uppercase font-bold text-emerald-400 tracking-wider">
+                  <span className="text-[10px] uppercase font-bold text-emerald-700 dark:text-emerald-400 tracking-wider">
                     {language === "kh" ? "មុខងារអនុវត្តតាមគោលដៅ" : "Practice Mode Target"}
                   </span>
                   <div className="flex items-center gap-2">
-                    <p className="text-sm font-bold text-white">
+                    <p className="text-sm font-bold text-slate-900 dark:text-white">
                       {language === "kh" ? "កាយវិការគោលដៅ:" : "Target Sign:"}{" "}
-                      <span className="text-emerald-400 underline decoration-dotted">{targetPracticeSign}</span>
+                      <span className="text-emerald-600 dark:text-emerald-400 underline decoration-dotted">{targetPracticeSign}</span>
                     </p>
                     {hasMatchedTarget && (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-300 bg-emerald-500/20 px-2 py-0.5 rounded-full border border-emerald-500/40">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-500/20 px-2 py-0.5 rounded-full border border-emerald-500/40">
                         <CheckCircle2 className="w-3.5 h-3.5" />
                         {language === "kh" ? "បានផ្ទៀងផ្ទាត់!" : "Matched!"}
                       </span>
@@ -1630,7 +1947,7 @@ export default function DashboardPage() {
 
               {/* Target Selector Dropdown / Pills */}
               <div className="flex items-center gap-1.5 flex-wrap">
-                <span className="text-xs text-slate-400 mr-1">{language === "kh" ? "ផ្លាស់ប្តូរ:" : "Change:"}</span>
+                <span className="text-xs text-slate-600 dark:text-slate-400 mr-1">{language === "kh" ? "ផ្លាស់ប្តូរ:" : "Change:"}</span>
                 {["ជំរាបសួរ", "អរគុណ", "សុខសប្បាយទេ", "ជួយខ្ញុំផង", "លាហើយ"].map((sign) => (
                   <button
                     key={sign}
@@ -1642,7 +1959,7 @@ export default function DashboardPage() {
                     className={`px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
                       targetPracticeSign === sign
                         ? "bg-emerald-500 text-slate-950 font-bold"
-                        : "bg-slate-900 border border-slate-800 text-slate-300 hover:text-white"
+                        : "bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white"
                     }`}
                   >
                     {sign}
@@ -1651,92 +1968,352 @@ export default function DashboardPage() {
               </div>
             </div>
 
-            <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#080c18] p-5 sm:p-6 space-y-5 max-w-5xl mx-auto w-full shadow-xs">
-              <CameraPredictor
-                apiUrl={apiUrl}
-                accessToken={token || ""}
-                eventGate={eventGateRef.current}
-                onPrediction={handleLabPrediction}
-                onStatus={setLabStatus}
-              />
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 w-full">
+              {/* Left Column (7 cols): Input Area (Camera / Image / Video Tabs) */}
+              <div className="lg:col-span-7 space-y-4">
+                <Tabs defaultValue="camera" className="w-full">
+                  <TabsList className="grid w-full grid-cols-3 h-11 mb-3 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-1">
+                    <TabsTrigger value="camera" className="h-full data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:text-emerald-600 dark:data-[state=active]:text-emerald-400 font-semibold text-xs sm:text-sm">
+                      <Camera className="mr-2 h-4 w-4" /> {language === "kh" ? "កាមេរ៉ាផ្ទាល់" : "Live Camera"}
+                    </TabsTrigger>
+                    <TabsTrigger value="image" className="h-full data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:text-emerald-600 dark:data-[state=active]:text-emerald-400 font-semibold text-xs sm:text-sm">
+                      <ImageIcon className="mr-2 h-4 w-4" /> {language === "kh" ? "រូបភាព" : "Image"}
+                    </TabsTrigger>
+                    <TabsTrigger value="video" className="h-full data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:text-emerald-600 dark:data-[state=active]:text-emerald-400 font-semibold text-xs sm:text-sm">
+                      <Video className="mr-2 h-4 w-4" /> {language === "kh" ? "វីដេអូ" : "Video"}
+                    </TabsTrigger>
+                  </TabsList>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 space-y-2">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-400">
-                    {language === "kh" ? "កាយវិការដែលបានស្គាល់បច្ចុប្បន្ន" : "Current Recognized Sign"}
-                  </span>
-                  {labPrediction ? (
-                    <div>
-                      <h3 className="text-3xl font-extrabold text-white">{labPrediction.khmer_text || labPrediction.text}</h3>
-                      <p className="text-sm font-semibold text-emerald-400">{labPrediction.text}</p>
-                      <div className="mt-2 flex items-center gap-2">
-                        <Badge variant="outline" className="text-[10px] border-emerald-500/30 text-emerald-400">
-                          {Math.round(labPrediction.confidence * 100)}% Confidence
-                        </Badge>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => void handleSpeak(labPrediction.khmer_text || labPrediction.text, labPrediction.text, "khmer")}
-                          className="h-7 text-xs text-slate-300 hover:text-white"
-                        >
-                          <Volume2 className="w-3.5 h-3.5 mr-1" /> {language === "kh" ? "ចាក់សំឡេង" : "Speak"}
-                        </Button>
-                      </div>
+                  {/* Tab 1: Live Camera */}
+                  <TabsContent value="camera" className="mt-0 outline-none">
+                    <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#080c18] p-4 sm:p-5 shadow-sm">
+                      <CameraPredictor
+                        apiUrl={apiUrl}
+                        accessToken={token || ""}
+                        eventGate={eventGateRef.current}
+                        onPrediction={handleLabPrediction}
+                        onStatus={setLabStatus}
+                      />
                     </div>
-                  ) : (
-                    <p className="text-xs text-slate-500 py-3">
-                      {language === "kh" ? "សូមលើកដៃចំមុខកាមេរ៉ា ដើម្បីចាប់ផ្តើមស្គាល់កាយវិការ..." : "Point camera at hand to start detecting signs..."}
-                    </p>
-                  )}
-                </div>
+                  </TabsContent>
 
-                <div className="p-4 rounded-2xl bg-slate-900/80 border border-slate-800 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-cyan-400">
-                      {language === "kh" ? "ការផ្គុំប្រយោគស្វ័យប្រវត្តិ" : "Sentence Builder"}
-                    </span>
-                    {labSentence.length > 0 && (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => setLabSentence([])}
-                        className="h-6 text-[10px] text-slate-400 hover:text-rose-400 cursor-pointer"
+                  {/* Tab 2: Image File Upload */}
+                  <TabsContent value="image" className="mt-0 outline-none">
+                    <Card className="rounded-2xl border-slate-200 dark:border-slate-800 bg-white dark:bg-[#080c18] shadow-sm">
+                      <CardHeader className="pb-3">
+                        <CardTitle className="text-base font-bold text-slate-900 dark:text-white">
+                          {language === "kh" ? "ផ្ទុកឡើងរូបភាពកាយវិការ" : "Upload Gesture Image"}
+                        </CardTitle>
+                        <CardDescription className="text-xs text-slate-500">
+                          {language === "kh" ? "ជ្រើសរើសរូបថតដៃជាទម្រង់ PNG ឬ JPG ដើម្បីវិភាគ" : "Select a PNG or JPG photo containing hand gestures to analyze"}
+                        </CardDescription>
+                      </CardHeader>
+                      <CardContent>
+                        <div
+                          className="border border-dashed border-slate-300 dark:border-slate-700 rounded-2xl p-6 sm:p-10 text-center flex flex-col items-center justify-center min-h-[280px] bg-slate-50/50 dark:bg-slate-900/30 hover:border-emerald-500 cursor-pointer transition-colors"
+                          onClick={() => labImageInputRef.current?.click()}
+                        >
+                          <input
+                            type="file"
+                            ref={labImageInputRef}
+                            className="hidden"
+                            accept="image/*"
+                            onChange={(e) => {
+                              if (e.target.files && e.target.files[0]) {
+                                void handleLabFileUpload(e.target.files[0], "image");
+                              }
+                            }}
+                          />
+                          {isLabUploading ? (
+                            <div className="flex flex-col items-center gap-2">
+                              <Loader2 className="h-10 w-10 text-emerald-500 animate-spin" />
+                              <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">{labUploadStatus}</p>
+                            </div>
+                          ) : (
+                            <div className="flex flex-col items-center gap-3">
+                              <div className="h-12 w-12 rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                                <Upload className="h-6 w-6" />
+                              </div>
+                              <div>
+                                <p className="text-sm font-bold text-slate-900 dark:text-white">
+                                  {language === "kh" ? "ចុចដើម្បីផ្ទុកឡើងរូបភាព" : "Click to upload an image"}
+                                </p>
+                                <p className="text-xs text-slate-500 mt-1">PNG, JPG, WEBP (Max 10MB)</p>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </TabsContent>
+
+                  {/* Tab 3: Video File Upload */}
+                  <TabsContent value="video" className="mt-0 outline-none">
+                    <Card className="rounded-2xl border-slate-200 dark:border-slate-800 bg-white dark:bg-[#080c18] shadow-sm">
+                      <CardHeader className="pb-3">
+                        <CardTitle className="text-base font-bold text-slate-900 dark:text-white">
+                          {language === "kh" ? "ផ្ទុកឡើងវីដេអូកាយវិការ" : "Upload Gesture Video"}
+                        </CardTitle>
+                        <CardDescription className="text-xs text-slate-500">
+                          {language === "kh" ? "ជ្រើសរើសវីដេអូ MP4 ឬ WebM ដើម្បីស្រង់ទិន្នន័យ" : "Select an MP4 or WebM video recording of hand signs"}
+                        </CardDescription>
+                      </CardHeader>
+                      <CardContent>
+                        <div
+                          className="border border-dashed border-slate-300 dark:border-slate-700 rounded-2xl p-6 sm:p-10 text-center flex flex-col items-center justify-center min-h-[280px] bg-slate-50/50 dark:bg-slate-900/30 hover:border-emerald-500 cursor-pointer transition-colors"
+                          onClick={() => labVideoInputRef.current?.click()}
+                        >
+                          <input
+                            type="file"
+                            ref={labVideoInputRef}
+                            className="hidden"
+                            accept="video/*"
+                            onChange={(e) => {
+                              if (e.target.files && e.target.files[0]) {
+                                void handleLabFileUpload(e.target.files[0], "video");
+                              }
+                            }}
+                          />
+                          {isLabUploading ? (
+                            <div className="flex flex-col items-center gap-2">
+                              <Loader2 className="h-10 w-10 text-emerald-500 animate-spin" />
+                              <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">{labUploadStatus}</p>
+                            </div>
+                          ) : (
+                            <div className="flex flex-col items-center gap-3">
+                              <div className="h-12 w-12 rounded-2xl bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 flex items-center justify-center">
+                                <Video className="h-6 w-6" />
+                              </div>
+                              <div>
+                                <p className="text-sm font-bold text-slate-900 dark:text-white">
+                                  {language === "kh" ? "ចុចដើម្បីផ្ទុកឡើងវីដេអូ" : "Click to upload a video"}
+                                </p>
+                                <p className="text-xs text-slate-500 mt-1">MP4, WebM, MOV (Max 50MB)</p>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </TabsContent>
+                </Tabs>
+              </div>
+
+              {/* Right Column (5 cols): Rich Output Panel (matching pasted-image-1.png) */}
+              <div className="lg:col-span-5">
+                <Card className="rounded-2xl border-slate-200 dark:border-slate-800 bg-white dark:bg-[#080c18] shadow-sm flex flex-col h-full">
+                  <CardHeader className="pb-3 border-b border-slate-100 dark:border-slate-800/80">
+                    <div className="flex items-center justify-between">
+                      <CardTitle className="text-base font-bold flex items-center gap-2 text-slate-900 dark:text-white">
+                        <span>{language === "kh" ? "លទ្ធផលបកប្រែ" : "Output"}</span>
+                      </CardTitle>
+                      <Badge
+                        variant="outline"
+                        className={
+                          labPrediction
+                            ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 text-xs font-semibold"
+                            : "bg-slate-100 dark:bg-slate-800 text-slate-500 border-slate-200 dark:border-slate-700 text-xs"
+                        }
                       >
-                        {language === "kh" ? "សម្អាត" : "Clear"}
-                      </Button>
-                    )}
-                  </div>
-                  {labSentence.length > 0 ? (
-                    <div className="space-y-2">
-                      <div className="flex flex-wrap gap-1.5 p-2 rounded-xl bg-slate-950/60 min-h-[50px]">
-                        {labSentence.map((word, i) => (
-                          <span key={i} className="px-2 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 text-xs font-semibold border border-emerald-500/30">
-                            {word.khmer_text || word.text}
+                        {labPrediction
+                          ? language === "kh" ? "សកម្ម" : "Active"
+                          : language === "kh" ? "រង់ចាំ" : "Idle"}
+                      </Badge>
+                    </div>
+                  </CardHeader>
+
+                  <CardContent className="pt-4 flex-grow flex flex-col gap-4">
+                    {/* Primary Translation Display */}
+                    <div>
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                          {language === "kh" ? "អត្ថបទដែលបានស្គាល់" : "Predicted Text"}
+                        </span>
+                        {labPrediction && (
+                          <div className="flex items-center gap-1">
+                            {/* Khmer Sound Button */}
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="h-7 px-2 text-xs gap-1 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:text-emerald-600 hover:border-emerald-500/40 cursor-pointer"
+                              onClick={() => {
+                                void handleSpeak(labPrediction.khmer_text || labPrediction.text, labPrediction.text, "khmer");
+                              }}
+                              title="Play Khmer audio"
+                            >
+                              <Volume2 className="h-3.5 w-3.5 text-emerald-500" />
+                              <span className="font-bold text-[10px]">ខ្មែរ</span>
+                            </Button>
+
+                            {/* English Sound Button */}
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="h-7 px-2 text-xs gap-1 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:text-emerald-600 hover:border-emerald-500/40 cursor-pointer"
+                              onClick={() => {
+                                void handleSpeak(labPrediction.khmer_text || labPrediction.text, labPrediction.text, "english");
+                              }}
+                              title="Play English audio"
+                            >
+                              <Volume2 className="h-3.5 w-3.5 text-cyan-500" />
+                              <span className="font-bold text-[10px]">EN</span>
+                            </Button>
+
+                            {/* Copy button */}
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-7 w-7 text-slate-500 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+                              onClick={copyLabPrediction}
+                              title="Copy translation"
+                            >
+                              {labCopied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
+                            </Button>
+                          </div>
+                        )}
+                      </div>
+
+                      {labPrediction ? (
+                        <div className="rounded-2xl p-5 min-h-[130px] flex flex-col items-center justify-center border border-emerald-500/20 bg-emerald-50/40 dark:bg-emerald-950/10 relative overflow-hidden">
+                          {labPrediction.category && (
+                            <div className="absolute top-2.5 right-2.5">
+                              <Badge variant="outline" className="text-[9px] uppercase font-mono tracking-wider bg-white/80 dark:bg-slate-900/80 border-slate-200 dark:border-slate-700">
+                                {labPrediction.category.replace("_", " ")}
+                              </Badge>
+                            </div>
+                          )}
+                          <p className="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white text-center break-words w-full tracking-tight">
+                            {language === "kh" ? (labPrediction.khmer_text || labPrediction.text) : labPrediction.text}
+                          </p>
+                          {(labPrediction.khmer_text || labPrediction.text) && (
+                            <p className="text-xs sm:text-sm font-semibold text-emerald-600 dark:text-emerald-400 mt-1.5 text-center">
+                              {language === "kh" ? labPrediction.text : labPrediction.khmer_text}
+                            </p>
+                          )}
+                        </div>
+                      ) : (
+                        <div className="rounded-2xl p-6 min-h-[130px] flex flex-col items-center justify-center border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/20 text-slate-400 text-center">
+                          <Loader2 className="h-6 w-6 mb-2 animate-pulse opacity-40 text-emerald-500" />
+                          <p className="text-xs font-medium">
+                            {language === "kh" ? "កំពុងរង់ចាំកាយវិការដៃ..." : "Waiting for sign input..."}
+                          </p>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Confidence Metric & Model */}
+                    {labPrediction && (
+                      <div className="space-y-2 bg-slate-50 dark:bg-slate-900/60 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800">
+                        <div className="flex justify-between text-xs">
+                          <span className="text-slate-500 font-medium">{language === "kh" ? "ភាពជឿជាក់" : "Confidence"}</span>
+                          <span className="font-bold text-slate-900 dark:text-white">
+                            {(labPrediction.confidence * 100).toFixed(1)}%
                           </span>
+                        </div>
+                        <Progress value={labPrediction.confidence * 100} className="h-1.5 bg-slate-200 dark:bg-slate-800" />
+                        <div className="flex items-center justify-between pt-1">
+                          <span className="text-[10px] text-slate-400">{language === "kh" ? "ម៉ូដែល AI" : "Model"}</span>
+                          <Badge variant="secondary" className="font-mono text-[10px] bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                            {labPrediction.model || activeModel?.model_version || "signmate-kh-v1"}
+                          </Badge>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Sentence Builder Component */}
+                    <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40 p-3.5 space-y-2.5">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">
+                          <Sparkles className="h-3.5 w-3.5 text-emerald-500" />
+                          <span>{language === "kh" ? "ការផ្គុំប្រយោគ" : "Sentence Builder"}</span>
+                        </div>
+                        {labSentence.length > 0 && (
+                          <div className="flex items-center gap-1">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => speakLabSentence("khmer")}
+                              className="h-6 px-1.5 text-[10px] font-semibold text-emerald-600 hover:bg-emerald-500/10 cursor-pointer"
+                              title="Speak Khmer"
+                            >
+                              <Volume2 className="h-3 w-3 mr-0.5" /> ខ្មែរ
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => speakLabSentence("english")}
+                              className="h-6 px-1.5 text-[10px] font-semibold text-cyan-600 hover:bg-cyan-500/10 cursor-pointer"
+                              title="Speak English"
+                            >
+                              <Volume2 className="h-3 w-3 mr-0.5" /> EN
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => setLabSentence([])}
+                              className="h-6 w-6 text-slate-400 hover:text-rose-500 cursor-pointer"
+                              title="Clear sentence"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                            </Button>
+                          </div>
+                        )}
+                      </div>
+
+                      {labSentence.length > 0 ? (
+                        <div className="flex flex-wrap gap-1.5 p-2 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 min-h-[44px]">
+                          {labSentence.map((word, i) => (
+                            <span
+                              key={i}
+                              className="px-2 py-0.5 rounded-lg bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-xs font-semibold border border-emerald-500/30 inline-flex items-center gap-1"
+                            >
+                              <span>{word.khmer_text || word.text}</span>
+                              {word.khmer_text && <span className="text-[9px] opacity-70">({word.text})</span>}
+                            </span>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="text-[11px] text-slate-400 py-1">
+                          {language === "kh"
+                            ? "កាយវិការដែលរកឃើញជាប់ៗគ្នានឹងផ្គុំជាប្រយោគនៅទីនេះដោយស្វ័យប្រវត្តិ។"
+                            : "Detected signs will accumulate into a sentence here automatically."}
+                        </p>
+                      )}
+                    </div>
+
+                    {/* Recent Predictions History */}
+                    <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 p-3.5 space-y-2">
+                      <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">
+                        <Clock className="h-3.5 w-3.5 text-slate-400" />
+                        <span>{language === "kh" ? "ប្រវត្តិថ្មីៗ" : "Recent Detections"}</span>
+                      </div>
+                      <div className="space-y-1.5 max-h-[140px] overflow-y-auto pr-1">
+                        {history.slice(0, 4).map((item) => (
+                          <div
+                            key={item.id}
+                            className="flex items-center justify-between p-2 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800/60 text-xs"
+                          >
+                            <div className="flex items-center gap-2">
+                              <span className="font-bold text-slate-900 dark:text-white">{item.khmer}</span>
+                              <span className="text-slate-400 text-[10px]">({item.english})</span>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded-full">
+                                {Math.round(item.confidence * 100)}%
+                              </span>
+                              <span className="text-[10px] text-slate-400">{item.time}</span>
+                            </div>
+                          </div>
                         ))}
                       </div>
-                      <div className="flex items-center gap-2">
-                        <Button
-                          size="sm"
-                          onClick={() => {
-                            const khmerSentence = labSentence.map((w) => w.khmer_text || w.text).join(" ");
-                            const engSentence = labSentence.map((w) => w.text).join(" ");
-                            void handleSpeak(khmerSentence, engSentence, "khmer");
-                          }}
-                          className="rounded-xl text-xs bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer font-semibold"
-                        >
-                          <Volume2 className="w-3.5 h-3.5 mr-1" /> {language === "kh" ? "អានប្រយោគពេញ" : "Speak Sentence"}
-                        </Button>
-                      </div>
                     </div>
-                  ) : (
-                    <p className="text-xs text-slate-500 py-3">
-                      {language === "kh"
-                        ? "ពាក្យដែលរកឃើញលើសពី 50% ភាពជឿជាក់ នឹងត្រូវបានតម្រៀបនៅទីនេះដោយស្វ័យប្រវត្តិ។"
-                        : "Signs detected with 50%+ confidence will chain here automatically."}
-                    </p>
-                  )}
-                </div>
+                  </CardContent>
+
+                  <CardFooter className="pt-2 pb-3 border-t border-slate-100 dark:border-slate-800/80 text-[11px] text-slate-400 flex items-center justify-between">
+                    <span>{labStatus}</span>
+                    <span className="font-mono text-[10px] text-emerald-600 dark:text-emerald-400">21 Landmarks / 30fps</span>
+                  </CardFooter>
+                </Card>
               </div>
             </div>
           </div>
@@ -1749,11 +2326,11 @@ export default function DashboardPage() {
           <div className="space-y-6 animate-in fade-in duration-200">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <h2 className="text-xl sm:text-2xl font-extrabold text-white flex items-center gap-2">
-                  <Video className="w-6 h-6 text-cyan-400" />
+                <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                  <Video className="w-6 h-6 text-cyan-600 dark:text-cyan-400" />
                   <span>{language === "kh" ? "ការបកប្រែឯកសារមេឌៀ (រូបថត & វីដេអូ)" : "Media Upload & Translation"}</span>
                 </h2>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-slate-500 dark:text-slate-400">
                   {language === "kh"
                     ? "បញ្ចូលរូបថត ឬវីដេអូកាយវិការ ដើម្បីដំណើរការការបកប្រែដោយប្រព័ន្ធ Neural Network"
                     : "Upload sign photo or video files for neural gesture extraction and classification"}
@@ -1763,7 +2340,7 @@ export default function DashboardPage() {
                 variant="outline"
                 size="sm"
                 onClick={() => setActiveNavTab("dashboard")}
-                className="rounded-xl text-xs border-slate-700 text-slate-300 hover:bg-slate-800 self-start sm:self-auto cursor-pointer"
+                className="rounded-xl text-xs border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 self-start sm:self-auto cursor-pointer"
               >
                 ← {language === "kh" ? "ត្រឡប់ទៅទិដ្ឋភាពទូទៅ" : "Back to Overview"}
               </Button>
@@ -1788,42 +2365,42 @@ export default function DashboardPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div
                   onClick={() => imageInputRef.current?.click()}
-                  className="p-6 rounded-2xl border-2 border-dashed border-slate-800 hover:border-cyan-500/50 hover:bg-slate-900/50 transition-all cursor-pointer flex flex-col items-center justify-center text-center group"
+                  className="p-6 rounded-2xl border-2 border-dashed border-slate-200 dark:border-slate-800 hover:border-cyan-500/50 hover:bg-cyan-500/5 dark:hover:bg-slate-900/50 transition-all cursor-pointer flex flex-col items-center justify-center text-center group"
                 >
-                  <div className="w-12 h-12 rounded-xl bg-cyan-500/10 text-cyan-400 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
+                  <div className="w-12 h-12 rounded-xl bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
                     <ImageIcon className="w-6 h-6" />
                   </div>
-                  <h4 className="text-sm font-bold text-white">
+                  <h4 className="text-sm font-bold text-slate-900 dark:text-white">
                     {language === "kh" ? "បញ្ចូលរូបថតកាយវិការ" : "Upload Sign Image"}
                   </h4>
-                  <p className="text-xs text-slate-400 mt-1">JPEG, PNG, or WebP photo of hand sign</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">JPEG, PNG, or WebP photo of hand sign</p>
                 </div>
 
                 <div
                   onClick={() => videoInputRef.current?.click()}
-                  className="p-6 rounded-2xl border-2 border-dashed border-slate-800 hover:border-purple-500/50 hover:bg-slate-900/50 transition-all cursor-pointer flex flex-col items-center justify-center text-center group"
+                  className="p-6 rounded-2xl border-2 border-dashed border-slate-200 dark:border-slate-800 hover:border-purple-500/50 hover:bg-purple-500/5 dark:hover:bg-slate-900/50 transition-all cursor-pointer flex flex-col items-center justify-center text-center group"
                 >
-                  <div className="w-12 h-12 rounded-xl bg-purple-500/10 text-purple-400 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
+                  <div className="w-12 h-12 rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
                     <Video className="w-6 h-6" />
                   </div>
-                  <h4 className="text-sm font-bold text-white">
+                  <h4 className="text-sm font-bold text-slate-900 dark:text-white">
                     {language === "kh" ? "បញ្ចូលវីដេអូកាយវិការ" : "Upload Sign Video"}
                   </h4>
-                  <p className="text-xs text-slate-400 mt-1">MP4 or WebM video clip up to 30 frames</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">MP4 or WebM video clip up to 30 frames</p>
                 </div>
               </div>
 
               {mediaFile && (
-                <div className="p-4 rounded-2xl bg-slate-900 border border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4">
+                <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4">
                   <div className="flex items-center gap-3">
                     {mediaFileType === "image" ? (
-                      <ImageIcon className="w-6 h-6 text-cyan-400 shrink-0" />
+                      <ImageIcon className="w-6 h-6 text-cyan-600 dark:text-cyan-400 shrink-0" />
                     ) : (
-                      <Video className="w-6 h-6 text-purple-400 shrink-0" />
+                      <Video className="w-6 h-6 text-purple-600 dark:text-purple-400 shrink-0" />
                     )}
                     <div className="min-w-0">
-                      <p className="text-xs font-bold text-white truncate">{mediaFile.name}</p>
-                      <p className="text-[10px] text-slate-400 font-mono">
+                      <p className="text-xs font-bold text-slate-900 dark:text-white truncate">{mediaFile.name}</p>
+                      <p className="text-[10px] text-slate-500 dark:text-slate-400 font-mono">
                         {(mediaFile.size / 1024 / 1024).toFixed(2)} MB · {mediaFileType.toUpperCase()}
                       </p>
                     </div>
@@ -1841,19 +2418,19 @@ export default function DashboardPage() {
               )}
 
               {mediaResult && (
-                <div className="p-5 rounded-2xl bg-gradient-to-r from-cyan-950/40 to-slate-900 border border-cyan-500/30 flex flex-col sm:flex-row items-center justify-between gap-4">
+                <div className="p-5 rounded-2xl bg-gradient-to-r from-cyan-50 via-white to-slate-50 dark:from-cyan-950/40 dark:to-slate-900 border border-cyan-200 dark:border-cyan-500/30 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-xs">
                   <div>
-                    <span className="text-[10px] uppercase font-bold text-cyan-400">
+                    <span className="text-[10px] uppercase font-bold text-cyan-700 dark:text-cyan-400">
                       {language === "kh" ? "លទ្ធផលការវិភាគ" : "Analysis Result"}
                     </span>
-                    <h3 className="text-2xl font-extrabold text-white">{mediaResult.khmer_text || mediaResult.text}</h3>
-                    <p className="text-xs text-cyan-300 font-medium">{mediaResult.text}</p>
+                    <h3 className="text-2xl font-extrabold text-slate-900 dark:text-white">{mediaResult.khmer_text || mediaResult.text}</h3>
+                    <p className="text-xs text-cyan-700 dark:text-cyan-300 font-medium">{mediaResult.text}</p>
                     <div className="mt-1 flex items-center gap-2">
-                      <Badge variant="outline" className="text-[10px] border-cyan-500/30 text-cyan-400">
+                      <Badge variant="outline" className="text-[10px] border-cyan-500/30 text-cyan-600 dark:text-cyan-400">
                         {Math.round(mediaResult.confidence * 100)}% Confidence
                       </Badge>
                       {mediaResult.processed_frames !== undefined && (
-                        <span className="text-[11px] text-slate-400">({mediaResult.processed_frames} frames processed)</span>
+                        <span className="text-[11px] text-slate-500 dark:text-slate-400">({mediaResult.processed_frames} frames processed)</span>
                       )}
                     </div>
                   </div>
@@ -1876,11 +2453,11 @@ export default function DashboardPage() {
           <div className="space-y-6 animate-in fade-in duration-200">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <h2 className="text-xl sm:text-2xl font-extrabold text-white flex items-center gap-2">
-                  <BookOpen className="w-6 h-6 text-amber-400" />
+                <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                  <BookOpen className="w-6 h-6 text-amber-600 dark:text-amber-400" />
                   <span>{language === "kh" ? "វចនានុក្រមកាយវិការភាសាខ្មែរ" : "Khmer Sign Vocabulary Explorer"}</span>
                 </h2>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-slate-500 dark:text-slate-400">
                   {language === "kh"
                     ? "រៀន និងអនុវត្តវាក្យសព្ទភាសាកាយវិការខ្មែរ រួមជាមួយសំឡេងបញ្ចេញបែបខ្មែរដើម"
                     : "Explore core Cambodian Sign Language vocabulary with native Khmer text-to-speech audio"}
@@ -1890,7 +2467,7 @@ export default function DashboardPage() {
                 variant="outline"
                 size="sm"
                 onClick={() => setActiveNavTab("dashboard")}
-                className="rounded-xl text-xs border-slate-700 text-slate-300 hover:bg-slate-800 self-start sm:self-auto cursor-pointer"
+                className="rounded-xl text-xs border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 self-start sm:self-auto cursor-pointer"
               >
                 ← {language === "kh" ? "ត្រឡប់ទៅទិដ្ឋភាពទូទៅ" : "Back to Overview"}
               </Button>
@@ -1903,7 +2480,7 @@ export default function DashboardPage() {
                   value={vocabSearch}
                   onChange={(e) => setVocabSearch(e.target.value)}
                   placeholder={language === "kh" ? "ស្វែងរកតាមពាក្យខ្មែរ ឬអង់គ្លេស..." : "Search sign by Khmer, phonetic, or English..."}
-                  className="pl-9 rounded-xl bg-slate-900/80 border-slate-800 text-white placeholder:text-slate-500 h-10"
+                  className="pl-9 rounded-xl bg-white dark:bg-slate-900/80 border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 h-10"
                 />
               </div>
               <div className="flex flex-wrap gap-1.5">
@@ -1914,7 +2491,7 @@ export default function DashboardPage() {
                     className={`px-3 py-1.5 rounded-xl text-xs font-semibold capitalize transition-all cursor-pointer ${
                       vocabCategory === cat
                         ? "bg-amber-500 text-slate-950 font-bold"
-                        : "bg-slate-900 border border-slate-800 text-slate-400 hover:text-white"
+                        : "bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white"
                     }`}
                   >
                     {cat}
@@ -1928,20 +2505,20 @@ export default function DashboardPage() {
                 <div key={idx} className="p-4 rounded-2xl bg-white dark:bg-[#080c18] border border-slate-200 dark:border-slate-800/90 hover:border-amber-500/40 transition-all flex flex-col justify-between gap-3 shadow-xs">
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
-                      <Badge variant="outline" className="text-[10px] border-amber-500/30 text-amber-400 bg-amber-500/10">
+                      <Badge variant="outline" className="text-[10px] border-amber-500/30 text-amber-600 dark:text-amber-400 bg-amber-500/10">
                         {language === "kh" ? sign.categoryKh : sign.category}
                       </Badge>
-                      <Badge variant="outline" className="text-[10px] border-slate-700 text-slate-400">
+                      <Badge variant="outline" className="text-[10px] border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400">
                         {sign.difficulty}
                       </Badge>
                     </div>
-                    <h4 className="text-xl font-bold text-white">{sign.khmer}</h4>
-                    <p className="text-xs text-slate-400">{sign.english}</p>
-                    <p className="text-[11px] text-slate-500 font-mono mt-1">
+                    <h4 className="text-xl font-bold text-slate-900 dark:text-white">{sign.khmer}</h4>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">{sign.english}</p>
+                    <p className="text-[11px] text-slate-400 dark:text-slate-500 font-mono mt-1">
                       {sign.phonetic}
                     </p>
                   </div>
-                  <div className="flex items-center justify-between gap-1.5 pt-2 border-t border-slate-800/60">
+                  <div className="flex items-center justify-between gap-1.5 pt-2 border-t border-slate-200 dark:border-slate-800/60">
                     <Button
                       size="sm"
                       variant="ghost"
@@ -1950,7 +2527,7 @@ export default function DashboardPage() {
                         setHasMatchedTarget(false);
                         setActiveNavTab("detection");
                       }}
-                      className="h-8 text-xs text-slate-400 hover:text-emerald-400 hover:bg-emerald-500/10 rounded-lg cursor-pointer gap-1"
+                      className="h-8 text-xs text-slate-500 dark:text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-emerald-500/10 rounded-lg cursor-pointer gap-1"
                     >
                       <Target className="w-3.5 h-3.5" />
                       <span>{language === "kh" ? "អនុវត្ត" : "Practice"}</span>
@@ -1959,7 +2536,7 @@ export default function DashboardPage() {
                       size="sm"
                       variant="ghost"
                       onClick={() => void handleSpeak(sign.khmer, sign.english, "khmer")}
-                      className="h-8 text-xs text-amber-400 hover:bg-amber-500/10 rounded-lg cursor-pointer gap-1"
+                      className="h-8 text-xs text-amber-700 dark:text-amber-400 hover:bg-amber-500/10 rounded-lg cursor-pointer gap-1"
                     >
                       <Volume2 className="w-3.5 h-3.5" />
                       <span>{language === "kh" ? "សំឡេង" : "Audio"}</span>
@@ -1972,169 +2549,276 @@ export default function DashboardPage() {
         )}
 
         {/* ══════════════════════════════════════════════════════════════
+        {/* ══════════════════════════════════════════════════════════════
             VIEW E: RESEARCHER LAB (activeNavTab === "researcher")
             ══════════════════════════════════════════════════════════════ */}
         {activeNavTab === "researcher" && (
-          <div className="space-y-6 animate-in fade-in duration-200">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <h2 className="text-xl sm:text-2xl font-extrabold text-white flex items-center gap-2">
-                  <FlaskConical className="w-6 h-6 text-teal-400" />
-                  <span>{language === "kh" ? "បន្ទប់ស្រាវជ្រាវ & ទិន្នន័យ Telemetry" : "Researcher Laboratory & Telemetry"}</span>
-                </h2>
-                <p className="text-xs text-slate-400">Deep neural architecture inspection, 21-landmark spatial stream, and dataset distribution</p>
+          isResearcher ? (
+            <div className="space-y-6 animate-in fade-in duration-200">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                    <FlaskConical className="w-6 h-6 text-teal-600 dark:text-teal-400" />
+                    <span>{language === "kh" ? "បន្ទប់ស្រាវជ្រាវ & ទិន្នន័យ Telemetry" : "Researcher Laboratory & Telemetry"}</span>
+                  </h2>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">Deep neural architecture inspection, 21-landmark spatial stream, and dataset distribution</p>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setActiveNavTab("dashboard")}
+                  className="rounded-xl text-xs border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 self-start sm:self-auto cursor-pointer"
+                >
+                  ← {language === "kh" ? "ត្រឡប់ទៅទិដ្ឋភាពទូទៅ" : "Back to Overview"}
+                </Button>
               </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setActiveNavTab("dashboard")}
-                className="rounded-xl text-xs border-slate-700 text-slate-300 hover:bg-slate-800 self-start sm:self-auto cursor-pointer"
-              >
-                ← {language === "kh" ? "ត្រឡប់ទៅទិដ្ឋភាពទូទៅ" : "Back to Overview"}
-              </Button>
-            </div>
 
-            {/* Neural Architecture Spec Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="p-4 rounded-2xl bg-white dark:bg-[#080c18] border border-slate-200 dark:border-slate-800 shadow-xs">
-                <span className="text-[10px] uppercase font-bold text-teal-600 dark:text-teal-400">Architecture</span>
-                <h4 className="text-xl font-black text-slate-900 dark:text-white mt-1">LSTM-Residual</h4>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Sequential gesture extraction</p>
+              {/* Neural Architecture Spec Cards */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="p-4 rounded-2xl bg-white dark:bg-[#080c18] border border-slate-200 dark:border-slate-800 shadow-xs">
+                  <span className="text-[10px] uppercase font-bold text-teal-600 dark:text-teal-400">Architecture</span>
+                  <h4 className="text-xl font-black text-slate-900 dark:text-white mt-1">LSTM-Residual</h4>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Sequential gesture extraction</p>
+                </div>
+                <div className="p-4 rounded-2xl bg-white dark:bg-[#080c18] border border-slate-200 dark:border-slate-800 shadow-xs">
+                  <span className="text-[10px] uppercase font-bold text-teal-600 dark:text-teal-400">Input Landmarks</span>
+                  <h4 className="text-xl font-black text-slate-900 dark:text-white mt-1">21 Points (3D)</h4>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">MediaPipe normalized joints</p>
+                </div>
+                <div className="p-4 rounded-2xl bg-white dark:bg-[#080c18] border border-slate-200 dark:border-slate-800 shadow-xs">
+                  <span className="text-[10px] uppercase font-bold text-teal-600 dark:text-teal-400">Sliding Window</span>
+                  <h4 className="text-xl font-black text-slate-900 dark:text-white mt-1">{activeModel?.frame_window || 30} Frames</h4>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Continuous temporal buffer</p>
+                </div>
+                <div className="p-4 rounded-2xl bg-white dark:bg-[#080c18] border border-slate-200 dark:border-slate-800 shadow-xs">
+                  <span className="text-[10px] uppercase font-bold text-teal-600 dark:text-teal-400">Classes Supported</span>
+                  <h4 className="text-xl font-black text-slate-900 dark:text-white mt-1">{activeModel?.num_classes || 10} Gestures</h4>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Multi-class softmax output</p>
+                </div>
               </div>
-              <div className="p-4 rounded-2xl bg-white dark:bg-[#080c18] border border-slate-200 dark:border-slate-800 shadow-xs">
-                <span className="text-[10px] uppercase font-bold text-teal-600 dark:text-teal-400">Input Landmarks</span>
-                <h4 className="text-xl font-black text-slate-900 dark:text-white mt-1">21 Points (3D)</h4>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">MediaPipe normalized joints</p>
-              </div>
-              <div className="p-4 rounded-2xl bg-white dark:bg-[#080c18] border border-slate-200 dark:border-slate-800 shadow-xs">
-                <span className="text-[10px] uppercase font-bold text-teal-600 dark:text-teal-400">Sliding Window</span>
-                <h4 className="text-xl font-black text-slate-900 dark:text-white mt-1">{activeModel?.frame_window || 30} Frames</h4>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Continuous temporal buffer</p>
-              </div>
-              <div className="p-4 rounded-2xl bg-white dark:bg-[#080c18] border border-slate-200 dark:border-slate-800 shadow-xs">
-                <span className="text-[10px] uppercase font-bold text-teal-600 dark:text-teal-400">Classes Supported</span>
-                <h4 className="text-xl font-black text-slate-900 dark:text-white mt-1">{activeModel?.num_classes || 10} Gestures</h4>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Multi-class softmax output</p>
+
+              <DatasetResearchWorkspace token={token} />
+            </div>
+          ) : (
+            <div className="space-y-6 animate-in fade-in duration-200 py-6">
+              <div className="p-8 max-w-xl mx-auto rounded-3xl bg-white dark:bg-[#080c18] border border-slate-200 dark:border-slate-800 text-center space-y-5 shadow-lg">
+                <div className="w-16 h-16 rounded-2xl bg-teal-500/10 text-teal-600 dark:text-teal-400 border border-teal-500/20 flex items-center justify-center mx-auto">
+                  <FlaskConical className="w-8 h-8" />
+                </div>
+                <div className="space-y-2">
+                  <Badge variant="outline" className="border-teal-500/30 text-teal-600 dark:text-teal-400 bg-teal-500/10 text-xs">
+                    {language === "kh" ? "សិទ្ធិកម្រិតខ្ពស់" : "Researcher Access Required"}
+                  </Badge>
+                  <h3 className="text-xl font-bold text-slate-900 dark:text-white">
+                    {language === "kh" ? "បន្ទប់ស្រាវជ្រាវ & ទិន្នន័យ AI Telemetry" : "Researcher Laboratory & Telemetry"}
+                  </h3>
+                  <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 max-w-md mx-auto leading-relaxed">
+                    {language === "kh"
+                      ? "បន្ទប់ពិសោធន៍នេះ ត្រូវបានបម្រុងទុកសម្រាប់អ្នកស្រាវជ្រាវ ដើម្បីគ្រប់គ្រងសំណុំទិន្នន័យកាយវិការខ្មែរ ពិនិត្យ landmark telemetry 21 ចំណុច និងចូលរួមវាយតម្លៃ peer-review។"
+                      : "This laboratory is reserved for verified researchers to manage Khmer Sign datasets, inspect 21-point landmark telemetry, and conduct peer review workflows."}
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-left p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 text-xs">
+                  <div className="space-y-1">
+                    <p className="font-bold text-slate-900 dark:text-white">📊 Datasets</p>
+                    <p className="text-slate-500 text-[11px]">Curate collections and upload chunked landmarks</p>
+                  </div>
+                  <div className="space-y-1">
+                    <p className="font-bold text-slate-900 dark:text-white">🔍 Telemetry</p>
+                    <p className="text-slate-500 text-[11px]">Inspect 21-joint 3D spatial sequences</p>
+                  </div>
+                  <div className="space-y-1">
+                    <p className="font-bold text-slate-900 dark:text-white">🤝 Peer Review</p>
+                    <p className="text-slate-500 text-[11px]">Audit and approve community submissions</p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+                  <Button asChild className="bg-teal-600 hover:bg-teal-500 text-white rounded-xl text-xs font-semibold">
+                    <Link href="/datasets">
+                      {language === "kh" ? "ស្វែងរកសំណុំទិន្នន័យសាធារណៈ" : "Explore Public Datasets"}
+                    </Link>
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() => setActiveNavTab("dashboard")}
+                    className="rounded-xl text-xs border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                  >
+                    {language === "kh" ? "ត្រឡប់ទៅទំព័រដើម" : "Return to Overview"}
+                  </Button>
+                </div>
               </div>
             </div>
-
-            <DatasetResearchWorkspace token={token} />
-          </div>
+          )
         )}
 
         {/* ══════════════════════════════════════════════════════════════
             VIEW F: ADMIN CONSOLE (activeNavTab === "admin")
             ══════════════════════════════════════════════════════════════ */}
-        {activeNavTab === "admin" && isAdmin && (
-          <div className="space-y-6 animate-in fade-in duration-200">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <h2 className="text-xl sm:text-2xl font-extrabold text-white flex items-center gap-2">
-                  <ShieldCheck className="w-6 h-6 text-amber-400" />
-                  <span>{language === "kh" ? "ផ្ទាំងគ្រប់គ្រងគណនី និងប្រព័ន្ធ" : "Admin User & System Console"}</span>
-                </h2>
-                <p className="text-xs text-slate-400">Manage user account permissions, grant researcher privileges, and reload AI models</p>
+        {activeNavTab === "admin" && (
+          isAdmin ? (
+            <div className="space-y-6 animate-in fade-in duration-200">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                    <ShieldCheck className="w-6 h-6 text-amber-500 dark:text-amber-400" />
+                    <span>{language === "kh" ? "ផ្ទាំងគ្រប់គ្រងគណនី និងប្រព័ន្ធ" : "Admin User & System Console"}</span>
+                  </h2>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">Manage user account permissions, grant researcher privileges, and reload AI models</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={handleReloadModel}
+                    disabled={isReloadingModel}
+                    className="rounded-xl text-xs border-amber-300 dark:border-amber-500/40 text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-500/10 gap-1.5 cursor-pointer"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${isReloadingModel ? "animate-spin" : ""}`} />
+                    <span>Reload AI Model</span>
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setActiveNavTab("dashboard")}
+                    className="rounded-xl text-xs border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                  >
+                    ← {language === "kh" ? "ត្រឡប់ទៅទិដ្ឋភាពទូទៅ" : "Back to Overview"}
+                  </Button>
+                </div>
               </div>
-              <div className="flex items-center gap-2">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={handleReloadModel}
-                  disabled={isReloadingModel}
-                  className="rounded-xl text-xs border-amber-500/40 text-amber-400 hover:bg-amber-500/10 gap-1.5 cursor-pointer"
-                >
-                  <RefreshCw className={`w-3.5 h-3.5 ${isReloadingModel ? "animate-spin" : ""}`} />
-                  <span>Reload AI Model</span>
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setActiveNavTab("dashboard")}
-                  className="rounded-xl text-xs border-slate-700 text-slate-300 hover:bg-slate-800 cursor-pointer"
-                >
-                  ← {language === "kh" ? "ត្រឡប់ទៅទិដ្ឋភាពទូទៅ" : "Back to Overview"}
-                </Button>
+
+              <DatasetAdminReviews token={token} />
+
+              {/* Quick User Role Management Table */}
+              <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#080c18] p-5 sm:p-6 space-y-4 shadow-xs">
+                <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                    <UserCheck className="w-4 h-4 text-amber-500 dark:text-amber-400" />
+                    <span>Account Roles & Privileges</span>
+                  </h3>
+                  <Link href="/admin" className="text-xs text-amber-700 dark:text-amber-400 hover:underline flex items-center gap-1 font-medium">
+                    <span>Open Full Admin Panel</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </Link>
+                </div>
+
+                {loadingAdminUsers ? (
+                  <div className="py-8 flex justify-center">
+                    <Loader2 className="w-6 h-6 text-amber-500 dark:text-amber-400 animate-spin" />
+                  </div>
+                ) : adminUsers.length === 0 ? (
+                  <p className="text-xs text-slate-500 py-4 text-center">No user accounts found or API currently offline.</p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-xs text-left">
+                      <thead className="border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 uppercase text-[10px]">
+                        <tr>
+                          <th className="py-2.5 px-3">User</th>
+                          <th className="py-2.5 px-3">Email</th>
+                          <th className="py-2.5 px-3">Roles</th>
+                          <th className="py-2.5 px-3 text-right">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200 dark:divide-slate-800/60">
+                        {adminUsers.map((u) => {
+                          const isUserResearcher = (u.roles || []).some((r) => r.toLowerCase() === "researcher");
+                          const isUserAdmin = (u.roles || []).some((r) => r.toLowerCase() === "admin");
+                          const isSelf = u.id === accountSub;
+                          return (
+                            <tr key={u.id} className="hover:bg-slate-50 dark:hover:bg-slate-900/40">
+                              <td className="py-3 px-3 font-semibold text-slate-900 dark:text-white">
+                                {u.displayName || u.username || "User"}
+                                {isSelf && (
+                                  <span className="ml-1.5 text-[9px] px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-600 dark:text-amber-400 font-semibold border border-amber-500/20">
+                                    You
+                                  </span>
+                                )}
+                              </td>
+                              <td className="py-3 px-3 text-slate-500 dark:text-slate-400">{u.email || "-"}</td>
+                              <td className="py-3 px-3">
+                                <div className="flex flex-wrap gap-1">
+                                  {u.roles.map((r, i) => {
+                                    const rLower = r.toLowerCase();
+                                    const isAdm = rLower === "admin";
+                                    const isRes = rLower === "researcher";
+                                    return (
+                                      <Badge
+                                        key={i}
+                                        variant="outline"
+                                        className={`text-[9px] ${
+                                          isAdm
+                                            ? "border-amber-500/30 text-amber-600 dark:text-amber-400 bg-amber-500/10 font-bold"
+                                            : isRes
+                                            ? "border-teal-500/30 text-teal-600 dark:text-teal-400 bg-teal-500/10 font-semibold"
+                                            : "border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300"
+                                        }`}
+                                      >
+                                        {r}
+                                      </Badge>
+                                    );
+                                  })}
+                                </div>
+                              </td>
+                              <td className="py-3 px-3 text-right">
+                                {isUserAdmin ? (
+                                  <span className="text-[10px] text-amber-600/70 dark:text-amber-400/70 font-medium">
+                                    Admin Protected
+                                  </span>
+                                ) : isUserResearcher ? (
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    onClick={() => handleToggleResearcher(u.id, false)}
+                                    className="h-7 text-xs text-rose-500 hover:bg-rose-500/10 rounded-lg cursor-pointer"
+                                  >
+                                    Revoke Researcher
+                                  </Button>
+                                ) : (
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    onClick={() => handleToggleResearcher(u.id, true)}
+                                    className="h-7 text-xs text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 rounded-lg cursor-pointer"
+                                  >
+                                    Grant Researcher
+                                  </Button>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
               </div>
             </div>
-
-            <DatasetAdminReviews token={token} />
-
-            {/* Quick User Role Management Table */}
-            <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#080c18] p-5 sm:p-6 space-y-4 shadow-xs">
-              <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
-                <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                  <UserCheck className="w-4 h-4 text-amber-400" />
-                  <span>Account Roles & Privileges</span>
+          ) : (
+            <div className="space-y-6 animate-in fade-in duration-200 py-8">
+              <div className="p-8 max-w-md mx-auto rounded-3xl bg-white dark:bg-[#080c18] border border-slate-200 dark:border-slate-800 text-center space-y-4 shadow-lg">
+                <div className="w-14 h-14 rounded-2xl bg-amber-500/10 text-amber-500 border border-amber-500/20 flex items-center justify-center mx-auto">
+                  <ShieldCheck className="w-7 h-7" />
+                </div>
+                <h3 className="text-lg font-bold text-slate-900 dark:text-white">
+                  {language === "kh" ? "ត្រូវការសិទ្ធិអ្នកគ្រប់គ្រង" : "Administrator Privileges Required"}
                 </h3>
-                <Link href="/admin" className="text-xs text-amber-400 hover:underline flex items-center gap-1">
-                  <span>Open Full Admin Panel</span>
-                  <ExternalLink className="w-3 h-3" />
-                </Link>
+                <p className="text-xs text-slate-500 leading-relaxed">
+                  {language === "kh"
+                    ? "ផ្ទាំងគ្រប់គ្រងនេះ ត្រូវបានកំណត់សម្រាប់តែគណនី Administrator ប្រព័ន្ធប៉ុណ្ណោះ ដើម្បីគ្រប់គ្រងគណនី និង reload AI model។"
+                    : "This console is restricted to system administrators for managing user permissions, dataset reviews, and reloading AI models."}
+                </p>
+                <Button
+                  variant="outline"
+                  onClick={() => setActiveNavTab("dashboard")}
+                  className="rounded-xl text-xs border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                >
+                  {language === "kh" ? "ត្រឡប់ទៅទិដ្ឋភាពទូទៅ" : "Return to Overview"}
+                </Button>
               </div>
-
-              {loadingAdminUsers ? (
-                <div className="py-8 flex justify-center">
-                  <Loader2 className="w-6 h-6 text-amber-400 animate-spin" />
-                </div>
-              ) : adminUsers.length === 0 ? (
-                <p className="text-xs text-slate-500 py-4 text-center">No user accounts found or API currently offline.</p>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-xs text-left">
-                    <thead className="border-b border-slate-800 text-slate-400 uppercase text-[10px]">
-                      <tr>
-                        <th className="py-2.5 px-3">User</th>
-                        <th className="py-2.5 px-3">Email</th>
-                        <th className="py-2.5 px-3">Roles</th>
-                        <th className="py-2.5 px-3 text-right">Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-800/60">
-                      {adminUsers.map((u) => {
-                        const isUserResearcher = u.roles.includes("researcher");
-                        return (
-                          <tr key={u.id} className="hover:bg-slate-900/40">
-                            <td className="py-3 px-3 font-semibold text-white">{u.displayName || u.username || "User"}</td>
-                            <td className="py-3 px-3 text-slate-400">{u.email || "-"}</td>
-                            <td className="py-3 px-3">
-                              <div className="flex flex-wrap gap-1">
-                                {u.roles.map((r, i) => (
-                                  <Badge key={i} variant="outline" className="text-[9px] border-slate-700 text-slate-300">
-                                    {r}
-                                  </Badge>
-                                ))}
-                              </div>
-                            </td>
-                            <td className="py-3 px-3 text-right">
-                              {isUserResearcher ? (
-                                <Button
-                                  size="sm"
-                                  variant="ghost"
-                                  onClick={() => handleToggleResearcher(u.id, false)}
-                                  className="h-7 text-xs text-rose-400 hover:bg-rose-500/10 rounded-lg cursor-pointer"
-                                >
-                                  Revoke Researcher
-                                </Button>
-                              ) : (
-                                <Button
-                                  size="sm"
-                                  variant="ghost"
-                                  onClick={() => handleToggleResearcher(u.id, true)}
-                                  className="h-7 text-xs text-emerald-400 hover:bg-emerald-500/10 rounded-lg cursor-pointer"
-                                >
-                                  Grant Researcher
-                                </Button>
-                              )}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              )}
             </div>
-          </div>
+          )
         )}
       </main>
 
@@ -2504,4 +3188,3 @@ export default function DashboardPage() {
     </div>
   );
 }
-

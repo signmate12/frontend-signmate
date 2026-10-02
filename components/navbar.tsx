@@ -116,9 +116,15 @@ export function Navbar() {
   const profileImage = profile?.imageUrl || user?.picture;
   const profileName = profile?.name || user?.preferred_username || "User";
 
-  const roles: string[] = profile?.roles ?? user?.realm_access?.roles ?? [];
-  const isAdmin = roles.includes("admin");
-  const isResearcher = roles.includes("researcher");
+  const rawRoles: string[] = [
+    ...(Array.isArray(profile?.roles) ? profile.roles : []),
+    ...(Array.isArray(user?.realm_access?.roles) ? user.realm_access.roles : []),
+    ...(Array.isArray(user?.resource_access?.["signmate-web"]?.roles) ? user.resource_access["signmate-web"].roles : []),
+    ...(profile?.primaryRole ? [profile.primaryRole] : []),
+  ];
+  const roles = Array.from(new Set(rawRoles.map((r) => String(r).trim()))).filter(Boolean);
+  const isAdmin = roles.some((r) => r.toLowerCase() === "admin");
+  const isResearcher = roles.some((r) => r.toLowerCase() === "researcher");
   const closeMenu = () => setIsMobileMenuOpen(false);
 
   // Do not render top navbar on dashboard route
@@ -162,15 +168,6 @@ export function Navbar() {
       isActive: pathname === "/" && activeSection === "#about",
       descEn: "Mission & Privacy",
       descKh: "បេសកកម្ម និងឯកជនភាព",
-    },
-    {
-      id: "datasets",
-      href: "/datasets",
-      label: language === "kh" ? "សំណុំទិន្នន័យ" : "Datasets",
-      icon: Database,
-      isActive: pathname === "/datasets",
-      descEn: "Public sign-language research",
-      descKh: "ស្រាវជ្រាវភាសាសញ្ញាសាធារណៈ",
     },
     {
       id: "contact",
@@ -416,9 +413,9 @@ export function Navbar() {
                       </Link>
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild className="cursor-pointer rounded-xl text-xs py-2">
-                      <Link href="/translate" className="flex items-center gap-2">
-                        <Sparkles className="h-4 w-4 text-primary" />
-                        <span>{t.nav.translate}</span>
+                      <Link href="/dashboard?tab=detection" className="flex items-center gap-2">
+                        <Sparkles className="h-4 w-4 text-emerald-500" />
+                        <span>{language === "kh" ? "បន្ទប់ពិសោធន៍បកប្រែ" : "Detection Lab"}</span>
                       </Link>
                     </DropdownMenuItem>
                     {(isResearcher || isAdmin) && (

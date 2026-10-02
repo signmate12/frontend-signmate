@@ -282,7 +282,7 @@ export default function LandingPage() {
                   size="lg"
                   className="h-12 sm:h-14 px-8 text-sm sm:text-base font-medium w-full sm:w-auto rounded-xl border-border/80 glass-card bg-card/60 hover:bg-secondary/80 hover:scale-[1.02] active:scale-[0.98] transition-all duration-200"
                 >
-                  <Link href="/translate">
+                  <Link href="/dashboard?tab=detection">
                     <Camera className="mr-2 w-5 h-5 text-primary" />
                     <span>{t.hero.startTranslating}</span>
                   </Link>
@@ -515,7 +515,7 @@ export default function LandingPage() {
                 </div>
 
                 <div className="pt-3 border-t border-border/60 flex items-center justify-between text-[11px]">
-                  <Link href="/translate" className="text-primary font-semibold hover:underline inline-flex items-center gap-1">
+                  <Link href="/dashboard?tab=detection" className="text-primary font-semibold hover:underline inline-flex items-center gap-1">
                     <span>{language === "kh" ? "អនុវត្តឥឡូវនេះ" : "Practice now"}</span>
                     <ArrowRight className="w-3 h-3" />
                   </Link>
@@ -578,7 +578,7 @@ export default function LandingPage() {
                   </p>
                 </div>
                 <div className="mt-6 pt-4 border-t border-border/50 flex items-center text-xs font-semibold text-primary">
-                  <Link href="/translate" className="inline-flex items-center gap-1.5 hover:underline">
+                  <Link href="/dashboard?tab=detection" className="inline-flex items-center gap-1.5 hover:underline">
                     <span>{t.dashboard.startNow}</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </Link>
@@ -601,7 +601,7 @@ export default function LandingPage() {
                   </p>
                 </div>
                 <div className="mt-6 pt-4 border-t border-border/50 flex items-center text-xs font-semibold text-primary">
-                  <Link href="/translate" className="inline-flex items-center gap-1.5 hover:underline">
+                  <Link href="/dashboard?tab=detection" className="inline-flex items-center gap-1.5 hover:underline">
                     <span>{t.dashboard.startNow}</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </Link>
@@ -624,7 +624,7 @@ export default function LandingPage() {
                   </p>
                 </div>
                 <div className="mt-6 pt-4 border-t border-border/50 flex items-center text-xs font-semibold text-primary">
-                  <Link href="/translate" className="inline-flex items-center gap-1.5 hover:underline">
+                  <Link href="/dashboard?tab=detection" className="inline-flex items-center gap-1.5 hover:underline">
                     <span>{t.dashboard.startNow}</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </Link>
@@ -1247,7 +1247,7 @@ export default function LandingPage() {
                   size="lg"
                   className="h-12 px-6 text-sm font-medium rounded-xl border-border/80 glass-card hover:bg-secondary"
                 >
-                  <Link href="/translate">
+                  <Link href="/dashboard?tab=detection">
                     <span>{t.hero.startTranslating}</span>
                     <ArrowRight className="ml-2 w-4 h-4" />
                   </Link>

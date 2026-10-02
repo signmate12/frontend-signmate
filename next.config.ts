@@ -10,7 +10,15 @@ const nextConfig: NextConfig = {
       },
     ],
   },
+  async redirects() {
+    return [
+      {
+        source: "/translate",
+        destination: "/dashboard?tab=detection",
+        permanent: true,
+      },
+    ];
+  },
 };
 
 export default nextConfig;
-
