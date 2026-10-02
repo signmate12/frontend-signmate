@@ -63,6 +63,10 @@ import {
   Globe,
   KeyRound,
   Hand,
+  Database,
+  UploadCloud,
+  ClipboardCheck,
+  Users,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/app/auth-provider";
@@ -92,6 +96,7 @@ import { useLanguage } from "@/components/language-provider";
 import { useTheme } from "@/components/theme-provider";
 import { DatasetResearchWorkspace } from "@/components/dataset-research-workspace";
 import { DatasetAdminReviews } from "@/components/dataset-admin-reviews";
+import { RoleCapabilitiesModal } from "@/components/role-capabilities-modal";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -279,6 +284,12 @@ export default function DashboardPage() {
   const [loadingAdminUsers, setLoadingAdminUsers] = useState(false);
   const [isReloadingModel, setIsReloadingModel] = useState(false);
 
+  // Role Capabilities Reference Modal state
+  const [isRoleCapabilitiesModalOpen, setIsRoleCapabilitiesModalOpen] = useState(false);
+  // Researcher Workspace focused sub-view
+  const [researcherSubView, setResearcherSubView] = useState<"mine" | "reviews">("mine");
+  const [researcherStage, setResearcherStage] = useState<"list" | "source" | "upload">("list");
+
   const formattedDate = new Date().toLocaleDateString(language === "kh" ? "km-KH" : "en-US", {
     weekday: "long",
     year: "numeric",
@@ -302,6 +313,15 @@ export default function DashboardPage() {
       }
       if (searchParams.get("view") === "profile" || window.location.hash === "#profile") {
         setIsProfileModalOpen(true);
+      }
+      if (searchParams.get("view") === "roles" || window.location.hash === "#roles") {
+        setIsRoleCapabilitiesModalOpen(true);
+      }
+      if (searchParams.get("sub") === "reviews") {
+        setResearcherSubView("reviews");
+      }
+      if (searchParams.get("sub") === "upload") {
+        setResearcherStage("source");
       }
     }
   }, []);
@@ -1054,50 +1074,129 @@ export default function DashboardPage() {
       </div>
 
       {/* Group 3: Role-Specific Advanced Tools */}
-      <div className="space-y-1 pt-2 border-t border-slate-800/60">
-        <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 px-3 pb-1.5 flex items-center justify-between">
-          <span>{language === "kh" ? "ឧបករណ៍កម្រិតខ្ពស់" : "Advanced Roles"}</span>
-          <Shield className="w-3 h-3 text-teal-400/60" />
-        </p>
-
-        {/* Tab 5: Researcher Lab */}
-        <button
-          type="button"
-          onClick={() => {
-            setActiveNavTab("researcher");
-            onSelect?.();
-          }}
-          className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-medium text-xs sm:text-sm transition-all duration-150 cursor-pointer ${
-            activeNavTab === "researcher"
-              ? "bg-teal-500/15 text-teal-400 border border-teal-500/30 font-semibold shadow-xs"
-              : "text-slate-400 hover:text-white hover:bg-slate-800/50"
-          }`}
-        >
-          <div className="flex items-center gap-2.5">
-            <FlaskConical className="w-4 h-4 text-teal-400" />
-            <span>{language === "kh" ? "បន្ទប់ស្រាវជ្រាវ AI" : "Researcher Lab"}</span>
+      {/* ── For Researcher or Admin: Expanded Researcher Tools ── */}
+      {(hasResearcherRole || isAdmin) && (
+        <div className="space-y-1 pt-2 border-t border-slate-800/60">
+          <div className="flex items-center justify-between px-3 pb-1.5">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-teal-400 flex items-center gap-1.5">
+              <FlaskConical className="w-3 h-3 text-teal-400" />
+              <span>{language === "kh" ? "ឧបករណ៍ស្រាវជ្រាវ AI" : "Researcher Tools"}</span>
+            </p>
+            <Badge variant="outline" className="text-[9px] border-teal-500/30 text-teal-400 bg-teal-500/10 font-semibold px-1.5 py-0">
+              AI Lab
+            </Badge>
           </div>
-          <Badge
-            variant="outline"
-            className={`text-[9px] ${
-              isResearcher
-                ? "border-teal-500/30 text-teal-400 bg-teal-500/10 font-semibold"
-                : "border-slate-300 dark:border-slate-700 text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800/60"
+
+          {/* Sub-feature 1: Dataset Collections */}
+          <button
+            type="button"
+            onClick={() => {
+              setActiveNavTab("researcher");
+              setResearcherSubView("mine");
+              setResearcherStage("list");
+              onSelect?.();
+            }}
+            className={`w-full flex items-center justify-between px-3.5 py-2 rounded-xl font-medium text-xs sm:text-sm transition-all duration-150 cursor-pointer ${
+              activeNavTab === "researcher" && researcherSubView === "mine" && researcherStage === "list"
+                ? "bg-teal-500/15 text-teal-400 border border-teal-500/30 font-semibold shadow-xs"
+                : "text-slate-400 hover:text-white hover:bg-slate-800/50"
             }`}
           >
-            {isResearcher ? "AI Lab" : language === "kh" ? "កម្រិតខ្ពស់" : "Restricted"}
-          </Badge>
-        </button>
+            <div className="flex items-center gap-2.5">
+              <Database className="w-4 h-4 text-teal-400" />
+              <span>{language === "kh" ? "កម្រងសំណុំទិន្នន័យ" : "Dataset Collections"}</span>
+            </div>
+            <span className="text-[10px] font-semibold text-teal-400/90 px-1.5 py-0.5 rounded bg-teal-500/10">Data</span>
+          </button>
 
-        {/* Tab 6: Admin Console */}
-        {isAdmin && (
+          {/* Sub-feature 2: Dataset Upload & Ingest */}
+          <button
+            type="button"
+            onClick={() => {
+              setActiveNavTab("researcher");
+              setResearcherSubView("mine");
+              setResearcherStage("source");
+              onSelect?.();
+            }}
+            className={`w-full flex items-center justify-between px-3.5 py-2 rounded-xl font-medium text-xs sm:text-sm transition-all duration-150 cursor-pointer ${
+              activeNavTab === "researcher" && researcherStage === "source"
+                ? "bg-teal-500/15 text-teal-400 border border-teal-500/30 font-semibold shadow-xs"
+                : "text-slate-400 hover:text-white hover:bg-slate-800/50"
+            }`}
+          >
+            <div className="flex items-center gap-2.5">
+              <UploadCloud className="w-4 h-4 text-cyan-400" />
+              <span>{language === "kh" ? "បង្ហោះ & បញ្ចូលទិន្នន័យ" : "Upload & Ingest"}</span>
+            </div>
+            <span className="text-[10px] uppercase font-bold px-1.5 py-0.5 rounded bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
+              16MB
+            </span>
+          </button>
+
+          {/* Sub-feature 3: Peer Review Queue */}
+          <button
+            type="button"
+            onClick={() => {
+              setActiveNavTab("researcher");
+              setResearcherSubView("reviews");
+              onSelect?.();
+            }}
+            className={`w-full flex items-center justify-between px-3.5 py-2 rounded-xl font-medium text-xs sm:text-sm transition-all duration-150 cursor-pointer ${
+              activeNavTab === "researcher" && researcherSubView === "reviews"
+                ? "bg-teal-500/15 text-teal-400 border border-teal-500/30 font-semibold shadow-xs"
+                : "text-slate-400 hover:text-white hover:bg-slate-800/50"
+            }`}
+          >
+            <div className="flex items-center gap-2.5">
+              <ClipboardCheck className="w-4 h-4 text-emerald-400" />
+              <span>{language === "kh" ? "ជួរពិនិត្យផ្ទៀងផ្ទាត់" : "Peer Review Queue"}</span>
+            </div>
+            <span className="text-[10px] font-semibold text-emerald-400/90 px-1.5 py-0.5 rounded bg-emerald-500/10">Audit</span>
+          </button>
+
+          {/* Sub-feature 4: AI Model Telemetry */}
+          <button
+            type="button"
+            onClick={() => {
+              setActiveNavTab("researcher");
+              onSelect?.();
+              if (typeof window !== "undefined") {
+                const el = document.getElementById("researcher-telemetry-specs");
+                el?.scrollIntoView({ behavior: "smooth" });
+              }
+            }}
+            className="w-full flex items-center justify-between px-3.5 py-2 rounded-xl font-medium text-xs sm:text-sm text-slate-400 hover:text-white hover:bg-slate-800/50 transition-all duration-150 cursor-pointer"
+          >
+            <div className="flex items-center gap-2.5">
+              <Cpu className="w-4 h-4 text-teal-400" />
+              <span>{language === "kh" ? "គំរូ AI & Telemetry" : "AI Model Telemetry"}</span>
+            </div>
+            <span className="text-[10px] text-slate-400 font-mono">21-pts</span>
+          </button>
+        </div>
+      )}
+
+      {/* ── For Admin: Expanded Admin Console ── */}
+      {isAdmin && (
+        <div className="space-y-1 pt-2 border-t border-slate-800/60">
+          <div className="flex items-center justify-between px-3 pb-1.5">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+              <ShieldCheck className="w-3 h-3 text-amber-400" />
+              <span>{language === "kh" ? "ផ្ទាំងគ្រប់គ្រងប្រព័ន្ធ" : "Admin Console"}</span>
+            </p>
+            <Badge variant="outline" className="text-[9px] border-amber-500/30 text-amber-400 bg-amber-500/10 font-semibold px-1.5 py-0">
+              Admin
+            </Badge>
+          </div>
+
+          {/* Admin Feature 1: Dataset Reviews */}
           <button
             type="button"
             onClick={() => {
               setActiveNavTab("admin");
               onSelect?.();
             }}
-            className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-medium text-xs sm:text-sm transition-all duration-150 cursor-pointer ${
+            className={`w-full flex items-center justify-between px-3.5 py-2 rounded-xl font-medium text-xs sm:text-sm transition-all duration-150 cursor-pointer ${
               activeNavTab === "admin"
                 ? "bg-amber-500/15 text-amber-400 border border-amber-500/30 font-semibold shadow-xs"
                 : "text-slate-400 hover:text-white hover:bg-slate-800/50"
@@ -1105,13 +1204,109 @@ export default function DashboardPage() {
           >
             <div className="flex items-center gap-2.5">
               <ShieldCheck className="w-4 h-4 text-amber-400" />
-              <span>{language === "kh" ? "ផ្ទាំងគ្រប់គ្រងប្រព័ន្ធ" : "Admin Console"}</span>
+              <span>{language === "kh" ? "ការអនុម័តសំណុំទិន្នន័យ" : "Dataset Reviews"}</span>
             </div>
-            <Badge variant="outline" className="text-[9px] border-amber-500/30 text-amber-400 bg-amber-500/10">
-              Admin
+            <span className="text-[10px] font-semibold text-amber-400/90 px-1.5 py-0.5 rounded bg-amber-500/10">Audit</span>
+          </button>
+
+          {/* Admin Feature 2: User Access & Roles */}
+          <button
+            type="button"
+            onClick={() => {
+              setActiveNavTab("admin");
+              onSelect?.();
+              if (typeof window !== "undefined") {
+                const el = document.getElementById("admin-user-management-section");
+                el?.scrollIntoView({ behavior: "smooth" });
+              }
+            }}
+            className="w-full flex items-center justify-between px-3.5 py-2 rounded-xl font-medium text-xs sm:text-sm text-slate-400 hover:text-white hover:bg-slate-800/50 transition-all duration-150 cursor-pointer"
+          >
+            <div className="flex items-center gap-2.5">
+              <Users className="w-4 h-4 text-amber-400" />
+              <span>{language === "kh" ? "គ្រប់គ្រងអ្នកប្រើ & សិទ្ធិ" : "User Access & Roles"}</span>
+            </div>
+            <span className="text-[10px] text-slate-400">Keycloak</span>
+          </button>
+
+          {/* Admin Feature 3: Reload AI Model */}
+          <button
+            type="button"
+            onClick={() => {
+              handleReloadModel();
+              onSelect?.();
+            }}
+            disabled={isReloadingModel}
+            className="w-full flex items-center justify-between px-3.5 py-2 rounded-xl font-medium text-xs sm:text-sm text-slate-400 hover:text-white hover:bg-slate-800/50 transition-all duration-150 cursor-pointer"
+          >
+            <div className="flex items-center gap-2.5">
+              <RefreshCw className={`w-4 h-4 text-amber-400 ${isReloadingModel ? "animate-spin" : ""}`} />
+              <span>{language === "kh" ? "ផ្ទុកម៉ូដែលឡើងវិញ" : "Reload AI Model"}</span>
+            </div>
+            <span className="text-[10px] text-slate-400">Hot</span>
+          </button>
+
+          {/* Admin Feature 4: Full /admin Suite */}
+          <Link
+            href="/admin"
+            onClick={() => onSelect?.()}
+            className="w-full flex items-center justify-between px-3.5 py-2 rounded-xl font-medium text-xs sm:text-sm text-slate-400 hover:text-white hover:bg-slate-800/50 transition-all duration-150 cursor-pointer"
+          >
+            <div className="flex items-center gap-2.5">
+              <ExternalLink className="w-4 h-4 text-amber-400" />
+              <span>{language === "kh" ? "ផ្ទាំងគ្រប់គ្រងធំ (/admin)" : "Admin Portal Suite"}</span>
+            </div>
+            <span className="text-[10px] text-slate-400">Portal</span>
+          </Link>
+        </div>
+      )}
+
+      {/* ── For Citizen Signer: Restricted Researcher Info ── */}
+      {!hasResearcherRole && !isAdmin && (
+        <div className="space-y-1 pt-2 border-t border-slate-800/60">
+          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 px-3 pb-1.5 flex items-center justify-between">
+            <span>{language === "kh" ? "ឧបករណ៍កម្រិតខ្ពស់" : "Advanced Roles"}</span>
+            <Shield className="w-3 h-3 text-teal-400/60" />
+          </p>
+
+          <button
+            type="button"
+            onClick={() => {
+              setIsRoleCapabilitiesModalOpen(true);
+              onSelect?.();
+            }}
+            className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-medium text-xs sm:text-sm text-slate-400 hover:text-white hover:bg-slate-800/50 transition-all duration-150 cursor-pointer"
+          >
+            <div className="flex items-center gap-2.5">
+              <FlaskConical className="w-4 h-4 text-teal-400" />
+              <span>{language === "kh" ? "បន្ទប់ស្រាវជ្រាវ AI" : "Researcher Lab"}</span>
+            </div>
+            <Badge variant="outline" className="text-[9px] border-slate-700 text-slate-400 bg-slate-800/60">
+              {language === "kh" ? "កម្រិតខ្ពស់" : "Restricted"}
             </Badge>
           </button>
-        )}
+        </div>
+      )}
+
+      {/* ── Role Capabilities Reference Trigger ── */}
+      <div className="pt-2 border-t border-slate-800/60 px-1">
+        <button
+          type="button"
+          onClick={() => {
+            setIsRoleCapabilitiesModalOpen(true);
+            onSelect?.();
+          }}
+          className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white hover:bg-slate-800/70 border border-slate-800/80 transition-all cursor-pointer group"
+          title={language === "kh" ? "មើលតារាងសមត្ថភាពតួនាទីទាំងអស់" : "View all role features and permissions"}
+        >
+          <div className="flex items-center gap-2">
+            <Award className="w-3.5 h-3.5 text-emerald-400 group-hover:scale-110 transition-transform" />
+            <span>{language === "kh" ? "សមត្ថភាពតួនាទី" : "Role Capabilities"}</span>
+          </div>
+          <span className="text-[10px] text-slate-500 group-hover:text-slate-300">
+            {language === "kh" ? "មើលសិទ្ធិ" : "Guide"} →
+          </span>
+        </button>
       </div>
     </div>
   );
@@ -1323,23 +1518,31 @@ export default function DashboardPage() {
                 : language === "kh" ? "ផ្ទាំងគ្រប់គ្រងប្រព័ន្ធ" : "Admin Console"}
             </span>
 
-            {/* Role Badge */}
-            <Badge
-              variant="outline"
-              className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${
-                isAdmin
-                  ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30"
-                  : hasResearcherRole
-                  ? "bg-teal-500/10 text-teal-600 dark:text-teal-400 border-teal-500/30"
-                  : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
-              }`}
+            {/* Role Badge with Role Capabilities Modal trigger */}
+            <button
+              type="button"
+              onClick={() => setIsRoleCapabilitiesModalOpen(true)}
+              className="cursor-pointer transition-transform hover:scale-105 active:scale-95"
+              title={language === "kh" ? "ចុចដើម្បីមើលសមត្ថភាពតួនាទីទាំងអស់" : "Click to view all role capabilities & permissions"}
             >
-              {isAdmin
-                ? language === "kh" ? "អ្នកគ្រប់គ្រង (Admin)" : "Administrator"
-                : hasResearcherRole
-                ? language === "kh" ? "អ្នកស្រាវជ្រាវ (Researcher)" : "Researcher"
-                : language === "kh" ? "អ្នកប្រើប្រាស់ (User)" : "Citizen Signer"}
-            </Badge>
+              <Badge
+                variant="outline"
+                className={`text-[10px] px-2 py-0.5 rounded-full font-semibold cursor-pointer ${
+                  isAdmin
+                    ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30 hover:bg-amber-500/20"
+                    : hasResearcherRole
+                    ? "bg-teal-500/10 text-teal-600 dark:text-teal-400 border-teal-500/30 hover:bg-teal-500/20"
+                    : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/20"
+                }`}
+              >
+                {isAdmin
+                  ? language === "kh" ? "អ្នកគ្រប់គ្រង (Admin)" : "Administrator"
+                  : hasResearcherRole
+                  ? language === "kh" ? "អ្នកស្រាវជ្រាវ (Researcher)" : "Researcher"
+                  : language === "kh" ? "អ្នកប្រើប្រាស់ (User)" : "Citizen Signer"}
+                <span className="ml-1 opacity-70">ⓘ</span>
+              </Badge>
+            </button>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -2841,7 +3044,7 @@ export default function DashboardPage() {
               </div>
 
               {/* Neural Architecture Spec Cards */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div id="researcher-telemetry-specs" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 scroll-mt-24">
                 <div className="p-4 rounded-2xl bg-white dark:bg-[#080c18] border border-slate-200 dark:border-slate-800 shadow-xs">
                   <span className="text-[10px] uppercase font-bold text-teal-600 dark:text-teal-400">Architecture</span>
                   <h4 className="text-xl font-black text-slate-900 dark:text-white mt-1">LSTM-Residual</h4>
@@ -2864,7 +3067,11 @@ export default function DashboardPage() {
                 </div>
               </div>
 
-              <DatasetResearchWorkspace token={token} />
+              <DatasetResearchWorkspace
+                token={token}
+                initialView={researcherSubView}
+                initialStage={researcherStage}
+              />
             </div>
           ) : (
             <div className="space-y-6 animate-in fade-in duration-200 py-6">
@@ -2959,7 +3166,7 @@ export default function DashboardPage() {
               <DatasetAdminReviews token={token} />
 
               {/* Quick User Role Management Table */}
-              <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#080c18] p-5 sm:p-6 space-y-4 shadow-xs">
+              <div id="admin-user-management-section" className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#080c18] p-5 sm:p-6 space-y-4 shadow-xs scroll-mt-24">
                 <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
                   <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
                     <UserCheck className="w-4 h-4 text-amber-500 dark:text-amber-400" />
@@ -3543,6 +3750,16 @@ export default function DashboardPage() {
           </div>
         </div>
       )}
+
+      {/* Role Capabilities Reference Modal */}
+      <RoleCapabilitiesModal
+        isOpen={isRoleCapabilitiesModalOpen}
+        onClose={() => setIsRoleCapabilitiesModalOpen(false)}
+        currentRole={primaryRole}
+        onNavigateTab={(tab) => {
+          setActiveNavTab(tab);
+        }}
+      />
     </div>
   );
 }

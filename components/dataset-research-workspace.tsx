@@ -66,10 +66,20 @@ function statusLabel(status: string, copy: DatasetLanguageCopy) {
   return status;
 }
 
-export function DatasetResearchWorkspace({ token }: { token: string | undefined }) {
+interface DatasetResearchWorkspaceProps {
+  token: string | undefined;
+  initialView?: "mine" | "reviews";
+  initialStage?: "list" | "source" | "upload";
+}
+
+export function DatasetResearchWorkspace({
+  token,
+  initialView = "mine",
+  initialStage = "list",
+}: DatasetResearchWorkspaceProps) {
   const { language } = useLanguage();
   const copy = datasetCopy[language];
-  const [view, setView] = useState<"mine" | "reviews">("mine");
+  const [view, setView] = useState<"mine" | "reviews">(initialView);
   const [collections, setCollections] = useState<DatasetCollection[]>([]);
   const [selectedCollection, setSelectedCollection] = useState<DatasetCollection | null>(null);
   const [versions, setVersions] = useState<VersionSummary[]>([]);
@@ -84,7 +94,15 @@ export function DatasetResearchWorkspace({ token }: { token: string | undefined 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [stage, setStage] = useState<"list" | "source" | "upload">("list");
+  const [stage, setStage] = useState<"list" | "source" | "upload">(initialStage);
+
+  useEffect(() => {
+    if (initialView) setView(initialView);
+  }, [initialView]);
+
+  useEffect(() => {
+    if (initialStage) setStage(initialStage);
+  }, [initialStage]);
   const [newTitle, setNewTitle] = useState("");
   const [newDescription, setNewDescription] = useState("");
   const [sourceTitle, setSourceTitle] = useState("");
