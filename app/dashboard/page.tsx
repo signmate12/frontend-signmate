@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef, useMemo, ChangeEvent } from "react";
+import { useState, useEffect, useRef, useMemo, useCallback, ChangeEvent } from "react";
 import Link from "next/link";
 import {
   LayoutDashboard,
@@ -282,7 +282,9 @@ export default function DashboardPage() {
   // Admin Quick User Management state
   const [adminUsers, setAdminUsers] = useState<AdminUser[]>([]);
   const [loadingAdminUsers, setLoadingAdminUsers] = useState(false);
+  const [adminUsersError, setAdminUsersError] = useState<string | null>(null);
   const [isReloadingModel, setIsReloadingModel] = useState(false);
+  const [adminSubView, setAdminSubView] = useState<"reviews" | "users">("reviews");
 
   // Role Capabilities Reference Modal state
   const [isRoleCapabilitiesModalOpen, setIsRoleCapabilitiesModalOpen] = useState(false);
@@ -387,28 +389,34 @@ export default function DashboardPage() {
   }, [token]);
 
   // Load Admin Users if Admin tab selected
+  const fetchAdminUsers = useCallback(async () => {
+    if (!token) return;
+    setLoadingAdminUsers(true);
+    setAdminUsersError(null);
+    try {
+      const res = await fetch(`${apiUrl}/api/v1/admin/users?page=1&limit=20`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const items = (data.data?.items ?? data.items ?? []) as AdminUser[];
+        setAdminUsers(items);
+      } else {
+        const errData = await res.json().catch(() => ({}));
+        setAdminUsersError(errData.detail || "Unable to retrieve user accounts");
+      }
+    } catch (err) {
+      setAdminUsersError(err instanceof Error ? err.message : "Network error");
+    } finally {
+      setLoadingAdminUsers(false);
+    }
+  }, [token]);
+
   useEffect(() => {
     if (activeNavTab === "admin" && token) {
-      const fetchAdminUsers = async () => {
-        setLoadingAdminUsers(true);
-        try {
-          const res = await fetch(`${apiUrl}/api/v1/admin/users?page=1&limit=20`, {
-            headers: { Authorization: `Bearer ${token}` },
-          });
-          if (res.ok) {
-            const data = await res.json();
-            const items = (data.data?.items ?? data.items ?? []) as AdminUser[];
-            setAdminUsers(items);
-          }
-        } catch {
-          // Ignore
-        } finally {
-          setLoadingAdminUsers(false);
-        }
-      };
       void fetchAdminUsers();
     }
-  }, [activeNavTab, token]);
+  }, [activeNavTab, token, fetchAdminUsers]);
 
   // Load Reviewed Sign Phrases from backend when Vocabulary tab selected
   useEffect(() => {
@@ -814,12 +822,23 @@ export default function DashboardPage() {
 
   // Admin Reload Active Model
   const handleReloadModel = async () => {
-    if (!token) return;
+    if (!token) {
+      toast.error(
+        language === "kh"
+          ? "សូមចូលប្រើប្រាស់ជាអ្នកគ្រប់គ្រងដើម្បីផ្ទុកឡើងវិញ"
+          : "Please sign in with administrator credentials to reload AI model"
+      );
+      return;
+    }
     setIsReloadingModel(true);
     try {
       const modelData = await reloadActiveModel(apiUrl, token);
       setActiveModel(modelData);
-      toast.success(language === "kh" ? "បានផ្ទុកឡើងវិញនូវម៉ូឌែល AI!" : "Active model reloaded successfully");
+      toast.success(
+        language === "kh"
+          ? `បានផ្ទុកឡើងវិញនូវម៉ូឌែល AI (${modelData.model_version || "ចុងក្រោយ"})!`
+          : `Active model (${modelData.model_version || "latest"}) reloaded successfully!`
+      );
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Model reload failed");
     } finally {
@@ -973,7 +992,7 @@ export default function DashboardPage() {
     <div className="space-y-5">
       {/* Group 1: Signer Studio */}
       <div className="space-y-1">
-        <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 px-3 pb-1">
+        <p className="text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 px-3.5 pb-1.5">
           {language === "kh" ? "ស្ទូឌីយោបកប្រែ" : "Signer Studio"}
         </p>
 
@@ -984,14 +1003,14 @@ export default function DashboardPage() {
             setActiveNavTab("dashboard");
             onSelect?.();
           }}
-          className={`w-full flex items-center justify-between px-3 py-2 rounded-xl font-medium text-xs transition-all duration-150 cursor-pointer ${
+          className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-medium text-sm transition-all duration-150 cursor-pointer ${
             activeNavTab === "dashboard"
               ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold"
               : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/50"
           }`}
         >
-          <div className="flex items-center gap-2.5">
-            <LayoutDashboard className="w-4 h-4" />
+          <div className="flex items-center gap-3">
+            <LayoutDashboard className="w-4.5 h-4.5 text-emerald-600 dark:text-emerald-400" />
             <span>{language === "kh" ? "ទិដ្ឋភាពទូទៅ" : "Overview"}</span>
           </div>
           {activeNavTab === "dashboard" && (
@@ -1006,19 +1025,19 @@ export default function DashboardPage() {
             setActiveNavTab("detection");
             onSelect?.();
           }}
-          className={`w-full flex items-center justify-between px-3 py-2 rounded-xl font-medium text-xs transition-all duration-150 cursor-pointer ${
+          className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-medium text-sm transition-all duration-150 cursor-pointer ${
             activeNavTab === "detection"
               ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold"
               : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/50"
           }`}
         >
-          <div className="flex items-center gap-2.5">
-            <Camera className="w-4 h-4 text-emerald-500 dark:text-emerald-400" />
+          <div className="flex items-center gap-3">
+            <Camera className="w-4.5 h-4.5 text-emerald-500 dark:text-emerald-400" />
             <span>{language === "kh" ? "កាមេរ៉ា" : "Camera"}</span>
           </div>
-          <span className="flex h-1.5 w-1.5 relative">
+          <span className="flex h-2 w-2 relative">
             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-            <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-500" />
+            <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
           </span>
         </button>
 
@@ -1029,20 +1048,20 @@ export default function DashboardPage() {
             setActiveNavTab("media");
             onSelect?.();
           }}
-          className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl font-medium text-xs transition-all duration-150 cursor-pointer ${
+          className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium text-sm transition-all duration-150 cursor-pointer ${
             activeNavTab === "media"
               ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold"
               : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/50"
           }`}
         >
-          <Video className="w-4 h-4 text-cyan-500 dark:text-cyan-400" />
+          <Video className="w-4.5 h-4.5 text-cyan-500 dark:text-cyan-400" />
           <span>{language === "kh" ? "បកប្រែរូបភាព & វីដេអូ" : "Media Translate"}</span>
         </button>
       </div>
 
       {/* Group 2: Learning & Reference */}
       <div className="space-y-1">
-        <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 px-3 pb-1">
+        <p className="text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 px-3.5 pb-1.5">
           {language === "kh" ? "ការរៀនសូត្រ & វាក្យសព្ទ" : "Learning & Library"}
         </p>
 
@@ -1053,13 +1072,13 @@ export default function DashboardPage() {
             setActiveNavTab("vocabulary");
             onSelect?.();
           }}
-          className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl font-medium text-xs transition-all duration-150 cursor-pointer ${
+          className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium text-sm transition-all duration-150 cursor-pointer ${
             activeNavTab === "vocabulary"
               ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold"
               : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/50"
           }`}
         >
-          <BookOpen className="w-4 h-4 text-amber-500 dark:text-amber-400" />
+          <BookOpen className="w-4.5 h-4.5 text-amber-500 dark:text-amber-400" />
           <span>{language === "kh" ? "វាក្យសព្ទកាយវិការខ្មែរ" : "Sign Vocabulary"}</span>
         </button>
       </div>
@@ -1068,7 +1087,7 @@ export default function DashboardPage() {
       {/* ── For Researcher or Admin: Expanded Researcher Tools ── */}
       {(hasResearcherRole || isAdmin) && (
         <div className="space-y-1">
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 px-3 pb-1">
+          <p className="text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 px-3.5 pb-1.5">
             {language === "kh" ? "ឧបករណ៍ស្រាវជ្រាវ AI" : "Researcher Tools"}
           </p>
 
@@ -1081,13 +1100,13 @@ export default function DashboardPage() {
               setResearcherStage("list");
               onSelect?.();
             }}
-            className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl font-medium text-xs transition-all duration-150 cursor-pointer ${
+            className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium text-sm transition-all duration-150 cursor-pointer ${
               activeNavTab === "researcher" && researcherSubView === "mine" && researcherStage === "list"
                 ? "bg-teal-500/10 text-teal-600 dark:text-teal-400 font-semibold"
                 : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/50"
             }`}
           >
-            <Database className="w-4 h-4 text-teal-500 dark:text-teal-400" />
+            <Database className="w-4.5 h-4.5 text-teal-500 dark:text-teal-400" />
             <span>{language === "kh" ? "កម្រងសំណុំទិន្នន័យ" : "Dataset Collections"}</span>
           </button>
 
@@ -1100,13 +1119,13 @@ export default function DashboardPage() {
               setResearcherStage("source");
               onSelect?.();
             }}
-            className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl font-medium text-xs transition-all duration-150 cursor-pointer ${
+            className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium text-sm transition-all duration-150 cursor-pointer ${
               activeNavTab === "researcher" && researcherStage === "source"
                 ? "bg-teal-500/10 text-teal-600 dark:text-teal-400 font-semibold"
                 : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/50"
             }`}
           >
-            <UploadCloud className="w-4 h-4 text-cyan-500 dark:text-cyan-400" />
+            <UploadCloud className="w-4.5 h-4.5 text-cyan-500 dark:text-cyan-400" />
             <span>{language === "kh" ? "បង្ហោះ & បញ្ចូលទិន្នន័យ" : "Upload & Ingest"}</span>
           </button>
 
@@ -1118,13 +1137,13 @@ export default function DashboardPage() {
               setResearcherSubView("reviews");
               onSelect?.();
             }}
-            className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl font-medium text-xs transition-all duration-150 cursor-pointer ${
+            className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium text-sm transition-all duration-150 cursor-pointer ${
               activeNavTab === "researcher" && researcherSubView === "reviews"
                 ? "bg-teal-500/10 text-teal-600 dark:text-teal-400 font-semibold"
                 : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/50"
             }`}
           >
-            <ClipboardCheck className="w-4 h-4 text-emerald-500 dark:text-emerald-400" />
+            <ClipboardCheck className="w-4.5 h-4.5 text-emerald-500 dark:text-emerald-400" />
             <span>{language === "kh" ? "ជួរពិនិត្យផ្ទៀងផ្ទាត់" : "Peer Review Queue"}</span>
           </button>
 
@@ -1134,14 +1153,14 @@ export default function DashboardPage() {
             onClick={() => {
               setActiveNavTab("researcher");
               onSelect?.();
-              if (typeof window !== "undefined") {
+              setTimeout(() => {
                 const el = document.getElementById("researcher-telemetry-specs");
-                el?.scrollIntoView({ behavior: "smooth" });
-              }
+                el?.scrollIntoView({ behavior: "smooth", block: "start" });
+              }, 50);
             }}
-            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl font-medium text-xs text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/50 transition-all duration-150 cursor-pointer"
+            className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium text-sm text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/50 transition-all duration-150 cursor-pointer"
           >
-            <Cpu className="w-4 h-4 text-teal-500 dark:text-teal-400" />
+            <Cpu className="w-4.5 h-4.5 text-teal-500 dark:text-teal-400" />
             <span>{language === "kh" ? "គំរូ AI & Telemetry" : "AI Model Telemetry"}</span>
           </button>
         </div>
@@ -1150,7 +1169,7 @@ export default function DashboardPage() {
       {/* ── For Admin: Expanded Admin Console ── */}
       {isAdmin && (
         <div className="space-y-1">
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 px-3 pb-1">
+          <p className="text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 px-3.5 pb-1.5">
             {language === "kh" ? "ផ្ទាំងគ្រប់គ្រងប្រព័ន្ធ" : "Admin Console"}
           </p>
 
@@ -1159,15 +1178,16 @@ export default function DashboardPage() {
             type="button"
             onClick={() => {
               setActiveNavTab("admin");
+              setAdminSubView("reviews");
               onSelect?.();
             }}
-            className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl font-medium text-xs transition-all duration-150 cursor-pointer ${
-              activeNavTab === "admin"
+            className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium text-sm transition-all duration-150 cursor-pointer ${
+              activeNavTab === "admin" && adminSubView === "reviews"
                 ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 font-semibold"
                 : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/50"
             }`}
           >
-            <ShieldCheck className="w-4 h-4 text-amber-500 dark:text-amber-400" />
+            <ShieldCheck className="w-4.5 h-4.5 text-amber-500 dark:text-amber-400" />
             <span>{language === "kh" ? "ការអនុម័តសំណុំទិន្នន័យ" : "Dataset Reviews"}</span>
           </button>
 
@@ -1176,15 +1196,20 @@ export default function DashboardPage() {
             type="button"
             onClick={() => {
               setActiveNavTab("admin");
+              setAdminSubView("users");
               onSelect?.();
-              if (typeof window !== "undefined") {
+              setTimeout(() => {
                 const el = document.getElementById("admin-user-management-section");
-                el?.scrollIntoView({ behavior: "smooth" });
-              }
+                el?.scrollIntoView({ behavior: "smooth", block: "start" });
+              }, 50);
             }}
-            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl font-medium text-xs text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/50 transition-all duration-150 cursor-pointer"
+            className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium text-sm transition-all duration-150 cursor-pointer ${
+              activeNavTab === "admin" && adminSubView === "users"
+                ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 font-semibold"
+                : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/50"
+            }`}
           >
-            <Users className="w-4 h-4 text-amber-500 dark:text-amber-400" />
+            <Users className="w-4.5 h-4.5 text-amber-500 dark:text-amber-400" />
             <span>{language === "kh" ? "គ្រប់គ្រងអ្នកប្រើ & សិទ្ធិ" : "User Access & Roles"}</span>
           </button>
 
@@ -1196,9 +1221,9 @@ export default function DashboardPage() {
               onSelect?.();
             }}
             disabled={isReloadingModel}
-            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl font-medium text-xs text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/50 transition-all duration-150 cursor-pointer"
+            className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium text-sm text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/50 transition-all duration-150 cursor-pointer"
           >
-            <RefreshCw className={`w-4 h-4 text-amber-500 dark:text-amber-400 ${isReloadingModel ? "animate-spin" : ""}`} />
+            <RefreshCw className={`w-4.5 h-4.5 text-amber-500 dark:text-amber-400 ${isReloadingModel ? "animate-spin" : ""}`} />
             <span>{language === "kh" ? "ផ្ទុកម៉ូដែលឡើងវិញ" : "Reload AI Model"}</span>
           </button>
 
@@ -1206,9 +1231,9 @@ export default function DashboardPage() {
           <Link
             href="/admin"
             onClick={() => onSelect?.()}
-            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl font-medium text-xs text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/50 transition-all duration-150 cursor-pointer"
+            className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium text-sm text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/50 transition-all duration-150 cursor-pointer"
           >
-            <ExternalLink className="w-4 h-4 text-amber-500 dark:text-amber-400" />
+            <ExternalLink className="w-4.5 h-4.5 text-amber-500 dark:text-amber-400" />
             <span>{language === "kh" ? "ផ្ទាំងគ្រប់គ្រងធំ (/admin)" : "Admin Portal Suite"}</span>
           </Link>
         </div>
@@ -1217,7 +1242,7 @@ export default function DashboardPage() {
       {/* ── For Citizen Signer: Restricted Researcher Info ── */}
       {!hasResearcherRole && !isAdmin && (
         <div className="space-y-1">
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 px-3 pb-1">
+          <p className="text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 px-3.5 pb-1.5">
             {language === "kh" ? "ឧបករណ៍កម្រិតខ្ពស់" : "Advanced"}
           </p>
 
@@ -1227,13 +1252,13 @@ export default function DashboardPage() {
               setIsRoleCapabilitiesModalOpen(true);
               onSelect?.();
             }}
-            className="w-full flex items-center justify-between px-3 py-2 rounded-xl font-medium text-xs text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/50 transition-all duration-150 cursor-pointer"
+            className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-medium text-sm text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/50 transition-all duration-150 cursor-pointer"
           >
-            <div className="flex items-center gap-2.5">
-              <FlaskConical className="w-4 h-4 text-teal-500 dark:text-teal-400" />
+            <div className="flex items-center gap-3">
+              <FlaskConical className="w-4.5 h-4.5 text-teal-500 dark:text-teal-400" />
               <span>{language === "kh" ? "បន្ទប់ស្រាវជ្រាវ AI" : "Researcher Lab"}</span>
             </div>
-            <span className="text-[10px] text-slate-400 font-medium">
+            <span className="text-xs text-slate-400 font-medium">
               {language === "kh" ? "កម្រិតខ្ពស់" : "Restricted"}
             </span>
           </button>
@@ -1347,9 +1372,9 @@ export default function DashboardPage() {
                   setActiveNavTab("detection");
                   setIsMobileSidebarOpen(false);
                 }}
-                className="w-full flex items-center justify-center gap-2 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition-all shadow-md shadow-emerald-600/20 cursor-pointer"
+                className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition-all shadow-md shadow-emerald-600/20 cursor-pointer"
               >
-                <Sparkles className="w-3.5 h-3.5" />
+                <Sparkles className="w-4 h-4" />
                 <span>{language === "kh" ? "បើកស្ទូឌីយោពេញលេញ" : "Launch Full Studio"}</span>
               </button>
               <button
@@ -1358,16 +1383,16 @@ export default function DashboardPage() {
                   setIsRoleCapabilitiesModalOpen(true);
                   setIsMobileSidebarOpen(false);
                 }}
-                className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer group"
+                className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer group"
               >
-                <Award className="w-3.5 h-3.5 text-emerald-500 dark:text-emerald-400 group-hover:scale-110 transition-transform" />
+                <Award className="w-4 h-4 text-emerald-500 dark:text-emerald-400 group-hover:scale-110 transition-transform" />
                 <span>{language === "kh" ? "សមត្ថភាពតួនាទី" : "Role Capabilities"}</span>
               </button>
               <Link
                 href="/"
-                className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
               >
-                <ArrowLeft className="w-3.5 h-3.5" />
+                <ArrowLeft className="w-4 h-4" />
                 <span>{language === "kh" ? "ត្រឡប់ទៅទំព័រដើម" : "Back to Website"}</span>
               </Link>
             </div>
@@ -1381,20 +1406,20 @@ export default function DashboardPage() {
           {/* Brand Logo & Studio Badge */}
           <Link
             href="/"
-            className="flex items-center gap-3 px-2 py-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800/40 transition-colors group"
+            className="flex items-center gap-3 px-2 py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800/40 transition-colors group"
             title="Return to SignMate Home"
           >
             <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-600 via-teal-500 to-cyan-500 flex items-center justify-center shadow-lg shadow-emerald-500/25 text-white group-hover:scale-105 transition-all duration-300 shrink-0">
               <Hand className="w-5 h-5 text-white transition-transform group-hover:rotate-12 duration-300 drop-shadow-xs" />
             </div>
             <div className="min-w-0">
-              <span className="font-extrabold text-base tracking-tight text-slate-900 dark:text-white flex items-center gap-1.5">
+              <span className="font-black text-lg tracking-tight text-slate-900 dark:text-white flex items-center gap-1.5">
                 SignMate
-                <span className="text-[9px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
+                <span className="text-[10px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
                   AI
                 </span>
               </span>
-              <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">Khmer Sign Studio</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400 truncate">Khmer Sign Studio</p>
             </div>
           </Link>
 
@@ -1407,42 +1432,42 @@ export default function DashboardPage() {
           <button
             type="button"
             onClick={() => setIsRoleCapabilitiesModalOpen(true)}
-            className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60 transition-all cursor-pointer group"
+            className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60 transition-all cursor-pointer group"
           >
-            <Award className="w-3.5 h-3.5 text-emerald-500 dark:text-emerald-400 group-hover:scale-110 transition-transform" />
+            <Award className="w-4 h-4 text-emerald-500 dark:text-emerald-400 group-hover:scale-110 transition-transform" />
             <span>{language === "kh" ? "សមត្ថភាពតួនាទី" : "Role Capabilities"}</span>
           </button>
 
           <Link
             href="/"
-            className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60 transition-all group"
+            className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60 transition-all group"
           >
-            <ArrowLeft className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500 group-hover:-translate-x-0.5 transition-transform" />
+            <ArrowLeft className="w-4 h-4 text-slate-400 dark:text-slate-500 group-hover:-translate-x-0.5 transition-transform" />
             <span>{language === "kh" ? "ត្រឡប់ទៅទំព័រដើម" : "Back to Website"}</span>
           </Link>
 
           <button
             type="button"
             onClick={() => setIsProfileModalOpen(true)}
-            className="w-full flex items-center justify-between p-2.5 rounded-2xl bg-slate-100/80 dark:bg-slate-900/60 hover:bg-slate-200/80 dark:hover:bg-slate-800/80 border border-slate-200 dark:border-slate-800 transition-all group text-left cursor-pointer"
+            className="w-full flex items-center justify-between p-3 rounded-2xl bg-slate-100/80 dark:bg-slate-900/60 hover:bg-slate-200/80 dark:hover:bg-slate-800/80 border border-slate-200 dark:border-slate-800 transition-all group text-left cursor-pointer"
             title="Open account settings"
           >
-            <div className="flex items-center gap-2.5 min-w-0">
-              <Avatar className="h-9 w-9 rounded-xl border border-emerald-500/30">
+            <div className="flex items-center gap-3 min-w-0">
+              <Avatar className="h-10 w-10 rounded-xl border border-emerald-500/30">
                 <AvatarImage src={profileImageUrl} className="object-cover" />
                 <AvatarFallback className="bg-gradient-to-tr from-emerald-600 via-teal-500 to-cyan-500 text-white font-bold text-xs">
                   {userInitials}
                 </AvatarFallback>
               </Avatar>
               <div className="min-w-0 flex-1">
-                <p className="text-xs font-semibold text-slate-900 dark:text-white truncate group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
+                <p className="text-sm font-semibold text-slate-900 dark:text-white truncate group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
                   {displayName}
                 </p>
-                <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">{email}</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{email}</p>
               </div>
             </div>
 
-            <ChevronRight className="w-4 h-4 text-slate-400 dark:text-slate-500 group-hover:text-slate-700 dark:group-hover:text-white transition-colors" />
+            <ChevronRight className="w-4.5 h-4.5 text-slate-400 dark:text-slate-500 group-hover:text-slate-700 dark:group-hover:text-white transition-colors" />
           </button>
         </div>
       </aside>
@@ -3114,7 +3139,46 @@ export default function DashboardPage() {
                 </div>
               </div>
 
-              <DatasetAdminReviews token={token} />
+              {/* Segmented Admin Sub-views: Dataset Reviews vs User Access & Roles */}
+              <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
+                <button
+                  type="button"
+                  onClick={() => setAdminSubView("reviews")}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+                    adminSubView === "reviews"
+                      ? "bg-amber-500 text-white shadow-md shadow-amber-500/20"
+                      : "bg-slate-100 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                  }`}
+                >
+                  <ShieldCheck className="w-4 h-4" />
+                  <span>{language === "kh" ? "ការអនុម័តសំណុំទិន្នន័យ" : "Dataset Reviews"}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAdminSubView("users");
+                    setTimeout(() => {
+                      const el = document.getElementById("admin-user-management-section");
+                      el?.scrollIntoView({ behavior: "smooth", block: "start" });
+                    }, 50);
+                  }}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+                    adminSubView === "users"
+                      ? "bg-amber-500 text-white shadow-md shadow-amber-500/20"
+                      : "bg-slate-100 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                  }`}
+                >
+                  <Users className="w-4 h-4" />
+                  <span>{language === "kh" ? "គ្រប់គ្រងអ្នកប្រើ & សិទ្ធិ" : "User Access & Roles"}</span>
+                  <span className="ml-1 px-1.5 py-0.5 rounded-full text-[10px] bg-black/15 font-mono">
+                    {adminUsers.length}
+                  </span>
+                </button>
+              </div>
+
+              {adminSubView === "reviews" && (
+                <DatasetAdminReviews token={token} />
+              )}
 
               {/* Quick User Role Management Table */}
               <div id="admin-user-management-section" className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#080c18] p-5 sm:p-6 space-y-4 shadow-xs scroll-mt-24">
@@ -3132,6 +3196,21 @@ export default function DashboardPage() {
                 {loadingAdminUsers ? (
                   <div className="py-8 flex justify-center">
                     <Loader2 className="w-6 h-6 text-amber-500 dark:text-amber-400 animate-spin" />
+                  </div>
+                ) : adminUsersError ? (
+                  <div className="py-6 px-4 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-center space-y-2">
+                    <p className="text-xs text-amber-600 dark:text-amber-400 font-medium">
+                      {adminUsersError}
+                    </p>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => void fetchAdminUsers()}
+                      className="rounded-xl text-xs border-amber-400/40 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 cursor-pointer"
+                    >
+                      <RefreshCw className="w-3 h-3 mr-1" />
+                      {language === "kh" ? "ព្យាយាមម្តងទៀត" : "Retry"}
+                    </Button>
                   </div>
                 ) : adminUsers.length === 0 ? (
                   <p className="text-xs text-slate-500 py-4 text-center">No user accounts found or API currently offline.</p>

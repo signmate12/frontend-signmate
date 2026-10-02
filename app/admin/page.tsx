@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useState, useCallback, useMemo } from "react";
+import Link from "next/link";
 import {
   Search,
   Shield,
   Users,
   UserCheck,
   UserX,
+  ArrowLeft,
   Loader2,
   ChevronLeft,
   ChevronRight,
@@ -400,6 +402,18 @@ export default function AdminPage() {
 
         {/* Global actions */}
         <div className="flex items-center gap-2">
+          <Button
+            asChild
+            variant="outline"
+            size="sm"
+            className="rounded-xl border-border bg-card/70 hover:bg-secondary/60 text-xs gap-1.5 transition-all shadow-sm"
+          >
+            <Link href="/dashboard">
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span>{language === "kh" ? "ត្រឡប់ទៅស្ទូឌីយោ" : "Back to Studio"}</span>
+            </Link>
+          </Button>
+
           <Button
             variant="outline"
             size="sm"
