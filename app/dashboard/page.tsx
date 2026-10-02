@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useRef, useMemo, ChangeEvent } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import {
   LayoutDashboard,
   Camera,
@@ -63,6 +62,7 @@ import {
   Building2,
   Globe,
   KeyRound,
+  Hand,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/app/auth-provider";
@@ -1131,16 +1131,10 @@ export default function DashboardPage() {
             <Menu className="w-5 h-5" />
           </Button>
           <Link href="/" className="flex items-center gap-2.5">
-            <Image
-              src="/icon.svg"
-              alt="SignMate Logo"
-              width={32}
-              height={32}
-              className="w-8 h-8 rounded-lg object-contain shadow-md"
-            />
-            <span className="font-extrabold text-sm tracking-tight text-slate-900 dark:text-white">
-              sign<span className="text-emerald-500 dark:text-emerald-400">mate</span>
-            </span>
+            <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-emerald-600 via-teal-500 to-cyan-500 flex items-center justify-center shadow-md shadow-emerald-500/20 text-white shrink-0">
+              <Hand className="w-4 h-4 text-white" />
+            </div>
+            <span className="font-extrabold text-sm tracking-tight text-slate-900 dark:text-white">SignMate</span>
           </Link>
         </div>
 
@@ -1198,17 +1192,11 @@ export default function DashboardPage() {
             <div className="space-y-6 overflow-y-auto">
               <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800/80">
                 <Link href="/" className="flex items-center gap-2.5">
-                  <Image
-                    src="/icon.svg"
-                    alt="SignMate Logo"
-                    width={36}
-                    height={36}
-                    className="w-9 h-9 rounded-xl object-contain shadow-md"
-                  />
+                  <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-600 via-teal-500 to-cyan-500 flex items-center justify-center shadow-md shadow-emerald-500/20 text-white shrink-0">
+                    <Hand className="w-5 h-5 text-white" />
+                  </div>
                   <div>
-                    <span className="font-extrabold text-sm text-slate-900 dark:text-white">
-                      sign<span className="text-emerald-500 dark:text-emerald-400">mate</span>
-                    </span>
+                    <span className="font-extrabold text-sm text-slate-900 dark:text-white">SignMate</span>
                     <p className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold">Khmer AI Studio</p>
                   </div>
                 </Link>
@@ -1259,21 +1247,17 @@ export default function DashboardPage() {
             className="flex items-center gap-3 px-2 py-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800/40 transition-colors group"
             title="Return to SignMate Home"
           >
-            <Image
-              src="/icon.svg"
-              alt="SignMate Logo"
-              width={40}
-              height={40}
-              className="w-10 h-10 rounded-xl shadow-lg shadow-emerald-500/20 group-hover:scale-105 transition-transform object-contain"
-            />
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-600 via-teal-500 to-cyan-500 flex items-center justify-center shadow-lg shadow-emerald-500/25 text-white group-hover:scale-105 transition-all duration-300 shrink-0">
+              <Hand className="w-5 h-5 text-white transition-transform group-hover:rotate-12 duration-300 drop-shadow-xs" />
+            </div>
             <div className="min-w-0">
               <span className="font-extrabold text-base tracking-tight text-slate-900 dark:text-white flex items-center gap-1.5">
-                sign<span className="text-emerald-500 dark:text-emerald-400">mate</span>
-                <span className="text-[9px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
+                SignMate
+                <span className="text-[9px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
                   AI
                 </span>
               </span>
-              <p className="text-[10px] text-slate-400 truncate">Khmer Sign Studio</p>
+              <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">Khmer Sign Studio</p>
             </div>
           </Link>
 
