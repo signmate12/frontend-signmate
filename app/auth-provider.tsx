@@ -9,8 +9,10 @@ import type {
   KeycloakTokenParsed,
 } from "keycloak-js";
 
-import { getKeycloak } from "../lib/keycloak";
+import { getKeycloak, buildKeycloakAuthUrl } from "../lib/keycloak";
 import { getMyProfile, type Profile } from "../lib/profile";
+import { useTheme } from "@/components/theme-provider";
+import { useLanguage } from "@/components/language-provider";
 
 const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
@@ -100,6 +102,50 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
     };
   }, [keycloak, refreshProfile]);
 
+  let currentTheme = "dark";
+  let currentLanguage = "en";
+
+  try {
+    const themeCtx = useTheme();
+    currentTheme = themeCtx.theme;
+  } catch {
+    if (typeof window !== "undefined") {
+      currentTheme = (localStorage.getItem("signmate_theme") as "dark" | "light") || "dark";
+    }
+  }
+
+  try {
+    const langCtx = useLanguage();
+    currentLanguage = langCtx.language;
+  } catch {
+    if (typeof window !== "undefined") {
+      currentLanguage = (localStorage.getItem("signmate_language") as "kh" | "en") || "en";
+    }
+  }
+
+  const prepareAuthUrl = useCallback(
+    async (
+      type: "login" | "register",
+      cleanOptions?: KeycloakLoginOptions | KeycloakRegisterOptions
+    ): Promise<string> => {
+      const targetLocale = currentLanguage === "kh" ? "km" : "en";
+      const mergedOptions = {
+        ...cleanOptions,
+        locale: cleanOptions?.locale ?? targetLocale,
+      };
+
+      const rawUrl =
+        type === "register"
+          ? typeof keycloak.createRegisterUrl === "function"
+            ? await keycloak.createRegisterUrl(mergedOptions)
+            : await keycloak.createLoginUrl({ ...mergedOptions, action: "register" })
+          : await keycloak.createLoginUrl(mergedOptions);
+
+      return buildKeycloakAuthUrl(rawUrl, currentTheme, currentLanguage);
+    },
+    [keycloak, currentTheme, currentLanguage]
+  );
+
   const login = useCallback(async (options?: KeycloakLoginOptions | unknown) => {
     if (initialization) {
       await initialization.catch(() => undefined);
@@ -108,8 +154,24 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
       options && typeof options === "object" && !("nativeEvent" in options) && !("preventDefault" in options)
         ? (options as KeycloakLoginOptions)
         : undefined;
-    return keycloak.login(cleanOptions);
-  }, [keycloak]);
+
+    const defaultRedirect = typeof window !== "undefined" ? `${window.location.origin}/dashboard` : undefined;
+    const finalOptions: KeycloakLoginOptions = {
+      redirectUri: cleanOptions?.redirectUri || defaultRedirect,
+      ...cleanOptions,
+    };
+
+    try {
+      const url = await prepareAuthUrl("login", finalOptions);
+      if (typeof window !== "undefined") {
+        window.location.assign(url);
+        return;
+      }
+    } catch {
+      // fallback
+    }
+    return keycloak.login(finalOptions);
+  }, [keycloak, prepareAuthUrl]);
 
   const register = useCallback(async (options?: KeycloakRegisterOptions | unknown) => {
     if (initialization) {
@@ -119,11 +181,27 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
       options && typeof options === "object" && !("nativeEvent" in options) && !("preventDefault" in options)
         ? (options as KeycloakRegisterOptions)
         : undefined;
-    if (typeof keycloak.register === "function") {
-      return keycloak.register(cleanOptions);
+
+    const defaultRedirect = typeof window !== "undefined" ? `${window.location.origin}/dashboard` : undefined;
+    const finalOptions: KeycloakRegisterOptions = {
+      redirectUri: cleanOptions?.redirectUri || defaultRedirect,
+      ...cleanOptions,
+    };
+
+    try {
+      const url = await prepareAuthUrl("register", finalOptions);
+      if (typeof window !== "undefined") {
+        window.location.assign(url);
+        return;
+      }
+    } catch {
+      // fallback
     }
-    return keycloak.login({ ...cleanOptions, action: "register" });
-  }, [keycloak]);
+    if (typeof keycloak.register === "function") {
+      return keycloak.register(finalOptions);
+    }
+    return keycloak.login({ ...finalOptions, action: "register" });
+  }, [keycloak, prepareAuthUrl]);
 
   const logout = useCallback(async (options?: KeycloakLogoutOptions | unknown) => {
     if (initialization) {
