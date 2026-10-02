@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useMemo } from "react";
 import {
   Search,
   Shield,
@@ -102,7 +102,7 @@ function getInitials(name: string | null, email: string | null): string {
 }
 
 export default function AdminPage() {
-  const { isReady, isAuthenticated, user, token, login } = useAuth();
+  const { isReady, isAuthenticated, user, profile, token, login } = useAuth();
   const { t, language } = useLanguage();
 
   // Navigation tab
@@ -127,7 +127,15 @@ export default function AdminPage() {
   const [modelLoading, setModelLoading] = useState(false);
   const [modelReloading, setModelReloading] = useState(false);
 
-  const roles: string[] = user?.realm_access?.roles ?? [];
+  const roles = useMemo(() => {
+    const collected = [
+      ...(Array.isArray(profile?.roles) ? profile.roles : []),
+      ...(Array.isArray(user?.realm_access?.roles) ? user.realm_access.roles : []),
+      ...(Array.isArray(user?.resource_access?.["signmate-web"]?.roles) ? user.resource_access["signmate-web"].roles : []),
+      ...(profile?.primaryRole ? [profile.primaryRole] : []),
+    ];
+    return Array.from(new Set(collected.map((r) => String(r).trim().toLowerCase())));
+  }, [profile, user]);
   const isAdmin = roles.includes("admin");
 
   const fetchUsers = useCallback(async () => {
