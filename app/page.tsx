@@ -62,7 +62,7 @@ import { SignGlossaryExplorer } from "@/components/sign-glossary-explorer";
 
 export default function LandingPage() {
   const { t, language } = useLanguage();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, token } = useAuth();
   const [selectedSample, setSelectedSample] = useState(0);
   const [isDemoFullscreen, setIsDemoFullscreen] = useState(false);
   const [speakingAudio, setSpeakingAudio] = useState<"khmer" | "english" | null>(null);
@@ -107,7 +107,10 @@ export default function LandingPage() {
     try {
       const res = await fetch("/api/contact", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         body: JSON.stringify(contactForm),
       });
       const data = await res.json();
