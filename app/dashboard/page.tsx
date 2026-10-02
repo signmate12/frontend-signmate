@@ -1120,7 +1120,7 @@ export default function DashboardPage() {
               onSelect?.();
             }}
             className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium text-sm transition-all duration-150 cursor-pointer ${
-              activeNavTab === "researcher" && researcherStage === "source"
+              activeNavTab === "researcher" && researcherSubView === "mine" && (researcherStage === "source" || researcherStage === "upload")
                 ? "bg-teal-500/10 text-teal-600 dark:text-teal-400 font-semibold"
                 : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/50"
             }`}
@@ -1135,6 +1135,7 @@ export default function DashboardPage() {
             onClick={() => {
               setActiveNavTab("researcher");
               setResearcherSubView("reviews");
+              setResearcherStage("list");
               onSelect?.();
             }}
             className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium text-sm transition-all duration-150 cursor-pointer ${
@@ -1339,33 +1340,35 @@ export default function DashboardPage() {
           />
 
           {/* Drawer Panel */}
-          <aside className="relative w-72 max-w-[80vw] bg-white dark:bg-[#080c18] border-r border-slate-200 dark:border-slate-800 p-5 flex flex-col justify-between h-full z-10 animate-in slide-in-from-left duration-200 shadow-2xl">
-            <div className="space-y-6 overflow-y-auto">
-              <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800/80">
-                <Link href="/" className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-600 via-teal-500 to-cyan-500 flex items-center justify-center shadow-md shadow-emerald-500/20 text-white shrink-0">
-                    <Hand className="w-5 h-5 text-white" />
-                  </div>
-                  <div>
-                    <span className="font-extrabold text-sm text-slate-900 dark:text-white">SignMate</span>
-                    <p className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold">Khmer AI Studio</p>
-                  </div>
-                </Link>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => setIsMobileSidebarOpen(false)}
-                  className="h-8 w-8 rounded-lg text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800"
-                >
-                  <X className="w-4 h-4" />
-                </Button>
-              </div>
+          <aside className="relative w-72 max-w-[80vw] bg-white dark:bg-[#080c18] border-r border-slate-200 dark:border-slate-800 flex flex-col h-full z-10 animate-in slide-in-from-left duration-200 shadow-2xl overflow-hidden">
+            {/* Pinned Drawer Header */}
+            <div className="p-5 pb-3 border-b border-slate-200 dark:border-slate-800/80 shrink-0 flex items-center justify-between">
+              <Link href="/" className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-600 via-teal-500 to-cyan-500 flex items-center justify-center shadow-md shadow-emerald-500/20 text-white shrink-0">
+                  <Hand className="w-5 h-5 text-white" />
+                </div>
+                <div>
+                  <span className="font-extrabold text-sm text-slate-900 dark:text-white">SignMate</span>
+                  <p className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold">Khmer AI Studio</p>
+                </div>
+              </Link>
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => setIsMobileSidebarOpen(false)}
+                className="h-8 w-8 rounded-lg text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <X className="w-4 h-4" />
+              </Button>
+            </div>
 
+            {/* Scrollable Navigation Items */}
+            <div className="flex-1 overflow-y-auto p-5 py-4 space-y-6">
               {renderNavLinks(() => setIsMobileSidebarOpen(false))}
             </div>
 
-            {/* Drawer Footer */}
-            <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2">
+            {/* Sticky Drawer Footer */}
+            <div className="p-5 pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2 shrink-0 bg-white dark:bg-[#080c18]">
               <button
                 type="button"
                 onClick={() => {
@@ -1400,10 +1403,10 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* ── 1. Desktop Left Sidebar Navigation (Pinned Viewport Height) ── */}
-      <aside className="hidden md:flex w-64 lg:w-72 bg-white dark:bg-[#080c16] border-r border-slate-200 dark:border-slate-800/80 flex-col justify-between shrink-0 p-4 lg:p-5 h-full overflow-y-auto transition-colors">
-        <div className="space-y-6">
-          {/* Brand Logo & Studio Badge */}
+      {/* ── 1. Desktop Left Sidebar Navigation (Pinned Viewport Height & Sticky Footer) ── */}
+      <aside className="hidden md:flex w-64 lg:w-72 bg-white dark:bg-[#080c16] border-r border-slate-200 dark:border-slate-800/80 flex-col h-screen shrink-0 overflow-hidden transition-colors">
+        {/* Pinned Top Brand Logo Header */}
+        <div className="p-4 lg:p-5 pb-3 border-b border-slate-100 dark:border-slate-800/50 shrink-0">
           <Link
             href="/"
             className="flex items-center gap-3 px-2 py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800/40 transition-colors group"
@@ -1422,13 +1425,15 @@ export default function DashboardPage() {
               <p className="text-xs text-slate-500 dark:text-slate-400 truncate">Khmer Sign Studio</p>
             </div>
           </Link>
+        </div>
 
-          {/* Desktop Navigation Links */}
+        {/* Scrollable Navigation Body */}
+        <div className="flex-1 overflow-y-auto p-4 lg:p-5 py-3 space-y-6">
           {renderNavLinks()}
         </div>
 
-        {/* Sidebar Footer: Role Capabilities, Back to Website & Profile Pill */}
-        <div className="pt-4 border-t border-slate-200 dark:border-slate-800/80 space-y-2">
+        {/* Sticky Pinned Footer */}
+        <div className="p-4 lg:p-5 pt-3 border-t border-slate-200 dark:border-slate-800/80 space-y-2 shrink-0 bg-white dark:bg-[#080c16] z-10">
           <button
             type="button"
             onClick={() => setIsRoleCapabilitiesModalOpen(true)}
