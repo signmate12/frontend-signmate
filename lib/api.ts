@@ -258,3 +258,150 @@ export function getSignClipUrl(baseUrl: string, phraseId: string): string {
   return `${baseUrl.replace(/\/$/, "")}/api/v1/signs/clips/${encodeURIComponent(phraseId)}`;
 }
 
+export type HistoryEntry = {
+  id: string;
+  kind: "sign_result" | "sentence";
+  text: string;
+  khmer_text: string | null;
+  category: string | null;
+  confidence: number | null;
+  model: string | null;
+  created_at: string;
+};
+
+export type HistoryListResponse = {
+  items: HistoryEntry[];
+  total: number;
+  limit: number;
+  offset: number;
+};
+
+export async function getPredictionHistory(
+  baseUrl: string,
+  limit: number = 20,
+  offset: number = 0,
+  accessToken?: string,
+  fetcher: Fetcher = fetch,
+): Promise<HistoryListResponse> {
+  const headers: HeadersInit = {};
+  if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+
+  const query = new URLSearchParams({
+    limit: String(limit),
+    offset: String(offset),
+  });
+
+  const response = await fetcher(`${baseUrl.replace(/\/$/, "")}/api/v1/predictions/history?${query.toString()}`, {
+    method: "GET",
+    headers,
+  });
+
+  const payload = (await response.json()) as {
+    data?: HistoryListResponse;
+    detail?: string;
+  };
+
+  if (!response.ok) {
+    throw new Error(payload.detail || "Failed to retrieve prediction history");
+  }
+  if (!payload.data) {
+    throw new Error("Prediction history response is invalid");
+  }
+
+  return payload.data;
+}
+
+export async function savePredictionHistory(
+  baseUrl: string,
+  entry: {
+    kind: "sign_result" | "sentence";
+    text: string;
+    khmer_text?: string | null;
+    category?: string | null;
+    confidence?: number | null;
+    model?: string | null;
+  },
+  accessToken?: string,
+  fetcher: Fetcher = fetch,
+): Promise<HistoryEntry> {
+  const headers: HeadersInit = { "Content-Type": "application/json" };
+  if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+
+  const response = await fetcher(`${baseUrl.replace(/\/$/, "")}/api/v1/predictions/history`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify(entry),
+  });
+
+  const payload = (await response.json()) as {
+    data?: HistoryEntry;
+    detail?: string;
+  };
+
+  if (!response.ok) {
+    throw new Error(payload.detail || "Failed to save prediction history");
+  }
+  if (!payload.data) {
+    throw new Error("Save history response is invalid");
+  }
+
+  return payload.data;
+}
+
+export async function deletePredictionHistory(
+  baseUrl: string,
+  historyId: string,
+  accessToken?: string,
+  fetcher: Fetcher = fetch,
+): Promise<boolean> {
+  const headers: HeadersInit = {};
+  if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+
+  const response = await fetcher(`${baseUrl.replace(/\/$/, "")}/api/v1/predictions/history/${encodeURIComponent(historyId)}`, {
+    method: "DELETE",
+    headers,
+  });
+
+  if (!response.ok) {
+    let detail = "Failed to delete prediction history entry";
+    try {
+      const payload = (await response.json()) as { detail?: string };
+      if (payload.detail) detail = payload.detail;
+    } catch {
+      // ignore
+    }
+    throw new Error(detail);
+  }
+
+  return true;
+}
+
+export async function reloadActiveModel(
+  baseUrl: string,
+  accessToken?: string,
+  fetcher: Fetcher = fetch,
+): Promise<ActiveModelInfo> {
+  const headers: HeadersInit = {};
+  if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+
+  const response = await fetcher(`${baseUrl.replace(/\/$/, "")}/api/v1/admin/models/reload`, {
+    method: "POST",
+    headers,
+  });
+
+  const payload = (await response.json()) as {
+    success?: boolean;
+    data?: ActiveModelInfo;
+    detail?: string;
+  };
+
+  if (!response.ok) {
+    throw new Error(payload.detail || "Failed to reload active model");
+  }
+  if (!payload.data) {
+    throw new Error("Reload active model response is invalid");
+  }
+
+  return payload.data;
+}
+
