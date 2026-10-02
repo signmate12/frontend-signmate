@@ -471,6 +471,16 @@ button, input, select, textarea {
   background: var(--muted-foreground);
 }
 
+/* ── Hide Scrollbar Utility ── */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
 /* ── Linear Glassmorphism & Bento Grid ── */
 .glass-panel {
   background: var(--card);
