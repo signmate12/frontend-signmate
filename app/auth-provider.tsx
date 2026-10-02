@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import type {
   KeycloakInstance,
   KeycloakLoginOptions,
@@ -35,6 +36,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 let initialization: Promise<boolean> | null = null;
 
 export function AuthProvider({ children }: Readonly<{ children: React.ReactNode }>) {
+  const router = useRouter();
   const [keycloak] = useState(getKeycloak);
   const [isReady, setIsReady] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -84,8 +86,26 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
         setIsAuthenticated(authenticated);
         setUser(authenticated ? keycloak.tokenParsed ?? null : null);
         setToken(keycloak.token);
-        if (authenticated) await refreshProfile();
-        else setProfile(null);
+        if (authenticated) {
+          await refreshProfile();
+          // Automatic post-login routing check:
+          // If the page was loaded with OAuth callback artifacts (state/code/session_state)
+          // while on public entry paths ("/" or "/login"), route immediately to the dashboard.
+          if (typeof window !== "undefined") {
+            const hasAuthArtifacts =
+              window.location.hash.includes("state=") ||
+              window.location.hash.includes("code=") ||
+              window.location.hash.includes("session_state=") ||
+              window.location.search.includes("code=") ||
+              window.location.search.includes("state=");
+            const currentPath = window.location.pathname;
+            if (currentPath === "/login" || (currentPath === "/" && hasAuthArtifacts)) {
+              router.replace("/dashboard");
+            }
+          }
+        } else {
+          setProfile(null);
+        }
         setIsReady(true);
       })
       .catch(() => active && setIsReady(true));
@@ -100,7 +120,7 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
       active = false;
       window.clearInterval(refresh);
     };
-  }, [keycloak, refreshProfile]);
+  }, [keycloak, refreshProfile, router]);
 
   let currentTheme = "dark";
   let currentLanguage = "en";
@@ -146,62 +166,102 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
     [keycloak, currentTheme, currentLanguage]
   );
 
-  const login = useCallback(async (options?: KeycloakLoginOptions | unknown) => {
-    if (initialization) {
-      await initialization.catch(() => undefined);
-    }
-    const cleanOptions =
-      options && typeof options === "object" && !("nativeEvent" in options) && !("preventDefault" in options)
-        ? (options as KeycloakLoginOptions)
-        : undefined;
+  const login = useCallback(
+    async (options?: KeycloakLoginOptions | unknown) => {
+      if (initialization) {
+        await initialization.catch(() => undefined);
+      }
+      const cleanOptions =
+        options && typeof options === "object" && !("nativeEvent" in options) && !("preventDefault" in options)
+          ? (options as KeycloakLoginOptions)
+          : undefined;
 
-    const defaultRedirect = typeof window !== "undefined" ? `${window.location.origin}/dashboard` : undefined;
-    const finalOptions: KeycloakLoginOptions = {
-      redirectUri: cleanOptions?.redirectUri || defaultRedirect,
-      ...cleanOptions,
-    };
-
-    try {
-      const url = await prepareAuthUrl("login", finalOptions);
+      // Determine smart contextual redirect destination
+      let defaultRedirect = "/dashboard";
       if (typeof window !== "undefined") {
-        window.location.assign(url);
+        const currentPath = window.location.pathname;
+        if (currentPath !== "/" && currentPath !== "/login") {
+          defaultRedirect = window.location.pathname + window.location.search;
+        }
+        defaultRedirect = `${window.location.origin}${defaultRedirect.startsWith("/") ? defaultRedirect : `/${defaultRedirect}`}`;
+      }
+
+      const finalRedirectUri = cleanOptions?.redirectUri || defaultRedirect;
+
+      // If already authenticated, route immediately into the application!
+      if (keycloak.authenticated || isAuthenticated) {
+        if (typeof window !== "undefined") {
+          try {
+            const targetUrl = new URL(finalRedirectUri);
+            router.push(targetUrl.pathname + targetUrl.search);
+          } catch {
+            router.push(finalRedirectUri.startsWith("/") ? finalRedirectUri : "/dashboard");
+          }
+        }
         return;
       }
-    } catch {
-      // fallback
-    }
-    return keycloak.login(finalOptions);
-  }, [keycloak, prepareAuthUrl]);
 
-  const register = useCallback(async (options?: KeycloakRegisterOptions | unknown) => {
-    if (initialization) {
-      await initialization.catch(() => undefined);
-    }
-    const cleanOptions =
-      options && typeof options === "object" && !("nativeEvent" in options) && !("preventDefault" in options)
-        ? (options as KeycloakRegisterOptions)
-        : undefined;
+      const finalOptions: KeycloakLoginOptions = {
+        ...cleanOptions,
+        redirectUri: finalRedirectUri,
+      };
 
-    const defaultRedirect = typeof window !== "undefined" ? `${window.location.origin}/dashboard` : undefined;
-    const finalOptions: KeycloakRegisterOptions = {
-      redirectUri: cleanOptions?.redirectUri || defaultRedirect,
-      ...cleanOptions,
-    };
+      try {
+        const url = await prepareAuthUrl("login", finalOptions);
+        if (typeof window !== "undefined") {
+          window.location.assign(url);
+          return;
+        }
+      } catch {
+        // fallback
+      }
+      return keycloak.login(finalOptions);
+    },
+    [keycloak, isAuthenticated, prepareAuthUrl, router]
+  );
 
-    try {
-      const url = await prepareAuthUrl("register", finalOptions);
-      if (typeof window !== "undefined") {
-        window.location.assign(url);
+  const register = useCallback(
+    async (options?: KeycloakRegisterOptions | unknown) => {
+      if (initialization) {
+        await initialization.catch(() => undefined);
+      }
+      const cleanOptions =
+        options && typeof options === "object" && !("nativeEvent" in options) && !("preventDefault" in options)
+          ? (options as KeycloakRegisterOptions)
+          : undefined;
+
+      const defaultRedirect = typeof window !== "undefined" ? `${window.location.origin}/dashboard` : undefined;
+      const finalRedirectUri = cleanOptions?.redirectUri || defaultRedirect;
+
+      // If already authenticated, route directly into the dashboard
+      if (keycloak.authenticated || isAuthenticated) {
+        if (typeof window !== "undefined") {
+          router.push("/dashboard");
+        }
         return;
       }
-    } catch {
-      // fallback
-    }
-    if (typeof keycloak.register === "function") {
-      return keycloak.register(finalOptions);
-    }
-    return keycloak.login({ ...finalOptions, action: "register" });
-  }, [keycloak, prepareAuthUrl]);
+
+      const finalOptions: KeycloakRegisterOptions = {
+        ...cleanOptions,
+        redirectUri: finalRedirectUri,
+      };
+
+      try {
+        const url = await prepareAuthUrl("register", finalOptions);
+        if (typeof window !== "undefined") {
+          window.location.assign(url);
+          return;
+        }
+      } catch {
+        // fallback
+      }
+      if (typeof keycloak.register === "function") {
+        return keycloak.register(finalOptions);
+      }
+      return keycloak.login({ ...finalOptions, action: "register" });
+    },
+    [keycloak, isAuthenticated, prepareAuthUrl, router]
+  );
 
   const logout = useCallback(async (options?: KeycloakLogoutOptions | unknown) => {
     if (initialization) {

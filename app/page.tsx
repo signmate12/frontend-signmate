@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -61,12 +62,27 @@ import { VolumetricHologramHand } from "@/components/volumetric-hologram-hand";
 import { SignGlossaryExplorer } from "@/components/sign-glossary-explorer";
 
 export default function LandingPage() {
+  const router = useRouter();
   const { t, language } = useLanguage();
   const { isAuthenticated, token } = useAuth();
   const [selectedSample, setSelectedSample] = useState(0);
   const [isDemoFullscreen, setIsDemoFullscreen] = useState(false);
   const [speakingAudio, setSpeakingAudio] = useState<"khmer" | "english" | null>(null);
   const [isAutoTour, setIsAutoTour] = useState(false);
+
+  // If user arrives on the home page with an OAuth callback and authentication succeeds, route into the application
+  useEffect(() => {
+    if (typeof window === "undefined" || !isAuthenticated) return;
+    const hasAuthCallback =
+      window.location.hash.includes("state=") ||
+      window.location.hash.includes("code=") ||
+      window.location.hash.includes("session_state=") ||
+      window.location.search.includes("code=") ||
+      window.location.search.includes("state=");
+    if (hasAuthCallback) {
+      router.replace("/dashboard");
+    }
+  }, [isAuthenticated, router]);
 
   // Auto-tour signs cycler
   useEffect(() => {

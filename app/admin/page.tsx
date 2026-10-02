@@ -345,7 +345,11 @@ export default function AdminPage() {
             <p className="text-sm text-muted-foreground max-w-xs">
               {t.admin.authRequiredDesc}
             </p>
-            <Button onClick={login} size="lg" className="mt-2 bg-primary text-primary-foreground shadow-md hover:shadow-lg transition-all">
+            <Button
+              onClick={() => login({ redirectUri: typeof window !== "undefined" ? window.location.href : undefined })}
+              size="lg"
+              className="mt-2 bg-primary text-primary-foreground shadow-md hover:shadow-lg transition-all cursor-pointer"
+            >
               {t.nav.signIn}
             </Button>
           </CardContent>

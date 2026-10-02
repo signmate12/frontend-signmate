@@ -11,7 +11,7 @@ describe("getKeycloak", () => {
 });
 
 describe("buildKeycloakAuthUrl", () => {
-  it("appends dark theme and Khmer locale parameters to authorization URL", () => {
+  it("appends dark theme and Khmer locale parameters to authorization URL while preserving redirect_uri", () => {
     const base = "http://localhost:8080/realms/signmate/protocol/openid-connect/auth?client_id=signmate-web&redirect_uri=http%3A%2F%2Flocalhost%3A3000%2Fdashboard";
     const result = buildKeycloakAuthUrl(base, "dark", "kh");
 
@@ -21,12 +21,11 @@ describe("buildKeycloakAuthUrl", () => {
     expect(url.searchParams.get("ui_locales")).toBe("km");
     expect(url.searchParams.get("kc_locale")).toBe("km");
 
-    const ru = new URL(url.searchParams.get("redirect_uri")!);
-    expect(ru.searchParams.get("theme")).toBe("dark");
-    expect(ru.searchParams.get("lang")).toBe("kh");
+    // The redirect_uri must remain clean so PKCE token exchange succeeds without mismatch
+    expect(url.searchParams.get("redirect_uri")).toBe("http://localhost:3000/dashboard");
   });
 
-  it("appends light theme and English locale parameters to authorization URL", () => {
+  it("appends light theme and English locale parameters to authorization URL while preserving redirect_uri", () => {
     const base = "http://localhost:8080/realms/signmate/protocol/openid-connect/auth?client_id=signmate-web&redirect_uri=http%3A%2F%2Flocalhost%3A3000%2F";
     const result = buildKeycloakAuthUrl(base, "light", "en");
 
@@ -36,8 +35,7 @@ describe("buildKeycloakAuthUrl", () => {
     expect(url.searchParams.get("ui_locales")).toBe("en");
     expect(url.searchParams.get("kc_locale")).toBe("en");
 
-    const ru = new URL(url.searchParams.get("redirect_uri")!);
-    expect(ru.searchParams.get("theme")).toBe("light");
-    expect(ru.searchParams.get("lang")).toBe("en");
+    // The redirect_uri must remain clean
+    expect(url.searchParams.get("redirect_uri")).toBe("http://localhost:3000/");
   });
 });
