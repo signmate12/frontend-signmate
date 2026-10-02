@@ -96,6 +96,7 @@ import { useLanguage } from "@/components/language-provider";
 import { useTheme } from "@/components/theme-provider";
 import { DatasetResearchWorkspace } from "@/components/dataset-research-workspace";
 import { DatasetAdminReviews } from "@/components/dataset-admin-reviews";
+import { AdminPortalSuite } from "@/components/admin-portal-suite";
 import { RoleCapabilitiesModal } from "@/components/role-capabilities-modal";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
@@ -200,28 +201,10 @@ const KHMER_ESSENTIAL_SIGNS = [
 
 type DashboardTab = "dashboard" | "detection" | "media" | "vocabulary" | "researcher" | "admin";
 
-type AdminUser = {
-  id: string;
-  username: string | null;
-  email: string | null;
-  displayName: string | null;
-  roles: string[];
-  enabled: boolean;
-};
-
 export default function DashboardPage() {
   const { isReady, isAuthenticated, user, profile, profileLoading, refreshProfile, login, logout, token } = useAuth();
   const { language, setLanguage, t } = useLanguage();
   const { theme, toggleTheme, setTheme } = useTheme();
-  const [copiedSub, setCopiedSub] = useState(false);
-
-  const copyAccountSub = (sub: string) => {
-    if (!sub) return;
-    navigator.clipboard.writeText(sub);
-    setCopiedSub(true);
-    toast.success(language === "kh" ? "បានចម្លងលេខសម្គាល់គណនី!" : "Account UUID copied to clipboard!");
-    setTimeout(() => setCopiedSub(false), 2000);
-  };
 
   const [activeNavTab, setActiveNavTab] = useState<DashboardTab>("dashboard");
   const [selectedSampleIndex, setSelectedSampleIndex] = useState(0);
@@ -279,12 +262,9 @@ export default function DashboardPage() {
   const [vocabSearch, setVocabSearch] = useState("");
   const [vocabCategory, setVocabCategory] = useState("all");
 
-  // Admin Quick User Management state
-  const [adminUsers, setAdminUsers] = useState<AdminUser[]>([]);
-  const [loadingAdminUsers, setLoadingAdminUsers] = useState(false);
-  const [adminUsersError, setAdminUsersError] = useState<string | null>(null);
+  // Admin state
   const [isReloadingModel, setIsReloadingModel] = useState(false);
-  const [adminSubView, setAdminSubView] = useState<"reviews" | "users">("reviews");
+  const [adminSubView, setAdminSubView] = useState<"reviews" | "users">("users");
 
   // Role Capabilities Reference Modal state
   const [isRoleCapabilitiesModalOpen, setIsRoleCapabilitiesModalOpen] = useState(false);
@@ -391,35 +371,7 @@ export default function DashboardPage() {
     };
   }, [token]);
 
-  // Load Admin Users if Admin tab selected
-  const fetchAdminUsers = useCallback(async () => {
-    if (!token) return;
-    setLoadingAdminUsers(true);
-    setAdminUsersError(null);
-    try {
-      const res = await fetch(`${apiUrl}/api/v1/admin/users?page=1&limit=20`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (res.ok) {
-        const data = await res.json();
-        const items = (data.data?.items ?? data.items ?? []) as AdminUser[];
-        setAdminUsers(items);
-      } else {
-        const errData = await res.json().catch(() => ({}));
-        setAdminUsersError(errData.message || errData.detail || `Unable to retrieve user accounts (HTTP ${res.status})`);
-      }
-    } catch (err) {
-      setAdminUsersError(err instanceof Error ? err.message : "Network error");
-    } finally {
-      setLoadingAdminUsers(false);
-    }
-  }, [token]);
 
-  useEffect(() => {
-    if (activeNavTab === "admin" && token) {
-      void fetchAdminUsers();
-    }
-  }, [activeNavTab, token, fetchAdminUsers]);
 
   // Load Reviewed Sign Phrases from backend when Vocabulary tab selected
   useEffect(() => {
@@ -503,14 +455,18 @@ export default function DashboardPage() {
     );
   }, [username, email]);
 
-  // Filter out internal Keycloak realm technical roles
+  // Filter out internal Keycloak realm technical roles and display only the specific primary role
   const applicationRoles = useMemo(() => {
     const INTERNAL_KEYCLOAK_ROLES = new Set([
       "default-roles-signmate",
       "offline_access",
       "uma_authorization",
     ]);
-    return roles.filter((r) => !INTERNAL_KEYCLOAK_ROLES.has(r.toLowerCase()));
+    const filtered = roles.filter((r) => !INTERNAL_KEYCLOAK_ROLES.has(r.toLowerCase()));
+    const lower = filtered.map((r) => r.toLowerCase().trim());
+    if (lower.includes("admin")) return ["admin"];
+    if (lower.includes("researcher")) return ["researcher"];
+    return ["user"];
   }, [roles]);
 
   const accountSub = profile?.id || user?.sub || "";
@@ -543,26 +499,34 @@ export default function DashboardPage() {
 
   useEffect(() => {
     if (!accountSub) return;
+    const pref = profile?.profilePreferences as Record<string, string> | undefined;
+    if (pref?.phoneNumber) {
+      setPhoneNumber(pref.phoneNumber);
+    }
+    if (pref?.organization) {
+      setOrganization(pref.organization);
+    }
+
     try {
       const saved = localStorage.getItem(`signmate_user_profile_meta_${accountSub}`);
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (parsed.phoneNumber) setPhoneNumber(parsed.phoneNumber);
-        if (parsed.organization) setOrganization(parsed.organization);
-      } else {
+        if (!pref?.phoneNumber && parsed.phoneNumber) setPhoneNumber(parsed.phoneNumber);
+        if (!pref?.organization && parsed.organization) setOrganization(parsed.organization);
+      } else if (!pref?.phoneNumber && !pref?.organization) {
         const defaultOrg =
           primaryRole === "researcher"
             ? "SignMate Research Lab · RUPP"
             : primaryRole === "admin"
             ? "SignMate Systems Administration"
             : "SignMate Citizen Community";
-        setPhoneNumber("+855 96 821 4590");
-        setOrganization(defaultOrg);
+        if (!pref?.phoneNumber) setPhoneNumber("+855 96 821 4590");
+        if (!pref?.organization) setOrganization(defaultOrg);
       }
     } catch {
       // Ignore parsing errors
     }
-  }, [accountSub, primaryRole]);
+  }, [accountSub, primaryRole, profile?.profilePreferences]);
 
   useEffect(() => {
     return () => {
@@ -793,35 +757,7 @@ export default function DashboardPage() {
     }
   };
 
-  // Admin Toggle Researcher role
-  const handleToggleResearcher = async (targetUserId: string, enable: boolean) => {
-    if (!token) return;
-    try {
-      const res = await fetch(`${apiUrl}/api/v1/admin/users/${targetUserId}/researcher`, {
-        method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ enabled: enable }),
-      });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(json.detail || json.message || "Failed to update researcher role");
-      toast.success(enable ? "Researcher role granted" : "Researcher role revoked");
-      setAdminUsers((prev) =>
-        prev.map((u) => {
-          if (u.id !== targetUserId) return u;
-          const currentRoles = u.roles || [];
-          const nextRoles = enable
-            ? [...currentRoles.filter((r) => r.toLowerCase() !== "researcher"), "researcher"]
-            : currentRoles.filter((r) => r.toLowerCase() !== "researcher");
-          return { ...u, roles: nextRoles };
-        })
-      );
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Role update error");
-    }
-  };
+
 
   // Admin Reload Active Model
   const handleReloadModel = async () => {
@@ -897,7 +833,12 @@ export default function DashboardPage() {
     setIsSavingProfile(true);
     setProfileFormError(null);
     try {
-      await updateMyProfile(apiUrl, token, trimmed, selectedProfileImage);
+      await updateMyProfile(apiUrl, token, {
+        displayName: trimmed,
+        phoneNumber: draftPhoneNumber.trim(),
+        organization: draftOrganization.trim(),
+        image: selectedProfileImage,
+      });
       await refreshProfile();
       try {
         if (accountSub) {
@@ -1208,19 +1149,20 @@ export default function DashboardPage() {
               setActiveNavTab("admin");
               setAdminSubView("users");
               onSelect?.();
-              setTimeout(() => {
-                const el = document.getElementById("admin-user-management-section");
-                el?.scrollIntoView({ behavior: "smooth", block: "start" });
-              }, 50);
             }}
-            className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium text-sm transition-all duration-150 cursor-pointer ${
+            className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-medium text-sm transition-all duration-150 cursor-pointer ${
               activeNavTab === "admin" && adminSubView === "users"
                 ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 font-semibold"
                 : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/50"
             }`}
           >
-            <Users className="w-4.5 h-4.5 text-amber-500 dark:text-amber-400" />
-            <span>{language === "kh" ? "គ្រប់គ្រងអ្នកប្រើ & សិទ្ធិ" : "User Access & Roles"}</span>
+            <div className="flex items-center gap-3">
+              <Users className="w-4.5 h-4.5 text-amber-500 dark:text-amber-400" />
+              <span>{language === "kh" ? "គ្រប់គ្រងអ្នកប្រើ & សិទ្ធិ" : "User Access & Roles"}</span>
+            </div>
+            {activeNavTab === "admin" && adminSubView === "users" && (
+              <span className="w-1.5 h-1.5 rounded-full bg-amber-500 dark:bg-amber-400 animate-pulse" />
+            )}
           </button>
 
           {/* Admin Feature 3: Reload AI Model */}
@@ -1236,16 +1178,6 @@ export default function DashboardPage() {
             <RefreshCw className={`w-4.5 h-4.5 text-amber-500 dark:text-amber-400 ${isReloadingModel ? "animate-spin" : ""}`} />
             <span>{language === "kh" ? "ផ្ទុកម៉ូដែលឡើងវិញ" : "Reload AI Model"}</span>
           </button>
-
-          {/* Admin Feature 4: Full /admin Suite */}
-          <Link
-            href="/admin"
-            onClick={() => onSelect?.()}
-            className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium text-sm text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/50 transition-all duration-150 cursor-pointer"
-          >
-            <ExternalLink className="w-4.5 h-4.5 text-amber-500 dark:text-amber-400" />
-            <span>{language === "kh" ? "ផ្ទាំងគ្រប់គ្រងធំ (/admin)" : "Admin Portal Suite"}</span>
-          </Link>
         </div>
       )}
 
@@ -3369,8 +3301,20 @@ export default function DashboardPage() {
                 </div>
               </div>
 
-              {/* Segmented Admin Sub-views: Dataset Reviews vs User Access & Roles */}
+              {/* Segmented Admin Sub-views: Dataset Reviews vs Admin Portal Suite */}
               <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
+                <button
+                  type="button"
+                  onClick={() => setAdminSubView("users")}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+                    adminSubView === "users"
+                      ? "bg-amber-500 text-white shadow-md shadow-amber-500/20"
+                      : "bg-slate-100 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                  }`}
+                >
+                  <Users className="w-4 h-4" />
+                  <span>{language === "kh" ? "គ្រប់គ្រងអ្នកប្រើ & សិទ្ធិ" : "User Access & Roles"}</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => setAdminSubView("reviews")}
@@ -3383,151 +3327,17 @@ export default function DashboardPage() {
                   <ShieldCheck className="w-4 h-4" />
                   <span>{language === "kh" ? "ការអនុម័តសំណុំទិន្នន័យ" : "Dataset Reviews"}</span>
                 </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAdminSubView("users");
-                    setTimeout(() => {
-                      const el = document.getElementById("admin-user-management-section");
-                      el?.scrollIntoView({ behavior: "smooth", block: "start" });
-                    }, 50);
-                  }}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
-                    adminSubView === "users"
-                      ? "bg-amber-500 text-white shadow-md shadow-amber-500/20"
-                      : "bg-slate-100 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-                  }`}
-                >
-                  <Users className="w-4 h-4" />
-                  <span>{language === "kh" ? "គ្រប់គ្រងអ្នកប្រើ & សិទ្ធិ" : "User Access & Roles"}</span>
-                  <span className="ml-1 px-1.5 py-0.5 rounded-full text-[10px] bg-black/15 font-mono">
-                    {adminUsers.length}
-                  </span>
-                </button>
               </div>
 
-              {adminSubView === "reviews" && (
+              {adminSubView === "reviews" ? (
                 <DatasetAdminReviews token={token} />
+              ) : (
+                <AdminPortalSuite
+                  token={token}
+                  onReloadModel={handleReloadModel}
+                  isReloadingModel={isReloadingModel}
+                />
               )}
-
-              {/* Quick User Role Management Table */}
-              <div id="admin-user-management-section" className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#080c18] p-5 sm:p-6 space-y-4 shadow-xs scroll-mt-24">
-                <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
-                  <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                    <UserCheck className="w-4 h-4 text-amber-500 dark:text-amber-400" />
-                    <span>Account Roles & Privileges</span>
-                  </h3>
-                  <Link href="/admin" className="text-xs text-amber-700 dark:text-amber-400 hover:underline flex items-center gap-1 font-medium">
-                    <span>Open Full Admin Panel</span>
-                    <ExternalLink className="w-3 h-3" />
-                  </Link>
-                </div>
-
-                {loadingAdminUsers ? (
-                  <div className="py-8 flex justify-center">
-                    <Loader2 className="w-6 h-6 text-amber-500 dark:text-amber-400 animate-spin" />
-                  </div>
-                ) : adminUsersError ? (
-                  <div className="py-6 px-4 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-center space-y-2">
-                    <p className="text-xs text-amber-600 dark:text-amber-400 font-medium">
-                      {adminUsersError}
-                    </p>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => void fetchAdminUsers()}
-                      className="rounded-xl text-xs border-amber-400/40 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 cursor-pointer"
-                    >
-                      <RefreshCw className="w-3 h-3 mr-1" />
-                      {language === "kh" ? "ព្យាយាមម្តងទៀត" : "Retry"}
-                    </Button>
-                  </div>
-                ) : adminUsers.length === 0 ? (
-                  <p className="text-xs text-slate-500 py-4 text-center">No user accounts found or API currently offline.</p>
-                ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-xs text-left">
-                      <thead className="border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 uppercase text-[10px]">
-                        <tr>
-                          <th className="py-2.5 px-3">User</th>
-                          <th className="py-2.5 px-3">Email</th>
-                          <th className="py-2.5 px-3">Roles</th>
-                          <th className="py-2.5 px-3 text-right">Actions</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-200 dark:divide-slate-800/60">
-                        {adminUsers.map((u) => {
-                          const isUserResearcher = (u.roles || []).some((r) => r.toLowerCase() === "researcher");
-                          const isUserAdmin = (u.roles || []).some((r) => r.toLowerCase() === "admin");
-                          const isSelf = u.id === accountSub;
-                          return (
-                            <tr key={u.id} className="hover:bg-slate-50 dark:hover:bg-slate-900/40">
-                              <td className="py-3 px-3 font-semibold text-slate-900 dark:text-white">
-                                {u.displayName || u.username || "User"}
-                                {isSelf && (
-                                  <span className="ml-1.5 text-[9px] px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-600 dark:text-amber-400 font-semibold border border-amber-500/20">
-                                    You
-                                  </span>
-                                )}
-                              </td>
-                              <td className="py-3 px-3 text-slate-500 dark:text-slate-400">{u.email || "-"}</td>
-                              <td className="py-3 px-3">
-                                <div className="flex flex-wrap gap-1">
-                                  {u.roles.map((r, i) => {
-                                    const rLower = r.toLowerCase();
-                                    const isAdm = rLower === "admin";
-                                    const isRes = rLower === "researcher";
-                                    return (
-                                      <Badge
-                                        key={i}
-                                        variant="outline"
-                                        className={`text-[9px] ${
-                                          isAdm
-                                            ? "border-amber-500/30 text-amber-600 dark:text-amber-400 bg-amber-500/10 font-bold"
-                                            : isRes
-                                            ? "border-teal-500/30 text-teal-600 dark:text-teal-400 bg-teal-500/10 font-semibold"
-                                            : "border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300"
-                                        }`}
-                                      >
-                                        {r}
-                                      </Badge>
-                                    );
-                                  })}
-                                </div>
-                              </td>
-                              <td className="py-3 px-3 text-right">
-                                {isUserAdmin ? (
-                                  <span className="text-[10px] text-amber-600/70 dark:text-amber-400/70 font-medium">
-                                    Admin Protected
-                                  </span>
-                                ) : isUserResearcher ? (
-                                  <Button
-                                    size="sm"
-                                    variant="ghost"
-                                    onClick={() => handleToggleResearcher(u.id, false)}
-                                    className="h-7 text-xs text-rose-500 hover:bg-rose-500/10 rounded-lg cursor-pointer"
-                                  >
-                                    Revoke Researcher
-                                  </Button>
-                                ) : (
-                                  <Button
-                                    size="sm"
-                                    variant="ghost"
-                                    onClick={() => handleToggleResearcher(u.id, true)}
-                                    className="h-7 text-xs text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 rounded-lg cursor-pointer"
-                                  >
-                                    Grant Researcher
-                                  </Button>
-                                )}
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </div>
             </div>
           ) : (
             <div className="space-y-6 animate-in fade-in duration-200 py-8">
@@ -3820,30 +3630,6 @@ export default function DashboardPage() {
                     </span>
                   </div>
 
-                  {/* Account UUID / SSO ID */}
-                  {accountSub && (
-                    <div className="p-3 flex items-center justify-between gap-3">
-                      <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400">
-                        <Hash className="w-3.5 h-3.5" />
-                        <span className="font-medium">{language === "kh" ? "លេខសម្គាល់គណនី (UUID)" : "Account UUID"}</span>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-mono text-[11px] text-slate-700 dark:text-slate-300">
-                          {accountSub.length > 18 ? `${accountSub.slice(0, 10)}...${accountSub.slice(-6)}` : accountSub}
-                        </span>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => copyAccountSub(accountSub)}
-                          className="h-6 w-6 text-slate-400 hover:text-emerald-500 hover:bg-slate-200 dark:hover:bg-slate-800 rounded-md"
-                          title="Copy full UUID"
-                        >
-                          {copiedSub ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
-                        </Button>
-                      </div>
-                    </div>
-                  )}
 
                   {/* Joined Date */}
                   <div className="p-3 flex items-center justify-between gap-3">
