@@ -103,6 +103,13 @@ function getInitials(name: string | null, email: string | null): string {
   return "SM";
 }
 
+function getSpecificDisplayRoles(roles: string[] = []): string[] {
+  const normalized = roles.map((r) => r.toLowerCase().trim()).filter(Boolean);
+  if (normalized.includes("admin")) return ["admin"];
+  if (normalized.includes("researcher")) return ["researcher"];
+  return ["user"];
+}
+
 export default function AdminPage() {
   const { isReady, isAuthenticated, user, profile, token, login } = useAuth();
   const { t, language } = useLanguage();
@@ -615,7 +622,7 @@ export default function AdminPage() {
                             {/* Roles column */}
                             <td className="py-3.5 px-4">
                               <div className="flex flex-wrap gap-1">
-                                {u.roles.map((role) => (
+                                {getSpecificDisplayRoles(u.roles).map((role) => (
                                   <Badge
                                     key={role}
                                     variant="outline"
@@ -1088,7 +1095,7 @@ export default function AdminPage() {
               <div className="rounded-xl bg-secondary/25 p-3.5 border border-border/60">
                 <span className="text-xs font-semibold text-muted-foreground block mb-2">{t.admin.colRoles}</span>
                 <div className="flex flex-wrap items-center gap-1.5">
-                  {selectedUser.roles.map((role) => (
+                  {getSpecificDisplayRoles(selectedUser.roles).map((role) => (
                     <Badge
                       key={role}
                       variant="outline"
