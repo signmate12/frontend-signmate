@@ -67,6 +67,9 @@ import {
   checkHealth,
   getActiveModel,
   predictMediaFile,
+  predictSentenceVideo,
+  getSignPhrases,
+  getSignClipUrl,
   getPredictionHistory,
   savePredictionHistory,
   deletePredictionHistory,
@@ -74,6 +77,8 @@ import {
   type ActiveModelInfo,
   type Prediction,
   type MediaPredictionResult,
+  type SentencePredictionResult,
+  type SignPhraseOption,
 } from "@/lib/api";
 import { PredictionEventGate } from "@/lib/recognition";
 import { CameraPredictor } from "@/components/camera-predictor";
@@ -246,8 +251,14 @@ export default function DashboardPage() {
   const [mediaPreviewUrl, setMediaPreviewUrl] = useState<string | null>(null);
   const [isAnalyzingMedia, setIsAnalyzingMedia] = useState(false);
   const [mediaResult, setMediaResult] = useState<MediaPredictionResult | null>(null);
+  const [mediaAnalysisMode, setMediaAnalysisMode] = useState<"sign" | "sentence">("sign");
+  const [sentenceResult, setSentenceResult] = useState<SentencePredictionResult | null>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
+
+  // Dynamic Sign Phrases from backend catalog
+  const [apiSignPhrases, setApiSignPhrases] = useState<SignPhraseOption[]>([]);
+  const [selectedPhraseClip, setSelectedPhraseClip] = useState<string | null>(null);
 
   // Vocabulary search
   const [vocabSearch, setVocabSearch] = useState("");
@@ -367,6 +378,22 @@ export default function DashboardPage() {
       };
       void fetchAdminUsers();
     }
+  }, [activeNavTab, token]);
+
+  // Load Reviewed Sign Phrases from backend when Vocabulary tab selected
+  useEffect(() => {
+    if (activeNavTab !== "vocabulary" || !token) return;
+    let mounted = true;
+    getSignPhrases(apiUrl, fetch, token)
+      .then((data) => {
+        if (mounted && Array.isArray(data)) {
+          setApiSignPhrases(data);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
   }, [activeNavTab, token]);
 
   const roles: string[] = useMemo(() => {
@@ -618,36 +645,70 @@ export default function DashboardPage() {
     if (!mediaFile) return;
     setIsAnalyzingMedia(true);
     setMediaResult(null);
+    setSentenceResult(null);
     try {
-      const res = await predictMediaFile(apiUrl, mediaFile, mediaFileType, fetch, token);
-      setMediaResult(res);
-      playAudioChime();
-      toast.success(language === "kh" ? "ការវិភាគបានជោគជ័យ!" : "Media analysis successful!");
+      if (mediaAnalysisMode === "sentence" && mediaFileType === "video") {
+        const res = await predictSentenceVideo(apiUrl, mediaFile, fetch, token);
+        setSentenceResult(res);
+        playAudioChime();
+        toast.success(language === "kh" ? "ការវិភាគប្រយោគបានជោគជ័យ!" : "Sentence video analysis successful!");
 
-      setHistory((prev) => [
-        {
-          id: `media-${Date.now()}`,
-          khmer: res.khmer_text || res.text,
-          english: res.text,
-          confidence: res.confidence,
-          mode: mediaFileType,
-          time: language === "kh" ? "ទើបតែឥឡូវ" : "Just now",
-        },
-        ...prev.slice(0, 19),
-      ]);
-
-      if (token) {
-        void savePredictionHistory(
-          apiUrl,
+        setHistory((prev) => [
           {
-            kind: "sign_result",
-            text: res.text,
-            khmer_text: res.khmer_text || null,
-            category: mediaFileType,
+            id: `sentence-${Date.now()}`,
+            khmer: res.khmer_text || res.text,
+            english: res.text,
             confidence: res.confidence,
+            mode: "video",
+            time: language === "kh" ? "ទើបតែឥឡូវ" : "Just now",
           },
-          token
-        ).catch(() => {});
+          ...prev.slice(0, 19),
+        ]);
+
+        if (token) {
+          void savePredictionHistory(
+            apiUrl,
+            {
+              kind: "sentence",
+              text: res.text,
+              khmer_text: res.khmer_text || null,
+              category: "video",
+              confidence: res.confidence,
+            },
+            token
+          ).catch(() => {});
+        }
+      } else {
+        const res = await predictMediaFile(apiUrl, mediaFile, mediaFileType, fetch, token);
+        setMediaResult(res);
+        playAudioChime();
+        toast.success(language === "kh" ? "ការវិភាគបានជោគជ័យ!" : "Media analysis successful!");
+
+        setHistory((prev) => [
+          {
+            id: `media-${Date.now()}`,
+            khmer: res.khmer_text || res.text,
+            english: res.text,
+            confidence: res.confidence,
+            mode: mediaFileType,
+            time: language === "kh" ? "ទើបតែឥឡូវ" : "Just now",
+          },
+          ...prev.slice(0, 19),
+        ]);
+
+        if (token) {
+          void savePredictionHistory(
+            apiUrl,
+            {
+              kind: "sign_result",
+              text: res.text,
+              khmer_text: res.khmer_text || null,
+              category: mediaFileType,
+              confidence: res.confidence,
+            },
+            token
+          ).catch(() => {});
+        }
       }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Media analysis failed";
@@ -2362,33 +2423,84 @@ export default function DashboardPage() {
                 onChange={(e) => handleMediaFileSelect(e, "video")}
               />
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div
-                  onClick={() => imageInputRef.current?.click()}
-                  className="p-6 rounded-2xl border-2 border-dashed border-slate-200 dark:border-slate-800 hover:border-cyan-500/50 hover:bg-cyan-500/5 dark:hover:bg-slate-900/50 transition-all cursor-pointer flex flex-col items-center justify-center text-center group"
+              {/* Mode Toggle: Single Sign vs Continuous Sentence */}
+              <div className="flex items-center gap-2 p-1 rounded-2xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 w-fit">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMediaAnalysisMode("sign");
+                    setSentenceResult(null);
+                  }}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                    mediaAnalysisMode === "sign"
+                      ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs"
+                      : "text-slate-500 hover:text-slate-900 dark:hover:text-white"
+                  }`}
                 >
-                  <div className="w-12 h-12 rounded-xl bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
-                    <ImageIcon className="w-6 h-6" />
-                  </div>
-                  <h4 className="text-sm font-bold text-slate-900 dark:text-white">
-                    {language === "kh" ? "បញ្ចូលរូបថតកាយវិការ" : "Upload Sign Image"}
-                  </h4>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">JPEG, PNG, or WebP photo of hand sign</p>
-                </div>
+                  {language === "kh" ? "កាយវិការទោល (Sign)" : "Single Sign (Image/Video)"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMediaAnalysisMode("sentence");
+                    setMediaResult(null);
+                  }}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                    mediaAnalysisMode === "sentence"
+                      ? "bg-purple-600 text-white shadow-xs"
+                      : "text-slate-500 hover:text-slate-900 dark:hover:text-white"
+                  }`}
+                >
+                  {language === "kh" ? "ប្រយោគបន្ត (Sentence Video)" : "Continuous Sentence Video"}
+                </button>
+              </div>
 
+              {mediaAnalysisMode === "sign" ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div
+                    onClick={() => imageInputRef.current?.click()}
+                    className="p-6 rounded-2xl border-2 border-dashed border-slate-200 dark:border-slate-800 hover:border-cyan-500/50 hover:bg-cyan-500/5 dark:hover:bg-slate-900/50 transition-all cursor-pointer flex flex-col items-center justify-center text-center group"
+                  >
+                    <div className="w-12 h-12 rounded-xl bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
+                      <ImageIcon className="w-6 h-6" />
+                    </div>
+                    <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                      {language === "kh" ? "បញ្ចូលរូបថតកាយវិការ" : "Upload Sign Image"}
+                    </h4>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">JPEG, PNG, or WebP photo of hand sign</p>
+                  </div>
+
+                  <div
+                    onClick={() => videoInputRef.current?.click()}
+                    className="p-6 rounded-2xl border-2 border-dashed border-slate-200 dark:border-slate-800 hover:border-purple-500/50 hover:bg-purple-500/5 dark:hover:bg-slate-900/50 transition-all cursor-pointer flex flex-col items-center justify-center text-center group"
+                  >
+                    <div className="w-12 h-12 rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
+                      <Video className="w-6 h-6" />
+                    </div>
+                    <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                      {language === "kh" ? "បញ្ចូលវីដេអូកាយវិការ" : "Upload Sign Video"}
+                    </h4>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">MP4 or WebM video clip up to 30 frames</p>
+                  </div>
+                </div>
+              ) : (
                 <div
                   onClick={() => videoInputRef.current?.click()}
-                  className="p-6 rounded-2xl border-2 border-dashed border-slate-200 dark:border-slate-800 hover:border-purple-500/50 hover:bg-purple-500/5 dark:hover:bg-slate-900/50 transition-all cursor-pointer flex flex-col items-center justify-center text-center group"
+                  className="p-8 rounded-2xl border-2 border-dashed border-purple-500/40 hover:border-purple-500 bg-purple-500/5 dark:bg-purple-950/20 hover:bg-purple-500/10 transition-all cursor-pointer flex flex-col items-center justify-center text-center group"
                 >
-                  <div className="w-12 h-12 rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
-                    <Video className="w-6 h-6" />
+                  <div className="w-14 h-14 rounded-2xl bg-purple-500/20 text-purple-400 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform shadow-md shadow-purple-500/20">
+                    <Video className="w-7 h-7" />
                   </div>
-                  <h4 className="text-sm font-bold text-slate-900 dark:text-white">
-                    {language === "kh" ? "បញ្ចូលវីដេអូកាយវិការ" : "Upload Sign Video"}
+                  <h4 className="text-base font-bold text-slate-900 dark:text-white">
+                    {language === "kh" ? "បញ្ចូលវីដេអូប្រយោគបន្ត (Sentence Video)" : "Upload Continuous Sentence Video"}
                   </h4>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">MP4 or WebM video clip up to 30 frames</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-md">
+                    {language === "kh"
+                      ? "វីដេអូកាយវិការបន្តគ្នាជាប្រយោគ MP4/WebM សម្រាប់ដំណើរការម៉ូដែល LSTM Sentence Recognizer"
+                      : "Continuous sign clip in MP4 or WebM format recognized via backend LSTM sentence endpoint (/api/v1/predictions/sentence)"}
+                  </p>
                 </div>
-              </div>
+              )}
 
               {mediaFile && (
                 <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4">
@@ -2401,7 +2513,7 @@ export default function DashboardPage() {
                     <div className="min-w-0">
                       <p className="text-xs font-bold text-slate-900 dark:text-white truncate">{mediaFile.name}</p>
                       <p className="text-[10px] text-slate-500 dark:text-slate-400 font-mono">
-                        {(mediaFile.size / 1024 / 1024).toFixed(2)} MB · {mediaFileType.toUpperCase()}
+                        {(mediaFile.size / 1024 / 1024).toFixed(2)} MB · {mediaFileType.toUpperCase()} · Mode: {mediaAnalysisMode.toUpperCase()}
                       </p>
                     </div>
                   </div>
@@ -2409,10 +2521,14 @@ export default function DashboardPage() {
                   <Button
                     onClick={handleAnalyzeMedia}
                     disabled={isAnalyzingMedia}
-                    className="rounded-xl text-xs bg-cyan-600 hover:bg-cyan-500 text-white font-semibold gap-1.5 cursor-pointer shadow-md shadow-cyan-600/20"
+                    className={`rounded-xl text-xs text-white font-semibold gap-1.5 cursor-pointer shadow-md ${
+                      mediaAnalysisMode === "sentence"
+                        ? "bg-purple-600 hover:bg-purple-500 shadow-purple-600/20"
+                        : "bg-cyan-600 hover:bg-cyan-500 shadow-cyan-600/20"
+                    }`}
                   >
                     {isAnalyzingMedia ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
-                    <span>{isAnalyzingMedia ? (language === "kh" ? "កំពុងវិភាគ..." : "Analyzing...") : (language === "kh" ? "វិភាគកាយវិការ" : "Analyze Sign")}</span>
+                    <span>{isAnalyzingMedia ? (language === "kh" ? "កំពុងវិភាគ..." : "Analyzing...") : (language === "kh" ? "វិភាគកាយវិការ" : "Analyze Media")}</span>
                   </Button>
                 </div>
               )}
@@ -2421,7 +2537,7 @@ export default function DashboardPage() {
                 <div className="p-5 rounded-2xl bg-gradient-to-r from-cyan-50 via-white to-slate-50 dark:from-cyan-950/40 dark:to-slate-900 border border-cyan-200 dark:border-cyan-500/30 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-xs">
                   <div>
                     <span className="text-[10px] uppercase font-bold text-cyan-700 dark:text-cyan-400">
-                      {language === "kh" ? "លទ្ធផលការវិភាគ" : "Analysis Result"}
+                      {language === "kh" ? "លទ្ធផលការវិភាគកាយវិការ" : "Sign Analysis Result"}
                     </span>
                     <h3 className="text-2xl font-extrabold text-slate-900 dark:text-white">{mediaResult.khmer_text || mediaResult.text}</h3>
                     <p className="text-xs text-cyan-700 dark:text-cyan-300 font-medium">{mediaResult.text}</p>
@@ -2437,6 +2553,32 @@ export default function DashboardPage() {
                   <Button
                     onClick={() => void handleSpeak(mediaResult.khmer_text || mediaResult.text, mediaResult.text, "khmer")}
                     className="rounded-xl text-xs bg-cyan-600 hover:bg-cyan-500 text-white gap-1.5 cursor-pointer font-semibold"
+                  >
+                    <Volume2 className="w-3.5 h-3.5" /> {language === "kh" ? "ចាក់សំឡេង" : "Speak"}
+                  </Button>
+                </div>
+              )}
+
+              {sentenceResult && (
+                <div className="p-5 rounded-2xl bg-gradient-to-r from-purple-50 via-white to-slate-50 dark:from-purple-950/40 dark:to-slate-900 border border-purple-200 dark:border-purple-500/30 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-xs">
+                  <div>
+                    <span className="text-[10px] uppercase font-bold text-purple-600 dark:text-purple-400">
+                      {language === "kh" ? "លទ្ធផលការវិភាគប្រយោគបន្ត (Sentence)" : "Continuous Sentence Result"}
+                    </span>
+                    <h3 className="text-2xl font-extrabold text-slate-900 dark:text-white">{sentenceResult.khmer_text || sentenceResult.text}</h3>
+                    <p className="text-xs text-purple-600 dark:text-purple-300 font-medium">{sentenceResult.text}</p>
+                    <div className="mt-1 flex items-center gap-2">
+                      <Badge variant="outline" className="text-[10px] border-purple-500/30 text-purple-600 dark:text-purple-400">
+                        {Math.round(sentenceResult.confidence * 100)}% Confidence
+                      </Badge>
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                        ({sentenceResult.processed_frames} video frames decoded)
+                      </span>
+                    </div>
+                  </div>
+                  <Button
+                    onClick={() => void handleSpeak(sentenceResult.khmer_text || sentenceResult.text, sentenceResult.text, "khmer")}
+                    className="rounded-xl text-xs bg-purple-600 hover:bg-purple-500 text-white gap-1.5 cursor-pointer font-semibold"
                   >
                     <Volume2 className="w-3.5 h-3.5" /> {language === "kh" ? "ចាក់សំឡេង" : "Speak"}
                   </Button>
@@ -2472,6 +2614,74 @@ export default function DashboardPage() {
                 ← {language === "kh" ? "ត្រឡប់ទៅទិដ្ឋភាពទូទៅ" : "Back to Overview"}
               </Button>
             </div>
+
+            {/* Modal video player for reviewed clips */}
+            {selectedPhraseClip && (
+              <div
+                className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
+                role="presentation"
+                onClick={() => setSelectedPhraseClip(null)}
+              >
+                <div
+                  className="w-full max-w-lg rounded-3xl bg-slate-950 border border-slate-800 p-5 space-y-4 shadow-2xl relative"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+                    <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                      <Video className="w-4 h-4 text-emerald-400" />
+                      <span>{language === "kh" ? "វីដេអូបង្ហាញកាយវិការភាសាសញ្ញា" : "Sign Demonstration Video"}</span>
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedPhraseClip(null)}
+                      className="text-slate-400 hover:text-white p-1 rounded-lg cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                  <video
+                    src={selectedPhraseClip.startsWith("http") ? selectedPhraseClip : `${apiUrl}${selectedPhraseClip}`}
+                    controls
+                    autoPlay
+                    playsInline
+                    className="w-full aspect-video rounded-2xl bg-black border border-slate-800"
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* Backend Catalog Phrases if present */}
+            {apiSignPhrases.length > 0 && (
+              <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-xs font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
+                    <Video className="w-4 h-4" />
+                    <span>{language === "kh" ? "វីដេអូកាយវិការដែលបានត្រួតពិនិត្យ (API Clips)" : "Verified Video Clips from Catalog"}</span>
+                  </h4>
+                  <Badge variant="outline" className="text-[10px] border-emerald-500/40 text-emerald-500">
+                    {apiSignPhrases.length} {language === "kh" ? "កាយវិការ" : "Phrases"}
+                  </Badge>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {apiSignPhrases.map((phrase) => (
+                    <div key={phrase.phrase_id} className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 shadow-xs">
+                      <div>
+                        <h5 className="text-sm font-bold text-slate-900 dark:text-white">{phrase.text_kh}</h5>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">{phrase.text_en}</p>
+                      </div>
+                      <Button
+                        size="sm"
+                        onClick={() => setSelectedPhraseClip(phrase.clip_url || getSignClipUrl(apiUrl, phrase.phrase_id))}
+                        className="h-8 rounded-lg text-xs bg-emerald-600 hover:bg-emerald-500 text-white gap-1 cursor-pointer"
+                      >
+                        <Video className="w-3.5 h-3.5" />
+                        <span>{language === "kh" ? "មើលវីដេអូ" : "Watch"}</span>
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <div className="flex flex-col sm:flex-row gap-3">
               <div className="relative flex-1">
