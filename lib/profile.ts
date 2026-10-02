@@ -59,6 +59,15 @@ async function readProfileResponse(response: Response): Promise<Profile> {
   return normalizeProfile(data);
 }
 
+export type UpdateProfileParams = {
+  displayName?: string;
+  phoneNumber?: string;
+  organization?: string;
+  preferredLanguage?: string;
+  username?: string;
+  image?: File;
+};
+
 export async function getMyProfile(baseUrl: string, accessToken: string, fetcher: Fetcher = fetch): Promise<Profile> {
   const response = await fetcher(profileUrl(baseUrl), {
     method: "GET",
@@ -71,13 +80,22 @@ export async function getMyProfile(baseUrl: string, accessToken: string, fetcher
 export async function updateMyProfile(
   baseUrl: string,
   accessToken: string,
-  displayName: string,
-  image?: File,
+  params: string | UpdateProfileParams,
+  legacyImage?: File,
   fetcher: Fetcher = fetch,
 ): Promise<Profile> {
   const body = new FormData();
-  body.set("display_name", displayName);
-  if (image) body.set("image", image);
+  if (typeof params === "string") {
+    body.set("display_name", params);
+    if (legacyImage) body.set("image", legacyImage);
+  } else {
+    if (params.displayName) body.set("display_name", params.displayName);
+    if (params.phoneNumber !== undefined) body.set("phone_number", params.phoneNumber);
+    if (params.organization !== undefined) body.set("organization", params.organization);
+    if (params.preferredLanguage !== undefined) body.set("preferred_language", params.preferredLanguage);
+    if (params.username !== undefined) body.set("username", params.username);
+    if (params.image) body.set("image", params.image);
+  }
 
   const response = await fetcher(profileUrl(baseUrl), {
     method: "PATCH",

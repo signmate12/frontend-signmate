@@ -43,6 +43,25 @@ describe("profile API", () => {
     expect((request.body as FormData).get("image")).toBe(image);
   });
 
+  it("updates phone number and organization with UpdateProfileParams", async () => {
+    const fetcher = vi.fn().mockResolvedValue(new Response(JSON.stringify(profile), { status: 200 }));
+
+    await expect(
+      updateMyProfile("http://localhost:8000", "access-token", {
+        displayName: "Ada Lovelace",
+        phoneNumber: "+855 12 345 678",
+        organization: "SignMate Lab",
+      }, undefined, fetcher)
+    ).resolves.toEqual(profile);
+
+    const [, request] = fetcher.mock.calls[0];
+    expect(request.body).toBeInstanceOf(FormData);
+    const body = request.body as FormData;
+    expect(body.get("display_name")).toBe("Ada Lovelace");
+    expect(body.get("phone_number")).toBe("+855 12 345 678");
+    expect(body.get("organization")).toBe("SignMate Lab");
+  });
+
   it("surfaces API error details", async () => {
     const fetcher = vi.fn().mockResolvedValue(new Response(JSON.stringify({ detail: "Profile update failed" }), { status: 422 }));
 
