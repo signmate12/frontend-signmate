@@ -221,10 +221,13 @@ export default function DashboardPage() {
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [isEditingProfile, setIsEditingProfile] = useState(false);
   const [draftDisplayName, setDraftDisplayName] = useState("");
+  const [draftUsername, setDraftUsername] = useState("");
   const [phoneNumber, setPhoneNumber] = useState("");
   const [draftPhoneNumber, setDraftPhoneNumber] = useState("");
   const [organization, setOrganization] = useState("");
   const [draftOrganization, setDraftOrganization] = useState("");
+  const [preferredLanguage, setPreferredLanguage] = useState("en-US");
+  const [draftPreferredLanguage, setDraftPreferredLanguage] = useState("en-US");
   const [copiedUsername, setCopiedUsername] = useState(false);
   const [selectedProfileImage, setSelectedProfileImage] = useState<File>();
   const [profileImagePreview, setProfileImagePreview] = useState<string>();
@@ -507,6 +510,9 @@ export default function DashboardPage() {
     if (pref?.organization) {
       setOrganization(pref.organization);
     }
+    if (pref?.preferredLanguage) {
+      setPreferredLanguage(pref.preferredLanguage);
+    }
 
     try {
       const saved = localStorage.getItem(`signmate_user_profile_meta_${accountSub}`);
@@ -514,6 +520,7 @@ export default function DashboardPage() {
         const parsed = JSON.parse(saved);
         if (!pref?.phoneNumber && parsed.phoneNumber) setPhoneNumber(parsed.phoneNumber);
         if (!pref?.organization && parsed.organization) setOrganization(parsed.organization);
+        if (!pref?.preferredLanguage && parsed.preferredLanguage) setPreferredLanguage(parsed.preferredLanguage);
       } else if (!pref?.phoneNumber && !pref?.organization) {
         const defaultOrg =
           primaryRole === "researcher"
@@ -788,6 +795,7 @@ export default function DashboardPage() {
 
   const beginProfileEdit = () => {
     setDraftDisplayName(displayName);
+    setDraftUsername(cleanHandle || username || "");
     setDraftPhoneNumber(phoneNumber || "+855 96 821 4590");
     setDraftOrganization(
       organization ||
@@ -797,6 +805,7 @@ export default function DashboardPage() {
           ? "SignMate Systems Administration"
           : "SignMate Citizen Community")
     );
+    setDraftPreferredLanguage(preferredLanguage || (language === "kh" ? "km-KH" : "en-US"));
     setSelectedProfileImage(undefined);
     setProfileImagePreview(undefined);
     setProfileFormError(null);
@@ -831,13 +840,24 @@ export default function DashboardPage() {
       setProfileFormError(language === "kh" ? "សូមបញ្ចូលឈ្មោះបង្ហាញ" : "Display name cannot be empty");
       return;
     }
+    const cleanDraftUsername = draftUsername.trim().replace(/^@/, "").toLowerCase();
+    if (cleanDraftUsername && !/^[a-z0-9][a-z0-9._-]{1,28}[a-z0-9]$/.test(cleanDraftUsername)) {
+      setProfileFormError(
+        language === "kh"
+          ? "ឈ្មោះគណនីត្រូវតែមានពី 3 ទៅ 30 តួអក្សរ (អក្សរតូច លេខ ចុច _ ឬ -)"
+          : "Username must be 3-30 lowercase characters (letters, numbers, periods, underscores, hyphens)"
+      );
+      return;
+    }
     setIsSavingProfile(true);
     setProfileFormError(null);
     try {
       await updateMyProfile(apiUrl, token, {
         displayName: trimmed,
+        username: cleanDraftUsername || undefined,
         phoneNumber: draftPhoneNumber.trim(),
         organization: draftOrganization.trim(),
+        preferredLanguage: draftPreferredLanguage,
         image: selectedProfileImage,
       });
       await refreshProfile();
@@ -848,11 +868,13 @@ export default function DashboardPage() {
             JSON.stringify({
               phoneNumber: draftPhoneNumber.trim(),
               organization: draftOrganization.trim(),
+              preferredLanguage: draftPreferredLanguage,
             })
           );
         }
         setPhoneNumber(draftPhoneNumber.trim());
         setOrganization(draftOrganization.trim());
+        setPreferredLanguage(draftPreferredLanguage);
       } catch {
         // Ignore local storage quota/security errors
       }
@@ -3427,6 +3449,24 @@ export default function DashboardPage() {
                 </div>
 
                 <div className="space-y-1.5">
+                  <label htmlFor="edit-username" className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center justify-between">
+                    <span>{language === "kh" ? "ឈ្មោះគណនី (Username)" : "Username"}</span>
+                    <span className="text-[10px] text-slate-400">3–30 chars (letters, numbers, ._-)</span>
+                  </label>
+                  <div className="relative">
+                    <span className="absolute left-3 top-2.5 text-xs font-bold text-slate-400">@</span>
+                    <Input
+                      id="edit-username"
+                      value={draftUsername}
+                      onChange={(e) => setDraftUsername(e.target.value.replace(/^@/, ""))}
+                      disabled={isSavingProfile}
+                      className="h-10 pl-7 rounded-xl bg-slate-50 dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white focus:border-emerald-500 font-mono text-xs"
+                      placeholder="novraksa204"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
                   <label htmlFor="edit-phone" className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center justify-between">
                     <span>{language === "kh" ? "លេខទូរស័ព្ទ" : "Phone Number"}</span>
                     <span className="text-[10px] text-slate-400">e.g. +855 96 821 4590</span>
@@ -3454,6 +3494,22 @@ export default function DashboardPage() {
                     className="h-10 rounded-xl bg-slate-50 dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white focus:border-emerald-500 text-xs"
                     placeholder="e.g. SignMate Research Lab · RUPP"
                   />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label htmlFor="edit-lang" className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                    {language === "kh" ? "ភាសាពេញចិត្ត" : "Preferred Language"}
+                  </label>
+                  <select
+                    id="edit-lang"
+                    value={draftPreferredLanguage}
+                    onChange={(e) => setDraftPreferredLanguage(e.target.value)}
+                    disabled={isSavingProfile}
+                    className="w-full h-10 px-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white text-xs focus:border-emerald-500 focus:outline-none"
+                  >
+                    <option value="en-US">English (United States)</option>
+                    <option value="km-KH">ភាសាខ្មែរ (Khmer)</option>
+                  </select>
                 </div>
 
                 <div className="space-y-2">
@@ -3606,7 +3662,9 @@ export default function DashboardPage() {
                       <span className="font-medium">{language === "kh" ? "ភាសាពេញចិត្ត" : "Preferred Language"}</span>
                     </div>
                     <span className="text-xs font-medium text-slate-800 dark:text-slate-200">
-                      {language === "kh" ? "ភាសាខ្មែរ (Khmer)" : "English (United States)"}
+                      {preferredLanguage === "km-KH"
+                        ? language === "kh" ? "ភាសាខ្មែរ (Khmer)" : "Khmer (Cambodia)"
+                        : language === "kh" ? "អង់គ្លេស (United States)" : "English (United States)"}
                     </span>
                   </div>
 
