@@ -1186,32 +1186,6 @@ export default function DashboardPage() {
           </button>
         </div>
       )}
-
-      {/* ── For Citizen Signer: Restricted Researcher Info ── */}
-      {!hasResearcherRole && !isAdmin && (
-        <div className="space-y-1">
-          <p className="text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 px-3.5 pb-1.5">
-            {language === "kh" ? "ឧបករណ៍កម្រិតខ្ពស់" : "Advanced"}
-          </p>
-
-          <button
-            type="button"
-            onClick={() => {
-              setIsRoleCapabilitiesModalOpen(true);
-              onSelect?.();
-            }}
-            className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-medium text-sm text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/50 transition-all duration-150 cursor-pointer"
-          >
-            <div className="flex items-center gap-3">
-              <FlaskConical className="w-4.5 h-4.5 text-teal-500 dark:text-teal-400" />
-              <span>{language === "kh" ? "បន្ទប់ស្រាវជ្រាវ AI" : "Researcher Lab"}</span>
-            </div>
-            <span className="text-xs text-slate-400 font-medium">
-              {language === "kh" ? "កម្រិតខ្ពស់" : "Restricted"}
-            </span>
-          </button>
-        </div>
-      )}
     </div>
   );
 
@@ -3732,6 +3706,53 @@ export default function DashboardPage() {
                     </span>
                   </div>
                 </div>
+
+                {/* ── Researcher Role Application for Users ── */}
+                {primaryRole === "user" && (
+                  <div className="p-3 rounded-2xl bg-teal-500/[0.06] border border-teal-500/25 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-7 h-7 rounded-lg bg-teal-500/15 text-teal-600 dark:text-teal-400 flex items-center justify-center">
+                        <FlaskConical className="w-3.5 h-3.5" />
+                      </div>
+                      <div>
+                        <p className="text-xs font-bold text-slate-900 dark:text-white">
+                          {language === "kh" ? "តួនាទីអ្នកស្រាវជ្រាវ (AI Researcher)" : "AI Researcher Role"}
+                        </p>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                          {(profile?.profilePreferences as Record<string, any> | undefined)?.researcher_application?.status === "PENDING"
+                            ? language === "kh"
+                              ? "ពាក្យស្នើសុំកំពុងត្រួតពិនិត្យ"
+                              : "Application pending admin review"
+                            : language === "kh"
+                            ? "ស្នើសុំសិទ្ធិចូលរួមស្រាវជ្រាវ & បង្កើតទិន្នន័យ"
+                            : "Apply for dataset creation & review tools"}
+                        </p>
+                      </div>
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setIsProfileModalOpen(false);
+                        setIsRoleCapabilitiesModalOpen(true);
+                      }}
+                      className="h-7 text-xs rounded-lg border-teal-500/30 text-teal-600 dark:text-teal-400 hover:bg-teal-500/10 cursor-pointer"
+                    >
+                      {(profile?.profilePreferences as Record<string, any> | undefined)?.researcher_application?.status === "PENDING" ? (
+                        <>
+                          <Clock className="w-3 h-3 mr-1 text-amber-500" />
+                          <span>{language === "kh" ? "មើលស្ថានភាព" : "View Status"}</span>
+                        </>
+                      ) : (
+                        <>
+                          <Sparkles className="w-3 h-3 mr-1 text-teal-500" />
+                          <span>{language === "kh" ? "ស្នើសុំសិទ្ធិ" : "Apply Now"}</span>
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                )}
 
                 {/* ── Theme & Appearance Preferences ── */}
                 <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800/80 flex items-center justify-between gap-3">

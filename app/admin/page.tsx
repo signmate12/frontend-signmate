@@ -28,6 +28,10 @@ import {
   Sliders,
   Award,
   Key,
+  UploadCloud,
+  FlaskConical,
+  FileArchive,
+  Clock,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -51,12 +55,16 @@ import {
   type AdminUser,
   type AdminUserPage,
   type ActiveModelInfo as ModelInfo,
+  type ModelVersionItem,
   getAdminUsers,
   getActiveModel,
   reloadActiveModel,
   toggleUserResearcherRole,
   toggleUserAccountStatus,
   sendUserEmailAction,
+  listModelVersions,
+  uploadModelVersion,
+  setActiveModelVersion,
 } from "@/lib/api";
 
 const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
@@ -108,6 +116,20 @@ export default function AdminPage() {
   const [modelLoading, setModelLoading] = useState(false);
   const [modelReloading, setModelReloading] = useState(false);
 
+  // Model Versions Repository state
+  const [modelVersions, setModelVersions] = useState<ModelVersionItem[]>([]);
+  const [modelVersionsLoading, setModelVersionsLoading] = useState(false);
+  const [activatingVersion, setActivatingVersion] = useState<string | null>(null);
+
+  // Model Upload Modal state
+  const [isUploadModelModalOpen, setIsUploadModelModalOpen] = useState(false);
+  const [uploadVersionName, setUploadVersionName] = useState("");
+  const [uploadModelFile, setUploadModelFile] = useState<File | null>(null);
+  const [uploadTestAccuracy, setUploadTestAccuracy] = useState("");
+  const [uploadActivateImmediately, setUploadActivateImmediately] = useState(true);
+  const [isUploadingModel, setIsUploadingModel] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+
   const roles = useMemo(() => {
     const collected = [
       ...(Array.isArray(profile?.roles) ? profile.roles : []),
@@ -152,6 +174,19 @@ export default function AdminPage() {
     }
   }, [token]);
 
+  const fetchModelVersions = useCallback(async () => {
+    if (!token) return;
+    setModelVersionsLoading(true);
+    try {
+      const list = await listModelVersions(apiUrl, token);
+      setModelVersions(list);
+    } catch (error) {
+      console.warn("Model versions fetch note:", error);
+    } finally {
+      setModelVersionsLoading(false);
+    }
+  }, [token]);
+
   const reloadModel = async () => {
     if (!token) return;
     setModelReloading(true);
@@ -166,32 +201,109 @@ export default function AdminPage() {
     }
   };
 
+  const handleActivateVersion = async (version: string) => {
+    if (!token) return;
+    setActivatingVersion(version);
+    try {
+      await setActiveModelVersion(apiUrl, token, version, true);
+      toast.success(
+        language === "kh"
+          ? `ម៉ូដែល ${version} ត្រូវបានកំណត់ជា Active និងផ្ទុកដោយជោគជ័យ!`
+          : `Model ${version} activated and hot-reloaded!`
+      );
+      await reloadModel();
+      await fetchModelVersions();
+      await fetchModelInfo();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to activate model");
+    } finally {
+      setActivatingVersion(null);
+    }
+  };
+
+  const handleUploadModel = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!token || !uploadModelFile) return;
+    const version = uploadVersionName.trim().toLowerCase();
+    if (!/^[a-z0-9][a-z0-9._-]{1,62}[a-z0-9]$/.test(version)) {
+      setUploadError(
+        language === "kh"
+          ? "ឈ្មោះ Version ត្រូវតែមាន 3 ទៅ 64 តួអក្សរតូច លេខ សញ្ញាចុច ឬសញ្ញាដក (ឧ. signmate-v2-khmer)"
+          : "Version name must be 3 to 64 lowercase letters, numbers, periods, or hyphens (e.g. signmate-v2-khmer)"
+      );
+      return;
+    }
+    setIsUploadingModel(true);
+    setUploadError(null);
+    try {
+      let metrics: Record<string, unknown> | undefined;
+      if (uploadTestAccuracy.trim()) {
+        const parsed = parseFloat(uploadTestAccuracy.replace("%", "").trim());
+        const acc = parsed > 1 ? parsed / 100 : parsed;
+        if (!isNaN(acc) && acc >= 0 && acc <= 1) {
+          metrics = { test_accuracy: acc };
+        }
+      }
+      const uploaded = await uploadModelVersion(apiUrl, token, version, uploadModelFile, metrics);
+      toast.success(
+        language === "kh"
+          ? `បានបង្ហោះម៉ូដែល ${uploaded.version} ដោយជោគជ័យ!`
+          : `Model ${uploaded.version} uploaded successfully!`
+      );
+
+      if (uploadActivateImmediately) {
+        try {
+          await setActiveModelVersion(apiUrl, token, version, true);
+          await reloadModel();
+          toast.success(
+            language === "kh"
+              ? `ម៉ូដែល ${version} ត្រូវបានកំណត់ជា Active ភ្លាមៗ!`
+              : `Model ${version} activated and hot-reloaded!`
+          );
+        } catch {
+          toast.warning("Model uploaded, but could not be activated immediately");
+        }
+      }
+
+      setIsUploadModelModalOpen(false);
+      setUploadVersionName("");
+      setUploadModelFile(null);
+      setUploadTestAccuracy("");
+      await fetchModelVersions();
+      await fetchModelInfo();
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : "Failed to upload model");
+    } finally {
+      setIsUploadingModel(false);
+    }
+  };
+
   useEffect(() => {
     if (isReady && isAuthenticated && isAdmin) {
       fetchUsers();
       fetchModelInfo();
+      fetchModelVersions();
     }
-  }, [isReady, isAuthenticated, isAdmin, fetchUsers, fetchModelInfo]);
+  }, [isReady, isAuthenticated, isAdmin, fetchUsers, fetchModelInfo, fetchModelVersions]);
 
   async function toggleResearcher(userId: string, enable: boolean) {
     if (!token) return;
     setActionLoading(userId);
     try {
-      await toggleUserResearcherRole(apiUrl, userId, enable, token);
+      const res = await toggleUserResearcherRole(apiUrl, userId, enable, token);
       toast.success(
-        enable ? "Researcher role granted" : "Researcher role revoked"
+        enable
+          ? (language === "kh" ? "បានផ្តល់សិទ្ធិអ្នកស្រាវជ្រាវជោគជ័យ!" : "Researcher role granted successfully!")
+          : (language === "kh" ? "បានដកសិទ្ធិអ្នកស្រាវជ្រាវជោគជ័យ!" : "Researcher role revoked successfully!")
       );
       if (selectedUser && selectedUser.id === userId) {
-        setSelectedUser({
-          ...selectedUser,
-          roles: enable
-            ? [...selectedUser.roles.filter((r) => r !== "researcher"), "researcher"]
-            : selectedUser.roles.filter((r) => r !== "researcher"),
-        });
+        setSelectedUser(res.user);
       }
       fetchUsers();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Action failed");
+      toast.error(
+        error instanceof Error ? error.message : "Failed to update researcher role"
+      );
     } finally {
       setActionLoading(null);
     }
@@ -537,7 +649,7 @@ export default function AdminPage() {
 
                             {/* Roles column */}
                             <td className="py-3.5 px-4">
-                              <div className="flex flex-wrap gap-1">
+                              <div className="flex flex-wrap items-center gap-1">
                                 {getSpecificDisplayRoles(u.roles).map((role) => (
                                   <Badge
                                     key={role}
@@ -553,6 +665,16 @@ export default function AdminPage() {
                                     {role}
                                   </Badge>
                                 ))}
+                                {u.researcherApplication?.status === "PENDING" && !u.roles.includes("researcher") && (
+                                  <Badge
+                                    variant="outline"
+                                    className="rounded-full text-[10px] px-2 py-0.5 border bg-teal-500/15 text-teal-600 dark:text-teal-400 border-teal-500/30 font-semibold flex items-center gap-1"
+                                    title={u.researcherApplication.organization ? `Org: ${u.researcherApplication.organization}` : "Researcher applicant"}
+                                  >
+                                    <FlaskConical className="w-2.5 h-2.5 text-teal-500" />
+                                    <span>{language === "kh" ? "សុំ Researcher" : "Applicant"}</span>
+                                  </Badge>
+                                )}
                               </div>
                             </td>
 
@@ -598,6 +720,20 @@ export default function AdminPage() {
                               onClick={(e) => e.stopPropagation()}
                             >
                               <div className="flex items-center justify-end gap-1.5">
+                                {u.researcherApplication?.status === "PENDING" && !u.roles.includes("researcher") && (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => toggleResearcher(u.id, true)}
+                                    disabled={actionLoading === u.id}
+                                    className="h-8 px-2.5 text-xs font-semibold border-teal-500/40 text-teal-600 dark:text-teal-400 hover:bg-teal-500/10 rounded-lg gap-1"
+                                    title="Approve researcher application"
+                                  >
+                                    {actionLoading === u.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <Check className="w-3 h-3" />}
+                                    <span>{language === "kh" ? "អនុម័ត" : "Approve"}</span>
+                                  </Button>
+                                )}
+
                                 <Button
                                   variant="ghost"
                                   size="sm"
@@ -622,7 +758,16 @@ export default function AdminPage() {
                                       )}
                                     </Button>
                                   </DropdownMenuTrigger>
-                                  <DropdownMenuContent align="end" className="w-48 bg-card/95 backdrop-blur-md border-border">
+                                  <DropdownMenuContent align="end" className="w-52 bg-card/95 backdrop-blur-md border-border">
+                                    {u.researcherApplication?.status === "PENDING" && !u.roles.includes("researcher") && (
+                                      <>
+                                        <DropdownMenuItem onClick={() => toggleResearcher(u.id, true)} className="text-teal-600 dark:text-teal-400 font-semibold">
+                                          <Check className="h-4 w-4 mr-2 text-teal-500" />
+                                          {language === "kh" ? "អនុម័តពាក្យសុំ Researcher" : "Approve Researcher App"}
+                                        </DropdownMenuItem>
+                                        <DropdownMenuSeparator />
+                                      </>
+                                    )}
                                     <DropdownMenuLabel className="text-xs text-muted-foreground font-semibold">
                                       {t.admin.role}
                                     </DropdownMenuLabel>
@@ -743,9 +888,18 @@ export default function AdminPage() {
 
                 <div className="flex flex-wrap items-center gap-3">
                   <Button
+                    onClick={() => setIsUploadModelModalOpen(true)}
+                    className="bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm hover:shadow transition-all gap-2 rounded-xl cursor-pointer"
+                  >
+                    <UploadCloud className="h-4 w-4" />
+                    <span>{language === "kh" ? "បង្ហោះម៉ូដែលថ្មី (.npz)" : "Upload Model (.npz)"}</span>
+                  </Button>
+
+                  <Button
                     onClick={reloadModel}
                     disabled={modelReloading}
-                    className="bg-primary text-primary-foreground shadow-sm hover:shadow transition-all gap-2 rounded-xl"
+                    variant="outline"
+                    className="border-primary/30 text-primary hover:bg-primary/10 shadow-sm hover:shadow transition-all gap-2 rounded-xl cursor-pointer"
                   >
                     {modelReloading ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
@@ -848,6 +1002,120 @@ export default function AdminPage() {
               </CardContent>
             </Card>
           </div>
+
+          {/* Model Versions Management Table */}
+          <Card className="bg-card/70 backdrop-blur-md border-border/80 rounded-2xl shadow-sm overflow-hidden">
+            <CardHeader className="p-5 border-b border-border/60 bg-secondary/20 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div>
+                <CardTitle className="text-base font-semibold flex items-center gap-2">
+                  <Cpu className="w-4 h-4 text-primary" />
+                  <span>{language === "kh" ? "ឃ្លាំងកំណែម៉ូដែល (Model Versions Repository)" : "Model Versions Repository"}</span>
+                </CardTitle>
+                <CardDescription className="text-xs">
+                  {language === "kh"
+                    ? "គ្រប់គ្រង និងផ្លាស់ប្តូរកំណែម៉ូដែលដែលកំពុងដំណើរការផ្ទាល់ក្នុងប្រព័ន្ធ (Zero-Downtime Hot-Reload)"
+                    : "Manage and switch active production models with zero-downtime hot-reloading"}
+                </CardDescription>
+              </div>
+
+              <Button
+                size="sm"
+                onClick={() => setIsUploadModelModalOpen(true)}
+                className="bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm gap-1.5 rounded-xl h-8 text-xs font-semibold cursor-pointer"
+              >
+                <UploadCloud className="h-3.5 w-3.5" />
+                <span>{language === "kh" ? "បង្ហោះម៉ូដែលថ្មី" : "Upload New Model"}</span>
+              </Button>
+            </CardHeader>
+            <CardContent className="p-0">
+              {modelVersionsLoading ? (
+                <div className="p-6 space-y-3">
+                  {Array.from({ length: 3 }).map((_, i) => (
+                    <Skeleton key={i} className="h-12 w-full rounded-xl" />
+                  ))}
+                </div>
+              ) : modelVersions.length === 0 ? (
+                <div className="p-8 text-center text-xs text-muted-foreground">
+                  <p>{language === "kh" ? "មិនទាន់មានកំណែម៉ូដែលបន្ថែមនៅឡើយទេ" : "No additional model versions registered"}</p>
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b border-border/60 text-left text-xs text-muted-foreground uppercase font-semibold bg-secondary/10">
+                        <th className="py-3 px-6">{language === "kh" ? "កំណែ (Version)" : "Version"}</th>
+                        <th className="py-3 px-4">{language === "kh" ? "ស្ថានភាព" : "Status"}</th>
+                        <th className="py-3 px-4">{language === "kh" ? "ប្រភព" : "Source"}</th>
+                        <th className="py-3 px-4">{language === "kh" ? "ចំនួនថ្នាក់" : "Classes"}</th>
+                        <th className="py-3 px-4">{language === "kh" ? "ភាពសុក្រឹត្យ" : "Accuracy"}</th>
+                        <th className="py-3 px-6 text-right">{language === "kh" ? "សកម្មភាព" : "Action"}</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border/40">
+                      {modelVersions.map((mv) => {
+                        const isActive = mv.status === "active" || mv.version === modelInfo?.model_version;
+                        const isActivating = activatingVersion === mv.version;
+
+                        return (
+                          <tr key={mv.version} className="hover:bg-secondary/30 transition-colors">
+                            <td className="py-3 px-6 font-mono font-bold text-foreground">
+                              <div className="flex items-center gap-2">
+                                <span>{mv.version}</span>
+                                {isActive && (
+                                  <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 text-[10px] font-semibold">
+                                    Active
+                                  </Badge>
+                                )}
+                              </div>
+                            </td>
+                            <td className="py-3 px-4 text-xs">
+                              <span
+                                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium border ${
+                                  isActive
+                                    ? "bg-emerald-500/10 text-emerald-500 border-emerald-500/20"
+                                    : "bg-slate-500/10 text-slate-500 border-slate-500/20"
+                                }`}
+                              >
+                                <span className={`h-1.5 w-1.5 rounded-full ${isActive ? "bg-emerald-500 animate-pulse" : "bg-slate-400"}`} />
+                                {isActive ? "Live" : "Inactive"}
+                              </span>
+                            </td>
+                            <td className="py-3 px-4 text-xs font-medium text-muted-foreground uppercase">
+                              {mv.source || "upload"}
+                            </td>
+                            <td className="py-3 px-4 text-xs font-mono text-foreground font-semibold">
+                              {mv.num_classes} {t.admin.classes}
+                            </td>
+                            <td className="py-3 px-4 text-xs font-mono text-foreground">
+                              {mv.test_accuracy != null ? `${(mv.test_accuracy * 100).toFixed(1)}%` : "—"}
+                            </td>
+                            <td className="py-3 px-6 text-right">
+                              {isActive ? (
+                                <Badge variant="outline" className="text-emerald-600 dark:text-emerald-400 border-emerald-500/30 text-xs gap-1 font-semibold">
+                                  <Check className="w-3 h-3" /> Current Active
+                                </Badge>
+                              ) : (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => handleActivateVersion(mv.version)}
+                                  disabled={isActivating || modelReloading}
+                                  className="h-7 text-xs rounded-lg border-primary/30 text-primary hover:bg-primary/10 font-semibold gap-1 cursor-pointer"
+                                >
+                                  {isActivating ? <Loader2 className="w-3 h-3 animate-spin" /> : <ToggleRight className="w-3.5 h-3.5" />}
+                                  <span>{language === "kh" ? "ដំណើរការ" : "Activate"}</span>
+                                </Button>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </CardContent>
+          </Card>
 
           {/* Dataset Class Distribution Matrix */}
           <Card className="bg-card/70 backdrop-blur-md border-border/80 rounded-2xl shadow-sm overflow-hidden">
@@ -1029,6 +1297,79 @@ export default function AdminPage() {
                 </div>
               </div>
 
+              {/* Researcher Role Application Card */}
+              {selectedUser.researcherApplication && (
+                <div className="rounded-xl bg-teal-500/[0.06] border border-teal-500/30 p-4 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <FlaskConical className="w-4 h-4 text-teal-500" />
+                      <span className="text-xs font-bold text-teal-700 dark:text-teal-300">
+                        {language === "kh" ? "ពាក្យស្នើសុំតួនាទីអ្នកស្រាវជ្រាវ (AI Researcher)" : "Researcher Role Application"}
+                      </span>
+                    </div>
+                    <Badge
+                      className={
+                        selectedUser.researcherApplication.status === "PENDING"
+                          ? "bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30 text-[10px] font-semibold"
+                          : selectedUser.researcherApplication.status === "APPROVED"
+                          ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 text-[10px] font-semibold"
+                          : "bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30 text-[10px] font-semibold"
+                      }
+                    >
+                      {selectedUser.researcherApplication.status}
+                    </Badge>
+                  </div>
+
+                  {selectedUser.researcherApplication.organization && (
+                    <div className="text-xs">
+                      <span className="text-muted-foreground font-medium">
+                        {language === "kh" ? "ស្ថាប័ន / អង្គភាព:" : "Institution / Affiliation:"}{" "}
+                      </span>
+                      <span className="font-semibold text-foreground">
+                        {selectedUser.researcherApplication.organization}
+                      </span>
+                    </div>
+                  )}
+
+                  {selectedUser.researcherApplication.reason && (
+                    <div className="text-xs space-y-1">
+                      <span className="text-muted-foreground font-medium">
+                        {language === "kh" ? "គោលបំណង & ការស្រាវជ្រាវ:" : "Motivation & Research Purpose:"}
+                      </span>
+                      <p className="p-2.5 rounded-lg bg-background/80 border border-border/60 text-foreground whitespace-pre-wrap font-sans text-xs">
+                        {selectedUser.researcherApplication.reason}
+                      </p>
+                    </div>
+                  )}
+
+                  {selectedUser.researcherApplication.applied_at && (
+                    <p className="text-[11px] text-muted-foreground flex items-center gap-1">
+                      <Clock className="w-3 h-3 text-muted-foreground" />
+                      <span>
+                        {language === "kh" ? "បានដាក់ពាក្យនៅ:" : "Applied on:"}{" "}
+                        {new Date(selectedUser.researcherApplication.applied_at).toLocaleString()}
+                      </span>
+                    </p>
+                  )}
+
+                  {selectedUser.researcherApplication.status === "PENDING" && !selectedUser.roles.includes("researcher") && (
+                    <Button
+                      size="sm"
+                      onClick={() => toggleResearcher(selectedUser.id, true)}
+                      disabled={actionLoading === selectedUser.id}
+                      className="w-full mt-2 bg-teal-600 hover:bg-teal-500 text-white font-semibold text-xs rounded-xl gap-1.5 shadow-sm"
+                    >
+                      {actionLoading === selectedUser.id ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Check className="w-3.5 h-3.5" />
+                      )}
+                      <span>{language === "kh" ? "អនុម័ត & ផ្តល់សិទ្ធិ Researcher" : "Approve & Grant Researcher Role"}</span>
+                    </Button>
+                  )}
+                </div>
+              )}
+
               {/* Actions Section */}
               <div className="space-y-2 pt-2 border-t border-border/60">
                 <span className="text-xs font-semibold text-muted-foreground block">{t.admin.colActions}</span>
@@ -1117,6 +1458,161 @@ export default function AdminPage() {
                 {t.admin.close}
               </Button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Upload Model Modal */}
+      {isUploadModelModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
+          onClick={() => !isUploadingModel && setIsUploadModelModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-lg rounded-2xl bg-card border border-border shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="p-6 border-b border-border/60 bg-gradient-to-b from-secondary/40 to-transparent flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                  <UploadCloud className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-bold text-foreground">
+                    {language === "kh" ? "បង្ហោះកំណែម៉ូដែលថ្មី (.npz)" : "Upload AI Model Version"}
+                  </h3>
+                  <p className="text-xs text-muted-foreground">
+                    {language === "kh"
+                      ? "បង្ហោះម៉ូដែល SignMate (.npz) ដែលមាន centroids និង labels"
+                      : "Upload a trained SignMate prototype centroids artifact (.npz)"}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => !isUploadingModel && setIsUploadModelModalOpen(false)}
+                className="rounded-full p-1.5 text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleUploadModel} className="p-6 space-y-4">
+              {/* Version Name */}
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-foreground block">
+                  {language === "kh" ? "ឈ្មោះកំណែ (Version Identifier) *" : "Model Version Identifier *"}
+                </label>
+                <Input
+                  placeholder="e.g. signmate-v2-khmer"
+                  value={uploadVersionName}
+                  onChange={(e) => setUploadVersionName(e.target.value)}
+                  disabled={isUploadingModel}
+                  required
+                  className="font-mono text-xs rounded-xl bg-background/50 border-border/80"
+                />
+                <p className="text-[11px] text-muted-foreground">
+                  3-64 characters using lowercase letters, numbers, periods, and hyphens.
+                </p>
+              </div>
+
+              {/* Model File Input */}
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-foreground block">
+                  {language === "kh" ? "ឯកសារម៉ូដែល (.npz) *" : "Model Artifact File (.npz) *"}
+                </label>
+                <Input
+                  type="file"
+                  accept=".npz"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0] || null;
+                    setUploadModelFile(file);
+                    if (file && !uploadVersionName) {
+                      const name = file.name.replace(/\.npz$/i, "").toLowerCase().replace(/[^a-z0-9._-]/g, "-");
+                      if (name.length >= 3) setUploadVersionName(name);
+                    }
+                  }}
+                  disabled={isUploadingModel}
+                  required
+                  className="text-xs rounded-xl bg-background/50 border-border/80 file:bg-emerald-600 file:hover:bg-emerald-500 file:text-white file:rounded-lg file:border-0 file:mr-3 file:px-3 file:py-1 file:font-semibold file:text-xs cursor-pointer"
+                />
+                {uploadModelFile && (
+                  <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium flex items-center gap-1">
+                    <CheckCircle2 className="w-3 h-3" />
+                    <span>Selected: {uploadModelFile.name} ({(uploadModelFile.size / 1024 / 1024).toFixed(2)} MB)</span>
+                  </p>
+                )}
+              </div>
+
+              {/* Test Accuracy */}
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-foreground block">
+                  {language === "kh" ? "ភាពសុក្រឹត្យតេស្ត (Test Accuracy - ស្រេចចិត្ត)" : "Test Accuracy (Optional)"}
+                </label>
+                <Input
+                  placeholder="e.g. 0.975 or 97.5%"
+                  value={uploadTestAccuracy}
+                  onChange={(e) => setUploadTestAccuracy(e.target.value)}
+                  disabled={isUploadingModel}
+                  className="font-mono text-xs rounded-xl bg-background/50 border-border/80"
+                />
+              </div>
+
+              {/* Activate Immediately Toggle */}
+              <div className="flex items-center gap-2 pt-1">
+                <input
+                  type="checkbox"
+                  id="activate-immediately"
+                  checked={uploadActivateImmediately}
+                  onChange={(e) => setUploadActivateImmediately(e.target.checked)}
+                  disabled={isUploadingModel}
+                  className="rounded border-border text-emerald-600 focus:ring-emerald-500 h-4 w-4 cursor-pointer"
+                />
+                <label htmlFor="activate-immediately" className="text-xs font-medium text-foreground cursor-pointer">
+                  {language === "kh"
+                    ? "កំណត់ជាម៉ូដែលសកម្ម (Active) ភ្លាមៗក្រោយការបង្ហោះ"
+                    : "Activate and hot-reload this model immediately after upload"}
+                </label>
+              </div>
+
+              {uploadError && (
+                <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs text-rose-600 dark:text-rose-400 flex items-center gap-2">
+                  <X className="w-4 h-4 shrink-0" />
+                  <span>{uploadError}</span>
+                </div>
+              )}
+
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-border/60">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setIsUploadModelModalOpen(false)}
+                  disabled={isUploadingModel}
+                  className="rounded-xl text-xs cursor-pointer"
+                >
+                  {language === "kh" ? "បោះបង់" : "Cancel"}
+                </Button>
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={isUploadingModel || !uploadModelFile}
+                  className="rounded-xl text-xs bg-emerald-600 hover:bg-emerald-500 text-white font-semibold gap-1.5 shadow-sm cursor-pointer"
+                >
+                  {isUploadingModel ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>{language === "kh" ? "កំពុងបង្ហោះ..." : "Uploading Model..."}</span>
+                    </>
+                  ) : (
+                    <>
+                      <UploadCloud className="w-3.5 h-3.5" />
+                      <span>{language === "kh" ? "បង្ហោះម៉ូដែល" : "Upload & Install"}</span>
+                    </>
+                  )}
+                </Button>
+              </div>
+            </form>
           </div>
         </div>
       )}

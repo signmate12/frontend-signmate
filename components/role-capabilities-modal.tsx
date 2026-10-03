@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import {
   Shield,
   ShieldCheck,
@@ -20,6 +20,12 @@ import {
   Check,
   ArrowRight,
   Hand,
+  Clock,
+  Send,
+  AlertCircle,
+  Building2,
+  Loader2,
+  CheckCircle2,
 } from "lucide-react";
 import {
   Dialog,
@@ -30,7 +36,14 @@ import {
 } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { useLanguage } from "@/components/language-provider";
+import { useAuth } from "@/app/auth-provider";
+import { submitResearcherApplication } from "@/lib/api";
+import { toast } from "sonner";
+
+const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
 interface RoleCapabilitiesModalProps {
   isOpen: boolean;
@@ -46,6 +59,17 @@ export function RoleCapabilitiesModal({
   onNavigateTab,
 }: RoleCapabilitiesModalProps) {
   const { language } = useLanguage();
+  const { token, profile, refreshProfile } = useAuth();
+
+  const [isApplying, setIsApplying] = useState(false);
+  const [organization, setOrganization] = useState("");
+  const [reason, setReason] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  const researcherApp = (profile?.profilePreferences as Record<string, any> | undefined)?.researcher_application;
+  const isPending = researcherApp?.status === "PENDING";
+  const isApproved = researcherApp?.status === "APPROVED";
 
   const normalizedRole = useMemo(() => {
     const r = currentRole.toLowerCase();
@@ -53,6 +77,44 @@ export function RoleCapabilitiesModal({
     if (r === "researcher") return "researcher";
     return "user";
   }, [currentRole]);
+
+  const handleApplySubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!token) {
+      toast.error("Please sign in to submit your application");
+      return;
+    }
+    const cleanReason = reason.trim();
+    if (cleanReason.length < 10) {
+      setFormError(
+        language === "kh"
+          ? "សូមបញ្ជាក់ពីគោលបំណង និងការស្រាវជ្រាវយ៉ាងតិច ១០ តួអក្សរ"
+          : "Please provide a research motivation statement of at least 10 characters"
+      );
+      return;
+    }
+    setIsSubmitting(true);
+    setFormError(null);
+    try {
+      await submitResearcherApplication(apiUrl, token, {
+        organization: organization.trim() || undefined,
+        reason: cleanReason,
+      });
+      await refreshProfile();
+      toast.success(
+        language === "kh"
+          ? "ពាក្យស្នើសុំតួនាទីអ្នកស្រាវជ្រាវត្រូវបានបញ្ជូនជោគជ័យ!"
+          : "Researcher role application submitted successfully!"
+      );
+      setIsApplying(false);
+      setOrganization("");
+      setReason("");
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : "Failed to submit application");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
@@ -234,24 +296,114 @@ export function RoleCapabilitiesModal({
               </div>
             </div>
 
-            <div className="pt-4 mt-3 border-t border-slate-100 dark:border-slate-800/80">
-              <Button
-                variant={normalizedRole === "researcher" ? "default" : "outline"}
-                size="sm"
-                onClick={() => {
-                  onNavigateTab?.("researcher");
-                  onClose();
-                }}
-                className={`w-full h-8 text-xs rounded-xl font-medium cursor-pointer ${
-                  normalizedRole === "researcher"
-                    ? "bg-teal-600 hover:bg-teal-500 text-white shadow-sm"
-                    : "border-teal-500/30 text-teal-600 dark:text-teal-400 hover:bg-teal-500/10"
-                }`}
-              >
-                <span>{language === "kh" ? "បើកបន្ទប់ស្រាវជ្រាវ" : "Open Researcher Lab"}</span>
-                <ArrowRight className="w-3.5 h-3.5 ml-1" />
-              </Button>
-            </div>
+            {normalizedRole === "researcher" || normalizedRole === "admin" ? (
+              <div className="pt-4 mt-3 border-t border-slate-100 dark:border-slate-800/80">
+                <Button
+                  variant="default"
+                  size="sm"
+                  onClick={() => {
+                    onNavigateTab?.("researcher");
+                    onClose();
+                  }}
+                  className="w-full h-8 text-xs rounded-xl font-medium cursor-pointer bg-teal-600 hover:bg-teal-500 text-white shadow-sm"
+                >
+                  <span>{language === "kh" ? "បើកបន្ទប់ស្រាវជ្រាវ" : "Open Researcher Lab"}</span>
+                  <ArrowRight className="w-3.5 h-3.5 ml-1" />
+                </Button>
+              </div>
+            ) : isPending ? (
+              <div className="pt-3 mt-3 border-t border-slate-100 dark:border-slate-800/80 space-y-2">
+                <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-300 space-y-1">
+                  <div className="flex items-center gap-1.5 font-semibold text-xs">
+                    <Clock className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                    <span>{language === "kh" ? "ពាក្យស្នើសុំកំពុងត្រួតពិនិត្យ" : "Application Pending Review"}</span>
+                  </div>
+                  <p className="text-[11px] text-slate-600 dark:text-slate-400">
+                    {language === "kh"
+                      ? "ពាក្យស្នើសុំរបស់អ្នកត្រូវបានបញ្ជូន។ អ្នកគ្រប់គ្រងប្រព័ន្ធនឹងត្រួតពិនិត្យក្នុងពេលឆាប់ៗនេះ។"
+                      : "Your application is currently being reviewed by a system administrator."}
+                  </p>
+                </div>
+              </div>
+            ) : isApplying ? (
+              <div className="pt-3 mt-3 border-t border-slate-100 dark:border-slate-800/80">
+                <form onSubmit={handleApplySubmit} className="space-y-2 text-xs">
+                  <div>
+                    <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                      {language === "kh" ? "ស្ថាប័ន / សាកលវិទ្យាល័យ (ស្រេចចិត្ត)" : "Institution / Affiliation (Optional)"}
+                    </label>
+                    <Input
+                      placeholder={language === "kh" ? "ឧ. សាកលវិទ្យាល័យភូមិន្ទភ្នំពេញ" : "e.g. Royal University of Phnom Penh"}
+                      value={organization}
+                      onChange={(e) => setOrganization(e.target.value)}
+                      disabled={isSubmitting}
+                      className="h-8 text-xs rounded-lg bg-slate-50 dark:bg-slate-900 border-slate-300 dark:border-slate-700"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+                      {language === "kh" ? "គោលបំណង & ការស្រាវជ្រាវ *" : "Research Motivation & Goals *"}
+                    </label>
+                    <Textarea
+                      placeholder={
+                        language === "kh"
+                          ? "សូមរៀបរាប់ពីគោលបំណងនៃការស្រាវជ្រាវ និងការប្រមូលទិន្នន័យកាយវិការ..."
+                          : "Describe your research purpose, dataset collection plans, or sign language study..."
+                      }
+                      value={reason}
+                      onChange={(e) => setReason(e.target.value)}
+                      rows={3}
+                      disabled={isSubmitting}
+                      className="text-xs rounded-lg bg-slate-50 dark:bg-slate-900 border-slate-300 dark:border-slate-700 resize-none"
+                    />
+                  </div>
+
+                  {formError && (
+                    <p className="text-[11px] text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 p-1.5 rounded-lg flex items-center gap-1 border border-rose-200 dark:border-rose-800">
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                      <span>{formError}</span>
+                    </p>
+                  )}
+
+                  <div className="flex items-center gap-2 pt-1">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setIsApplying(false);
+                        setFormError(null);
+                      }}
+                      disabled={isSubmitting}
+                      className="w-1/2 h-8 text-xs rounded-xl"
+                    >
+                      {language === "kh" ? "បោះបង់" : "Cancel"}
+                    </Button>
+                    <Button
+                      type="submit"
+                      size="sm"
+                      disabled={isSubmitting}
+                      className="w-1/2 h-8 text-xs rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-semibold gap-1"
+                    >
+                      {isSubmitting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
+                      <span>{language === "kh" ? "ផ្ញើពាក្យស្នើ" : "Submit"}</span>
+                    </Button>
+                  </div>
+                </form>
+              </div>
+            ) : (
+              <div className="pt-4 mt-3 border-t border-slate-100 dark:border-slate-800/80">
+                <Button
+                  variant="default"
+                  size="sm"
+                  onClick={() => setIsApplying(true)}
+                  className="w-full h-8 text-xs rounded-xl font-medium bg-teal-600 hover:bg-teal-500 text-white shadow-sm gap-1.5 cursor-pointer"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-teal-200" />
+                  <span>{language === "kh" ? "ស្នើសុំតួនាទីអ្នកស្រាវជ្រាវ" : "Apply for Researcher Role"}</span>
+                </Button>
+              </div>
+            )}
           </div>
 
           {/* ── ROLE 3: ADMINISTRATOR (ADMIN) ── */}

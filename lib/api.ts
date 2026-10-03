@@ -405,6 +405,14 @@ export async function reloadActiveModel(
   return payload.data;
 }
 
+export type ResearcherApplicationInfo = {
+  status: "PENDING" | "APPROVED" | "REVOKED";
+  organization?: string;
+  reason?: string;
+  applied_at?: string;
+  reviewed_at?: string;
+};
+
 export type AdminUser = {
   id: string;
   username: string | null;
@@ -415,8 +423,9 @@ export type AdminUser = {
   roles: string[];
   enabled: boolean;
   emailVerified: boolean;
-  accountStatus: "ACTIVE" | "DISABLED";
+  accountStatus: "ACTIVE" | "DISABLED" | "SUSPENDED";
   createdAt: string | null;
+  researcherApplication?: ResearcherApplicationInfo | null;
 };
 
 export type AdminUserPage = {
@@ -566,4 +575,147 @@ export async function sendUserEmailAction(
   }
 
   return payload.data ?? { userUuid: userId, actions: [action] };
+}
+
+export type ModelVersionItem = {
+  version: string;
+  status: "active" | "inactive";
+  source: string;
+  num_classes: number;
+  test_accuracy: number | null;
+};
+
+export async function listModelVersions(
+  baseUrl: string,
+  token?: string,
+  fetcher: Fetcher = fetch,
+): Promise<ModelVersionItem[]> {
+  const headers: HeadersInit = {};
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  const response = await fetcher(`${baseUrl.replace(/\/$/, "")}/api/v1/admin/models`, {
+    method: "GET",
+    headers,
+  });
+
+  const payload = (await response.json().catch(() => ({}))) as {
+    data?: ModelVersionItem[];
+    detail?: string;
+    message?: string;
+  };
+
+  if (!response.ok) {
+    throw new Error(payload.message || payload.detail || "Failed to list model versions");
+  }
+
+  return payload.data ?? [];
+}
+
+export async function uploadModelVersion(
+  baseUrl: string,
+  token: string,
+  version: string,
+  modelFile: File,
+  metrics?: Record<string, unknown>,
+  fetcher: Fetcher = fetch,
+): Promise<ModelVersionItem> {
+  const body = new FormData();
+  body.set("version", version);
+  body.set("model_file", modelFile);
+  if (metrics) {
+    body.set("metrics", JSON.stringify(metrics));
+  }
+
+  const response = await fetcher(`${baseUrl.replace(/\/$/, "")}/api/v1/admin/models/upload`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+    body,
+  });
+
+  const payload = (await response.json().catch(() => ({}))) as {
+    data?: ModelVersionItem;
+    detail?: string;
+    message?: string;
+  };
+
+  if (!response.ok) {
+    throw new Error(payload.message || payload.detail || "Failed to upload model version");
+  }
+
+  if (!payload.data) {
+    throw new Error("Invalid model upload response");
+  }
+
+  return payload.data;
+}
+
+export async function setActiveModelVersion(
+  baseUrl: string,
+  token: string,
+  version: string,
+  active: boolean = true,
+  fetcher: Fetcher = fetch,
+): Promise<ModelVersionItem> {
+  const response = await fetcher(
+    `${baseUrl.replace(/\/$/, "")}/api/v1/admin/models/${encodeURIComponent(version)}`,
+    {
+      method: "PATCH",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ active }),
+    },
+  );
+
+  const payload = (await response.json().catch(() => ({}))) as {
+    data?: ModelVersionItem;
+    detail?: string;
+    message?: string;
+  };
+
+  if (!response.ok) {
+    throw new Error(payload.message || payload.detail || "Failed to update model version status");
+  }
+
+  if (!payload.data) {
+    throw new Error("Invalid model version status response");
+  }
+
+  return payload.data;
+}
+
+export type ResearcherApplicationParams = {
+  organization?: string;
+  reason: string;
+};
+
+export async function submitResearcherApplication(
+  baseUrl: string,
+  token: string,
+  params: ResearcherApplicationParams,
+  fetcher: Fetcher = fetch,
+): Promise<ResearcherApplicationInfo> {
+  const response = await fetcher(`${baseUrl.replace(/\/$/, "")}/api/v1/me/apply-researcher`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(params),
+  });
+
+  const payload = (await response.json().catch(() => ({}))) as {
+    data?: ResearcherApplicationInfo;
+    detail?: string;
+    message?: string;
+  };
+
+  if (!response.ok) {
+    throw new Error(payload.message || payload.detail || "Failed to submit researcher application");
+  }
+
+  return payload.data ?? { status: "PENDING", ...params };
 }
