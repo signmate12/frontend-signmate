@@ -31,3 +31,14 @@ export function buildKeycloakAuthUrl(
 
   return url.toString();
 }
+
+export function buildReauthenticationRedirectUri(
+  origin: string,
+  pathname: string,
+  search = "",
+  hash = "",
+): string {
+  const loginUrl = new URL("/login", origin);
+  loginUrl.searchParams.set("redirect", `${pathname}${search}${hash}` || "/dashboard");
+  return loginUrl.toString();
+}

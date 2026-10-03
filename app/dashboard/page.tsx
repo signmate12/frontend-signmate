@@ -70,7 +70,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/app/auth-provider";
-import { updateMyProfile } from "@/lib/profile";
+import { ProfileApiError, updateMyProfile } from "@/lib/profile";
 import { speakTranslation, playAudioChime } from "@/lib/speech";
 import {
   checkHealth,
@@ -203,7 +203,7 @@ const KHMER_ESSENTIAL_SIGNS = [
 type DashboardTab = "dashboard" | "detection" | "media" | "vocabulary" | "researcher" | "admin";
 
 export default function DashboardPage() {
-  const { isReady, isAuthenticated, user, profile, profileLoading, refreshProfile, login, logout, token } = useAuth();
+  const { isReady, isAuthenticated, user, profile, refreshProfile, handleSessionExpired, login, logout, token } = useAuth();
   const { language, setLanguage, t } = useLanguage();
   const { theme, toggleTheme, setTheme } = useTheme();
 
@@ -881,6 +881,10 @@ export default function DashboardPage() {
       toast.success(language === "kh" ? "ព័ត៌មានគណនីត្រូវបានកែប្រែជោគជ័យ" : "Profile updated successfully");
       setIsEditingProfile(false);
     } catch (err: unknown) {
+      if (err instanceof ProfileApiError && err.status === 401) {
+        await handleSessionExpired();
+        return;
+      }
       const msg = err instanceof Error ? err.message : "Failed to update profile";
       setProfileFormError(msg);
     } finally {
@@ -914,7 +918,7 @@ export default function DashboardPage() {
     return Math.round((sum / history.length) * 100);
   }, [history]);
 
-  if (!isReady || profileLoading) {
+  if (!isReady) {
     return (
       <div className="min-h-screen bg-slate-50 dark:bg-[#060911] flex flex-col items-center justify-center p-4">
         <Loader2 className="w-8 h-8 text-emerald-500 dark:text-emerald-400 animate-spin mb-3" />

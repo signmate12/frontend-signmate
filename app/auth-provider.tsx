@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type {
   KeycloakInstance,
@@ -10,8 +10,8 @@ import type {
   KeycloakTokenParsed,
 } from "keycloak-js";
 
-import { getKeycloak, buildKeycloakAuthUrl } from "../lib/keycloak";
-import { getMyProfile, type Profile } from "../lib/profile";
+import { getKeycloak, buildKeycloakAuthUrl, buildReauthenticationRedirectUri } from "../lib/keycloak";
+import { getMyProfile, ProfileApiError, type Profile } from "../lib/profile";
 import { useTheme } from "@/components/theme-provider";
 import { useLanguage } from "@/components/language-provider";
 
@@ -26,6 +26,7 @@ type AuthContextValue = {
   profileLoading: boolean;
   profileError: string | null;
   refreshProfile: (profileOverride?: Profile) => Promise<Profile | null>;
+  handleSessionExpired: () => Promise<void>;
   login: (options?: KeycloakLoginOptions | unknown) => Promise<void>;
   register: (options?: KeycloakRegisterOptions | unknown) => Promise<void>;
   logout: (options?: KeycloakLogoutOptions | unknown) => Promise<void>;
@@ -45,6 +46,30 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
   const [profile, setProfile] = useState<Profile | null>(null);
   const [profileLoading, setProfileLoading] = useState(false);
   const [profileError, setProfileError] = useState<string | null>(null);
+  const sessionRecoveryStarted = useRef(false);
+
+  const handleSessionExpired = useCallback(async () => {
+    if (typeof window === "undefined" || sessionRecoveryStarted.current) return;
+    sessionRecoveryStarted.current = true;
+
+    const redirectUri = buildReauthenticationRedirectUri(
+      window.location.origin,
+      window.location.pathname,
+      window.location.search,
+      window.location.hash,
+    );
+    setIsAuthenticated(false);
+    setUser(null);
+    setToken(undefined);
+    setProfile(null);
+    setProfileError(null);
+
+    try {
+      await keycloak.logout({ redirectUri });
+    } catch {
+      window.location.assign(redirectUri);
+    }
+  }, [keycloak]);
 
   const refreshProfile = useCallback(async (profileOverride?: Profile) => {
     if (profileOverride) {
@@ -65,12 +90,56 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
       setProfile(nextProfile);
       return nextProfile;
     } catch (error) {
+      if (error instanceof ProfileApiError && error.status === 401) {
+        // Attempt a token refresh before concluding the session is dead
+        try {
+          const refreshed = await keycloak.updateToken(5);
+          if (refreshed && keycloak.token) {
+            const retryProfile = await getMyProfile(apiUrl, keycloak.token);
+            setProfile(retryProfile);
+            return retryProfile;
+          }
+        } catch {
+          await handleSessionExpired();
+          return null;
+        }
+      }
+
+      // If profile API fails for reasons other than confirmed expired session,
+      // construct a fallback profile from verified JWT claims to avoid infinite logout loops.
+      if (keycloak.tokenParsed) {
+        const p = keycloak.tokenParsed;
+        const fallbackRoles = [
+          ...((p.realm_access?.roles as string[]) || []),
+          ...((p.resource_access?.["signmate-web"]?.roles as string[]) || []),
+        ];
+        const primaryRole = fallbackRoles.includes("admin")
+          ? "admin"
+          : fallbackRoles.includes("researcher")
+          ? "researcher"
+          : "user";
+        const fallbackProfile: Profile = {
+          id: p.sub || "",
+          name: (p.name as string) || (p.preferred_username as string) || "User",
+          username: (p.preferred_username as string) || (p.sub as string) || "",
+          email: (p.email as string) || "",
+          roles: fallbackRoles,
+          emailVerified: Boolean(p.email_verified),
+          primaryRole,
+          accountStatus: "ACTIVE",
+          createdAt: null,
+          profilePreferences: {},
+        };
+        setProfile(fallbackProfile);
+        return fallbackProfile;
+      }
+
       setProfileError(error instanceof Error ? error.message : "Unable to load profile");
       return null;
     } finally {
       setProfileLoading(false);
     }
-  }, [keycloak]);
+  }, [handleSessionExpired, keycloak]);
 
   useEffect(() => {
     let active = true;
@@ -81,13 +150,16 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
     });
 
     initialization
-      .then(async (authenticated) => {
+      .then((authenticated) => {
         if (!active) return;
         setIsAuthenticated(authenticated);
         setUser(authenticated ? keycloak.tokenParsed ?? null : null);
         setToken(keycloak.token);
         if (authenticated) {
-          await refreshProfile();
+          // Authentication is complete once Keycloak validates the callback. Do not
+          // keep the application behind the profile API request; that request can
+          // finish in the background after the dashboard has rendered.
+          void refreshProfile();
           // Automatic post-login routing check:
           // If the page was loaded with OAuth callback artifacts (state/code/session_state)
           // while on public entry paths ("/" or "/login"), route immediately to the dashboard.
@@ -112,7 +184,9 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
 
     const refresh = window.setInterval(() => {
       if (keycloak.authenticated) {
-        keycloak.updateToken(30).then(() => setToken(keycloak.token)).catch(() => undefined);
+        keycloak.updateToken(30)
+          .then(() => setToken(keycloak.token))
+          .catch(() => void handleSessionExpired());
       }
     }, 10000);
 
@@ -120,7 +194,7 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
       active = false;
       window.clearInterval(refresh);
     };
-  }, [keycloak, refreshProfile, router]);
+  }, [handleSessionExpired, keycloak, refreshProfile, router]);
 
   let currentTheme = "dark";
   let currentLanguage = "en";
@@ -284,11 +358,12 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
     profileLoading,
     profileError,
     refreshProfile,
+    handleSessionExpired,
     token,
     login,
     register,
     logout,
-  }), [keycloak, isReady, isAuthenticated, user, profile, profileLoading, profileError, refreshProfile, token, login, register, logout]);
+  }), [keycloak, isReady, isAuthenticated, user, profile, profileLoading, profileError, refreshProfile, handleSessionExpired, token, login, register, logout]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

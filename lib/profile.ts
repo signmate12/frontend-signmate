@@ -25,6 +25,13 @@ type ProfileResponsePayload = ProfilePayload | { data?: ProfilePayload; detail?:
 
 type Fetcher = typeof fetch;
 
+export class ProfileApiError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+    this.name = "ProfileApiError";
+  }
+}
+
 function profileUrl(baseUrl: string) {
   return baseUrl.replace(/\/$/, "") + "/api/v1/me";
 }
@@ -48,10 +55,11 @@ function normalizeProfile(payload: ProfilePayload): Profile {
 async function readProfileResponse(response: Response): Promise<Profile> {
   const payload = (await response.json()) as ProfileResponsePayload;
   if (!response.ok) {
-    throw new Error(
+    throw new ProfileApiError(
       ("detail" in payload && payload.detail) ||
         ("message" in payload && payload.message) ||
         "Profile request failed",
+      response.status,
     );
   }
 
