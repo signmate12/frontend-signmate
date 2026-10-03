@@ -60,6 +60,7 @@ import { ScrollReveal } from "@/components/scroll-reveal";
 import { useAuth } from "@/app/auth-provider";
 import { VolumetricHologramHand } from "@/components/volumetric-hologram-hand";
 import { SignGlossaryExplorer } from "@/components/sign-glossary-explorer";
+import { AnimatedHeroTitle } from "@/components/animated-hero-title";
 
 export default function LandingPage() {
   const router = useRouter();
@@ -261,13 +262,11 @@ export default function LandingPage() {
               </div>
 
               {/* Heading */}
-              <h1 className="animate-slide-up-2 text-4xl sm:text-5xl md:text-6xl lg:text-5xl xl:text-6xl 2xl:text-7xl font-extrabold tracking-tight leading-[1.12] mb-5 text-foreground">
-                {t.hero.titlePart1}{" "}
-                <span className="relative inline-block bg-gradient-to-r from-emerald-600 via-emerald-400 to-emerald-600 dark:from-emerald-400 dark:via-emerald-200 dark:to-emerald-400 bg-clip-text text-transparent animate-shimmer">
-                  {t.hero.titleHighlight}
-                  <span className="absolute -bottom-1.5 left-0 right-0 h-1.5 bg-primary/30 rounded-full blur-[1px]" />
-                </span>
-              </h1>
+              <AnimatedHeroTitle
+                titlePart1={t.hero.titlePart1}
+                titleHighlight={t.hero.titleHighlight}
+                className="text-4xl sm:text-5xl md:text-6xl lg:text-5xl xl:text-6xl 2xl:text-7xl"
+              />
 
               {/* Subtitle */}
               <p className="animate-slide-up-3 text-base sm:text-lg xl:text-xl text-muted-foreground mb-8 leading-relaxed font-normal max-w-2xl">
