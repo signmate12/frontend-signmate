@@ -92,6 +92,7 @@ import {
 import { PredictionEventGate } from "@/lib/recognition";
 import { CameraPredictor } from "@/components/camera-predictor";
 import { VolumetricHologramHand } from "@/components/volumetric-hologram-hand";
+import { AuthRequiredSplitCard } from "@/components/auth-required-split-card";
 import { useLanguage } from "@/components/language-provider";
 import { useTheme } from "@/components/theme-provider";
 import { DatasetResearchWorkspace } from "@/components/dataset-research-workspace";
@@ -902,32 +903,11 @@ export default function DashboardPage() {
 
   if (!isAuthenticated) {
     return (
-      <div className="relative min-h-screen bg-slate-50 dark:bg-[#060911] text-slate-900 dark:text-slate-100 flex items-center justify-center overflow-hidden p-4">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,_var(--tw-gradient-stops))] from-emerald-500/10 via-transparent to-transparent pointer-events-none" />
-        <div className="relative z-10 w-full max-w-md animate-in fade-in duration-300">
-          <Card className="border border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-[#090d18]/90 text-slate-900 dark:text-white shadow-2xl rounded-3xl p-7 sm:p-9 backdrop-blur-xl">
-            <div className="w-14 h-14 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto mb-5 shadow-lg shadow-emerald-500/10">
-              <Shield className="w-7 h-7" />
-            </div>
-            <h2 className="text-2xl font-bold text-center mb-2">
-              {language === "kh" ? "សូមចូលគណនីដើម្បីបន្ត" : "Sign In Required"}
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 text-center mb-6 leading-relaxed">
-              {language === "kh"
-                ? "សូមចូលគណនីដើម្បីចូលមើលផ្ទាំងគ្រប់គ្រង និងការបកប្រែកាយវិការភាសាផ្ទាល់ខ្លួន។"
-                : "Please sign in to access your personal SignMate recognition studio, practice lab, and history."}
-            </p>
-            <div className="flex flex-col gap-2.5">
-              <Button onClick={() => login()} className="w-full h-11 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-semibold text-white shadow-lg shadow-emerald-600/25 cursor-pointer">
-                {language === "kh" ? "ចូលគណនីជាមួយ Keycloak" : "Sign In with Keycloak"}
-              </Button>
-              <Button asChild variant="outline" className="w-full h-11 rounded-xl border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">
-                <Link href="/">{language === "kh" ? "ត្រឡប់ទៅទំព័រដើម" : "Back to Website"}</Link>
-              </Button>
-            </div>
-          </Card>
-        </div>
-      </div>
+      <AuthRequiredSplitCard
+        onLogin={() => login()}
+        language={language}
+        backHref="/"
+      />
     );
   }
 
