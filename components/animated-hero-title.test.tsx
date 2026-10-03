@@ -12,9 +12,12 @@ describe("AnimatedHeroTitle", () => {
       />
     );
 
-    // Verify words exist
+    // Verify tokens exist and hyphen-aware breaking is supported
     expect(html).toContain("Direct");
-    expect(html).toContain("person-to-person");
+    expect(html).toContain("person-");
+    expect(html).toContain("to-");
+    expect(html).toContain("person");
+    expect(html).toContain("<wbr/>");
     expect(html).toContain("connection.");
 
     // Verify animation classes are present
@@ -25,6 +28,8 @@ describe("AnimatedHeroTitle", () => {
     // Verify staggered delays
     expect(html).toContain("animation-delay:0ms");
     expect(html).toContain("animation-delay:90ms");
+    expect(html).toContain("animation-delay:180ms");
+    expect(html).toContain("animation-delay:270ms");
   });
 
   it("handles Khmer text with staggered reveal", () => {
