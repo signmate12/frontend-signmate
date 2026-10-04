@@ -68,30 +68,30 @@ export function DatasetAdminReviews({ token }: { token: string | undefined }) {
   };
 
   return (
-    <Card className="rounded-2xl border-amber-500/20">
-      <CardHeader className="flex flex-row items-center justify-between space-y-0">
-        <CardTitle className="flex items-center gap-2 text-base"><ClipboardCheck className="h-4 w-4 text-amber-500" />{copy.adminQueue}</CardTitle>
-        <Button variant="ghost" size="sm" onClick={() => void load()} aria-label={copy.refreshing}><RefreshCw className="h-4 w-4" /></Button>
+    <Card className="rounded-3xl border-amber-500/20 shadow-xs">
+      <CardHeader className="flex flex-row items-center justify-between space-y-0 p-6 pb-4">
+        <CardTitle className="flex items-center gap-2.5 text-xl sm:text-2xl font-bold"><ClipboardCheck className="h-6 w-6 text-amber-500" />{copy.adminQueue}</CardTitle>
+        <Button variant="ghost" size="sm" onClick={() => void load()} aria-label={copy.refreshing} className="h-10 w-10 rounded-full cursor-pointer"><RefreshCw className="h-5 w-5" /></Button>
       </CardHeader>
-      <CardContent className="space-y-4">
-        {loading && <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />{copy.loading}</p>}
-        {error && <p role="alert" className="rounded-lg bg-destructive/5 p-3 text-sm text-destructive">{error}</p>}
-        {notice && <p role="status" className="rounded-lg bg-primary/5 p-3 text-sm">{notice}</p>}
-        {!loading && !error && items.length === 0 && <p className="text-sm text-muted-foreground">{copy.noFinalReview}</p>}
+      <CardContent className="space-y-5 p-6 pt-0">
+        {loading && <p className="flex items-center gap-2 text-base text-muted-foreground font-medium"><Loader2 className="h-5 w-5 animate-spin" />{copy.loading}</p>}
+        {error && <p role="alert" className="rounded-xl bg-destructive/10 p-4 text-base font-semibold text-destructive">{error}</p>}
+        {notice && <p role="status" className="rounded-xl bg-primary/10 p-4 text-base font-semibold">{notice}</p>}
+        {!loading && !error && items.length === 0 && <p className="text-base text-muted-foreground py-6 text-center">{copy.noFinalReview}</p>}
         {items.map((item) => (
-          <article key={item.id} className="space-y-3 rounded-xl border p-4">
+          <article key={item.id} className="space-y-4 rounded-2xl border p-5 sm:p-6 bg-slate-50/50 dark:bg-slate-900/40">
             <div className="flex flex-wrap items-start justify-between gap-3">
-              <div><h3 className="font-semibold">{item.title}</h3><p className="mt-1 text-xs text-muted-foreground">{item.sample_count} {copy.samples}</p></div>
-              <Badge variant="outline">{copy.reviewDecision}</Badge>
+              <div><h3 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white">{item.title}</h3><p className="mt-1 text-sm sm:text-base text-muted-foreground font-medium">{item.sample_count} {copy.samples}</p></div>
+              <Badge variant="outline" className="text-sm font-bold px-3 py-1">{copy.reviewDecision}</Badge>
             </div>
-            <p className="text-xs text-muted-foreground">{copy.ownerLabel}: <span className="font-mono">{item.owner_user_id}</span></p>
-            {audits[item.id] && <div className="rounded-lg bg-muted/60 p-3 text-sm"><p className="font-medium">{copy.auditReviewer}: {audits[item.id].reviewer_name || "—"}</p><p className="mt-1">{audits[item.id].recommendation}</p><p className="mt-1 text-muted-foreground">{audits[item.id].feedback}</p></div>}
-            {!audits[item.id] && <p className="flex items-center gap-2 text-xs text-muted-foreground"><ShieldAlert className="h-4 w-4" />{copy.anonymous}</p>}
-            <label className="block text-sm">{copy.reviewReason}<textarea value={reasons[item.id] || ""} onChange={(event) => setReasons((current) => ({ ...current, [item.id]: event.target.value }))} rows={2} maxLength={4000} className="mt-1 w-full rounded-xl border bg-background p-3 text-sm" /></label>
-            <div className="flex flex-wrap gap-2">
-              <Button size="sm" disabled={busyId === item.id} onClick={() => void decide(item, "approve")}>{busyId === item.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}{copy.finalApprove}</Button>
-              <Button size="sm" variant="outline" disabled={busyId === item.id || !reasons[item.id]?.trim()} onClick={() => void decide(item, "request_changes")}>{copy.requestChanges}</Button>
-              <Button size="sm" variant="destructive" disabled={busyId === item.id || !reasons[item.id]?.trim()} onClick={() => void decide(item, "reject")}>{copy.reject}</Button>
+            <p className="text-sm text-muted-foreground font-medium">{copy.ownerLabel}: <span className="font-mono font-semibold">{item.owner_user_id}</span></p>
+            {audits[item.id] && <div className="rounded-xl bg-muted/60 p-4 text-base space-y-1.5"><p className="font-bold">{copy.auditReviewer}: {audits[item.id].reviewer_name || "—"}</p><p className="font-medium">{audits[item.id].recommendation}</p><p className="text-muted-foreground">{audits[item.id].feedback}</p></div>}
+            {!audits[item.id] && <p className="flex items-center gap-2 text-sm text-muted-foreground font-medium"><ShieldAlert className="h-4.5 w-4.5" />{copy.anonymous}</p>}
+            <label className="block text-base font-bold space-y-1.5">{copy.reviewReason}<textarea value={reasons[item.id] || ""} onChange={(event) => setReasons((current) => ({ ...current, [item.id]: event.target.value }))} rows={2} maxLength={4000} className="w-full rounded-xl border bg-background p-3.5 text-base font-normal mt-1" /></label>
+            <div className="flex flex-wrap gap-3 pt-1">
+              <Button size="sm" disabled={busyId === item.id} onClick={() => void decide(item, "approve")} className="h-11 px-5 text-sm sm:text-base font-bold rounded-xl cursor-pointer">{busyId === item.id ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}{copy.finalApprove}</Button>
+              <Button size="sm" variant="outline" disabled={busyId === item.id || !reasons[item.id]?.trim()} onClick={() => void decide(item, "request_changes")} className="h-11 px-5 text-sm sm:text-base font-bold rounded-xl cursor-pointer">{copy.requestChanges}</Button>
+              <Button size="sm" variant="destructive" disabled={busyId === item.id || !reasons[item.id]?.trim()} onClick={() => void decide(item, "reject")} className="h-11 px-5 text-sm sm:text-base font-bold rounded-xl cursor-pointer">{copy.reject}</Button>
             </div>
           </article>
         ))}

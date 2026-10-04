@@ -443,13 +443,13 @@ export function AdminPortalSuite({
       {/* ══════════════════════════════════════════════════════════════
           A. ADMIN HERO & SEGMENTED NAVIGATION BAR
           ══════════════════════════════════════════════════════════════ */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5 border-b border-slate-200 dark:border-slate-800 pb-6">
         <div>
-          <h2 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white flex items-center gap-3">
-            <Shield className="w-7 h-7 text-teal-600 dark:text-teal-400" />
+          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black text-slate-900 dark:text-white flex items-center gap-3.5">
+            <Shield className="w-8 h-8 sm:w-10 sm:h-10 text-teal-600 dark:text-teal-400" />
             <span>{language === "kh" ? "ផ្ទាំងគ្រប់គ្រងរដ្ឋបាល" : "System Administration Suite"}</span>
           </h2>
-          <p className="text-sm sm:text-base text-slate-500 dark:text-slate-400 mt-1">
+          <p className="text-base sm:text-lg text-slate-600 dark:text-slate-300 font-medium mt-1.5 leading-relaxed">
             {language === "kh"
               ? "គ្រប់គ្រងអ្នកប្រើប្រាស់ ឃ្លាំងម៉ូដែល AI ការបង្វឹកពីសំណុំទិន្នន័យ និងសិទ្ធិប្រព័ន្ធ"
               : "User governance, AI model versioning, dataset-driven training pipeline, and role authorization."}
@@ -457,19 +457,19 @@ export function AdminPortalSuite({
         </div>
 
         {/* Tab Buttons */}
-        <div className="flex items-center gap-2 p-1.5 rounded-2xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800/80 self-start sm:self-auto">
+        <div className="flex items-center gap-2 p-2 rounded-2xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800/80 self-start sm:self-auto shadow-xs">
           <button
             type="button"
             onClick={() => setActiveTab("users")}
-            className={`flex items-center gap-2.5 px-4 py-2 rounded-xl text-sm font-bold transition-all cursor-pointer ${
+            className={`flex items-center gap-3 px-5 py-2.5 rounded-xl text-base font-bold transition-all cursor-pointer ${
               activeTab === "users"
                 ? "bg-white dark:bg-slate-800 text-teal-700 dark:text-teal-300 shadow-xs border border-slate-200/60 dark:border-slate-700/60"
                 : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
             }`}
           >
-            <Users className="w-4 h-4" />
+            <Users className="w-5 h-5" />
             <span>{language === "kh" ? "អ្នកប្រើប្រាស់" : "Users & Roles"}</span>
-            <span className="text-xs px-2 py-0.5 rounded-full bg-slate-200/60 dark:bg-slate-700 font-mono font-semibold">
+            <span className="text-sm px-2.5 py-0.5 rounded-full bg-slate-200/60 dark:bg-slate-700 font-mono font-bold">
               {total}
             </span>
           </button>
@@ -477,13 +477,13 @@ export function AdminPortalSuite({
           <button
             type="button"
             onClick={() => setActiveTab("models")}
-            className={`flex items-center gap-2.5 px-4 py-2 rounded-xl text-sm font-bold transition-all cursor-pointer ${
+            className={`flex items-center gap-3 px-5 py-2.5 rounded-xl text-base font-bold transition-all cursor-pointer ${
               activeTab === "models"
                 ? "bg-white dark:bg-slate-800 text-teal-700 dark:text-teal-300 shadow-xs border border-slate-200/60 dark:border-slate-700/60"
                 : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
             }`}
           >
-            <Cpu className="w-4 h-4" />
+            <Cpu className="w-5 h-5" />
             <span>{language === "kh" ? "ឃ្លាំងម៉ូដែល" : "Models & Deploy"}</span>
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
           </button>
@@ -491,13 +491,13 @@ export function AdminPortalSuite({
           <button
             type="button"
             onClick={() => setActiveTab("training")}
-            className={`flex items-center gap-2.5 px-4 py-2 rounded-xl text-sm font-bold transition-all cursor-pointer ${
+            className={`flex items-center gap-3 px-5 py-2.5 rounded-xl text-base font-bold transition-all cursor-pointer ${
               activeTab === "training"
                 ? "bg-white dark:bg-slate-800 text-teal-700 dark:text-teal-300 shadow-xs border border-slate-200/60 dark:border-slate-700/60"
                 : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
             }`}
           >
-            <Zap className="w-4 h-4 text-amber-500" />
+            <Zap className="w-5 h-5 text-amber-500" />
             <span>{language === "kh" ? "ការបង្វឹកម៉ូដែល" : "Dataset Training"}</span>
             {trainingJobs.some((j) => j.state === "running") && (
               <span className="w-2.5 h-2.5 rounded-full bg-blue-500 animate-ping" />
@@ -510,12 +510,12 @@ export function AdminPortalSuite({
           TAB 1: USER ACCOUNTS & ROLES GOVERNANCE
           ══════════════════════════════════════════════════════════════ */}
       {activeTab === "users" && (
-        <div className="space-y-5 animate-in fade-in duration-200">
+        <div className="space-y-6 animate-in fade-in duration-200">
           {/* Search & Filter Bar */}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3.5 p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#080d1a] border border-slate-200 dark:border-slate-800/80 shadow-xs">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 p-5 sm:p-6 rounded-3xl bg-white dark:bg-[#080d1a] border border-slate-200 dark:border-slate-800/80 shadow-xs">
             {/* Search Input */}
-            <div className="relative flex-1 max-w-md">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+            <div className="relative flex-1 max-w-lg">
+              <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
               <input
                 type="text"
                 value={search}
@@ -524,12 +524,12 @@ export function AdminPortalSuite({
                   setPage(1);
                 }}
                 placeholder={language === "kh" ? "ស្វែងរកតាមឈ្មោះ ឬអ៊ីមែល..." : "Search users by name, username, or email..."}
-                className="w-full pl-10 pr-4 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+                className="w-full pl-12 pr-5 py-3.5 rounded-2xl text-base bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
               />
             </div>
 
             {/* Role Filter Pills */}
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2.5">
               {[
                 { label: language === "kh" ? "ទាំងអស់" : "All Roles", value: null },
                 { label: "Admins", value: "admin" },
@@ -543,9 +543,9 @@ export function AdminPortalSuite({
                     setRoleFilter(pill.value);
                     setPage(1);
                   }}
-                  className={`px-3.5 py-2 rounded-xl text-sm font-semibold transition-all cursor-pointer ${
+                  className={`px-4.5 py-2.5 rounded-xl text-base font-semibold transition-all cursor-pointer ${
                     roleFilter === pill.value
-                      ? "bg-teal-600 text-white shadow-xs"
+                      ? "bg-teal-600 text-white shadow-xs font-bold"
                       : "bg-slate-100 dark:bg-slate-800/80 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
                   }`}
                 >
@@ -558,9 +558,9 @@ export function AdminPortalSuite({
                 size="sm"
                 onClick={fetchUsers}
                 disabled={loadingUsers}
-                className="h-10 px-3 rounded-xl text-sm border-slate-200 dark:border-slate-800 text-slate-500 hover:text-slate-900 dark:hover:text-white cursor-pointer ml-1"
+                className="h-11 px-4 rounded-xl text-base border-slate-200 dark:border-slate-800 text-slate-500 hover:text-slate-900 dark:hover:text-white cursor-pointer ml-1"
               >
-                <RefreshCw className={`w-4 h-4 ${loadingUsers ? "animate-spin" : ""}`} />
+                <RefreshCw className={`w-5 h-5 ${loadingUsers ? "animate-spin" : ""}`} />
               </Button>
             </div>
           </div>
@@ -568,28 +568,28 @@ export function AdminPortalSuite({
           {/* Users Table Card */}
           <div className="rounded-3xl bg-white dark:bg-[#080d1a] border border-slate-200 dark:border-slate-800/80 shadow-xs overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
+              <table className="w-full text-left text-base">
                 <thead>
-                  <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40 text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider text-xs">
-                    <th className="py-3.5 px-5">{language === "kh" ? "អ្នកប្រើប្រាស់" : "User Account"}</th>
-                    <th className="py-3.5 px-4">{language === "kh" ? "តួនាទី" : "Assigned Role"}</th>
-                    <th className="py-3.5 px-4">{language === "kh" ? "ស្ថានភាព" : "Status"}</th>
-                    <th className="py-3.5 px-4">{language === "kh" ? "ផ្ទៀងផ្ទាត់" : "Email Verified"}</th>
-                    <th className="py-3.5 px-5 text-right">{language === "kh" ? "សកម្មភាព" : "Actions"}</th>
+                  <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40 text-slate-600 dark:text-slate-300 font-bold uppercase tracking-wider text-sm">
+                    <th className="py-4 px-6">{language === "kh" ? "អ្នកប្រើប្រាស់" : "User Account"}</th>
+                    <th className="py-4 px-5">{language === "kh" ? "តួនាទី" : "Assigned Role"}</th>
+                    <th className="py-4 px-5">{language === "kh" ? "ស្ថានភាព" : "Status"}</th>
+                    <th className="py-4 px-5">{language === "kh" ? "ផ្ទៀងផ្ទាត់" : "Email Verified"}</th>
+                    <th className="py-4 px-6 text-right">{language === "kh" ? "សកម្មភាព" : "Actions"}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
                   {loadingUsers ? (
                     Array.from({ length: 5 }).map((_, i) => (
                       <tr key={i} className="animate-pulse">
-                        <td className="py-4 px-5" colSpan={5}>
-                          <div className="h-10 bg-slate-100 dark:bg-slate-900 rounded-xl" />
+                        <td className="py-5 px-6" colSpan={5}>
+                          <div className="h-12 bg-slate-100 dark:bg-slate-900 rounded-xl" />
                         </td>
                       </tr>
                     ))
                   ) : users.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="py-12 text-center text-slate-400 text-sm">
+                      <td colSpan={5} className="py-14 text-center text-slate-400 text-base">
                         {fetchError || (language === "kh" ? "រកមិនឃើញគណនីអ្នកប្រើប្រាស់ទេ" : "No user accounts found")}
                       </td>
                     </tr>
@@ -604,21 +604,21 @@ export function AdminPortalSuite({
                           className="hover:bg-slate-50/80 dark:hover:bg-slate-900/40 transition-colors"
                         >
                           {/* User Column */}
-                          <td className="py-4 px-5">
-                            <div className="flex items-center gap-3.5">
-                              <div className="w-10 h-10 rounded-xl bg-teal-500/10 text-teal-700 dark:text-teal-300 font-bold text-sm flex items-center justify-center shrink-0 border border-teal-500/20">
+                          <td className="py-5 px-6">
+                            <div className="flex items-center gap-4">
+                              <div className="w-12 h-12 rounded-2xl bg-teal-500/10 text-teal-700 dark:text-teal-300 font-bold text-base flex items-center justify-center shrink-0 border border-teal-500/20">
                                 {getInitials(u.displayName || u.username, u.email)}
                               </div>
                               <div className="min-w-0">
-                                <div className="font-bold text-sm sm:text-base text-slate-900 dark:text-white truncate flex items-center gap-2">
+                                <div className="font-bold text-base sm:text-lg text-slate-900 dark:text-white truncate flex items-center gap-2.5">
                                   <span>{u.displayName || u.username || "—"}</span>
                                   {isPendingResearcher && (
-                                    <span className="px-2 py-0.5 rounded-md bg-purple-500/15 text-purple-600 dark:text-purple-400 border border-purple-500/30 text-xs font-bold">
+                                    <span className="px-2.5 py-0.5 rounded-md bg-purple-500/15 text-purple-600 dark:text-purple-400 border border-purple-500/30 text-xs sm:text-sm font-bold">
                                       Applied
                                     </span>
                                   )}
                                 </div>
-                                <span className="text-xs text-slate-500 dark:text-slate-400 font-mono truncate block mt-0.5">
+                                <span className="text-sm sm:text-base text-slate-500 dark:text-slate-400 font-mono truncate block mt-0.5">
                                   {u.email || u.username}
                                 </span>
                               </div>
@@ -626,12 +626,12 @@ export function AdminPortalSuite({
                           </td>
 
                           {/* Roles Column */}
-                          <td className="py-4 px-4">
-                            <div className="flex flex-wrap gap-1.5">
+                          <td className="py-5 px-5">
+                            <div className="flex flex-wrap gap-2">
                               {displayRoles.map((role) => (
                                 <span
                                   key={role}
-                                  className={`px-3 py-1 rounded-full font-semibold text-xs uppercase tracking-wide border ${
+                                  className={`px-3.5 py-1.5 rounded-full font-semibold text-sm uppercase tracking-wide border ${
                                     role === "admin"
                                       ? "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/30"
                                       : role === "researcher"
@@ -646,39 +646,39 @@ export function AdminPortalSuite({
                           </td>
 
                           {/* Status Column */}
-                          <td className="py-4 px-4">
+                          <td className="py-5 px-5">
                             <span
-                              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-semibold text-xs border ${
+                              className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full font-semibold text-sm border ${
                                 u.enabled
                                   ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
                                   : "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20"
                               }`}
                             >
-                              <span className={`w-2 h-2 rounded-full ${u.enabled ? "bg-emerald-500" : "bg-rose-500"}`} />
+                              <span className={`w-2.5 h-2.5 rounded-full ${u.enabled ? "bg-emerald-500" : "bg-rose-500"}`} />
                               <span>{u.enabled ? "Active" : "Disabled"}</span>
                             </span>
                           </td>
 
                           {/* Email Verified Column */}
-                          <td className="py-4 px-4">
+                          <td className="py-5 px-5">
                             <span
-                              className={`inline-flex items-center gap-1.5 font-medium text-xs sm:text-sm ${
+                              className={`inline-flex items-center gap-2 font-semibold text-sm sm:text-base ${
                                 u.emailVerified ? "text-emerald-600 dark:text-emerald-400" : "text-amber-500"
                               }`}
                             >
-                              {u.emailVerified ? <CheckCircle2 className="w-4 h-4" /> : null}
+                              {u.emailVerified ? <CheckCircle2 className="w-5 h-5" /> : null}
                               <span>{u.emailVerified ? "Verified" : "Unverified"}</span>
                             </span>
                           </td>
 
                           {/* Actions Column */}
-                          <td className="py-4 px-5 text-right">
-                            <div className="flex items-center justify-end gap-2">
+                          <td className="py-5 px-6 text-right">
+                            <div className="flex items-center justify-end gap-2.5">
                               <Button
                                 variant="outline"
                                 size="sm"
                                 onClick={() => setSelectedUser(u)}
-                                className="h-8 px-3 rounded-xl text-xs sm:text-sm border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold cursor-pointer"
+                                className="h-10 px-4 rounded-xl text-sm sm:text-base border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold cursor-pointer"
                               >
                                 {language === "kh" ? "មើលព័ត៌មាន" : "Inspect"}
                               </Button>
@@ -688,13 +688,13 @@ export function AdminPortalSuite({
                                   <Button
                                     variant="ghost"
                                     size="sm"
-                                    className="h-8 w-8 p-0 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
+                                    className="h-10 w-10 p-0 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
                                   >
                                     •••
                                   </Button>
                                 </DropdownMenuTrigger>
-                                <DropdownMenuContent align="end" className="w-56 rounded-2xl text-sm p-1.5">
-                                  <DropdownMenuLabel className="text-xs font-bold uppercase tracking-wider text-slate-400 px-2.5 py-1.5">
+                                <DropdownMenuContent align="end" className="w-64 rounded-2xl text-base p-2">
+                                  <DropdownMenuLabel className="text-sm font-bold uppercase tracking-wider text-slate-400 px-3 py-2">
                                     {language === "kh" ? "សកម្មភាពរដ្ឋបាល" : "Governance Actions"}
                                   </DropdownMenuLabel>
                                   <DropdownMenuSeparator />
@@ -702,17 +702,17 @@ export function AdminPortalSuite({
                                   {u.roles?.includes("researcher") ? (
                                     <DropdownMenuItem
                                       onClick={() => toggleResearcher(u.id, false)}
-                                      className="text-rose-600 dark:text-rose-400 cursor-pointer gap-2.5 text-sm py-2 px-2.5"
+                                      className="text-rose-600 dark:text-rose-400 cursor-pointer gap-3 text-base py-2.5 px-3"
                                     >
-                                      <ToggleLeft className="w-4 h-4" />
+                                      <ToggleLeft className="w-5 h-5" />
                                       <span>{language === "kh" ? "ដកសិទ្ធិ Researcher" : "Revoke Researcher"}</span>
                                     </DropdownMenuItem>
                                   ) : (
                                     <DropdownMenuItem
                                       onClick={() => toggleResearcher(u.id, true)}
-                                      className="text-emerald-600 dark:text-emerald-400 cursor-pointer gap-2.5 text-sm py-2 px-2.5"
+                                      className="text-emerald-600 dark:text-emerald-400 cursor-pointer gap-3 text-base py-2.5 px-3"
                                     >
-                                      <ToggleRight className="w-4 h-4" />
+                                      <ToggleRight className="w-5 h-5" />
                                       <span>{language === "kh" ? "ផ្តល់សិទ្ធិ Researcher" : "Grant Researcher"}</span>
                                     </DropdownMenuItem>
                                   )}
@@ -720,17 +720,17 @@ export function AdminPortalSuite({
                                   {u.enabled ? (
                                     <DropdownMenuItem
                                       onClick={() => toggleStatus(u.id, false)}
-                                      className="text-rose-600 dark:text-rose-400 cursor-pointer gap-2.5 text-sm py-2 px-2.5"
+                                      className="text-rose-600 dark:text-rose-400 cursor-pointer gap-3 text-base py-2.5 px-3"
                                     >
-                                      <UserX className="w-4 h-4" />
+                                      <UserX className="w-5 h-5" />
                                       <span>{language === "kh" ? "បិទដំណើរការគណនី" : "Disable Account"}</span>
                                     </DropdownMenuItem>
                                   ) : (
                                     <DropdownMenuItem
                                       onClick={() => toggleStatus(u.id, true)}
-                                      className="text-emerald-600 dark:text-emerald-400 cursor-pointer gap-2.5 text-sm py-2 px-2.5"
+                                      className="text-emerald-600 dark:text-emerald-400 cursor-pointer gap-3 text-base py-2.5 px-3"
                                     >
-                                      <UserCheck className="w-4 h-4" />
+                                      <UserCheck className="w-5 h-5" />
                                       <span>{language === "kh" ? "បើកដំណើរការគណនី" : "Enable Account"}</span>
                                     </DropdownMenuItem>
                                   )}
@@ -739,17 +739,17 @@ export function AdminPortalSuite({
 
                                   <DropdownMenuItem
                                     onClick={() => sendEmailAction(u.id, "VERIFY_EMAIL")}
-                                    className="cursor-pointer gap-2.5 text-sm py-2 px-2.5"
+                                    className="cursor-pointer gap-3 text-base py-2.5 px-3"
                                   >
-                                    <Mail className="w-4 h-4" />
+                                    <Mail className="w-5 h-5" />
                                     <span>{language === "kh" ? "ផ្ញើអ៊ីមែលផ្ទៀងផ្ទាត់" : "Send Verify Email"}</span>
                                   </DropdownMenuItem>
 
                                   <DropdownMenuItem
                                     onClick={() => sendEmailAction(u.id, "UPDATE_PASSWORD")}
-                                    className="cursor-pointer gap-2.5 text-sm py-2 px-2.5"
+                                    className="cursor-pointer gap-3 text-base py-2.5 px-3"
                                   >
-                                    <Key className="w-4 h-4" />
+                                    <Key className="w-5 h-5" />
                                     <span>{language === "kh" ? "ផ្ញើអ៊ីមែលផ្លាស់ប្តូរលេខសម្ងាត់" : "Reset Password"}</span>
                                   </DropdownMenuItem>
                                 </DropdownMenuContent>
@@ -766,22 +766,22 @@ export function AdminPortalSuite({
 
             {/* Pagination Bar */}
             {totalPages > 1 && (
-              <div className="p-4 sm:p-5 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-sm text-slate-500">
-                <span className="font-medium">
+              <div className="p-5 sm:p-6 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-base text-slate-600 dark:text-slate-300">
+                <span className="font-semibold">
                   {language === "kh"
                     ? `ទំព័រ ${page} នៃ ${totalPages} (${total} គណនីសរុប)`
                     : `Page ${page} of ${totalPages} (${total} total accounts)`}
                 </span>
 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2.5">
                   <Button
                     variant="outline"
                     size="sm"
                     onClick={() => setPage((p) => Math.max(1, p - 1))}
                     disabled={page <= 1}
-                    className="h-9 px-3.5 rounded-xl text-sm font-semibold cursor-pointer"
+                    className="h-10 px-4 rounded-xl text-base font-semibold cursor-pointer"
                   >
-                    <ChevronLeft className="w-4 h-4 mr-1" />
+                    <ChevronLeft className="w-5 h-5 mr-1" />
                     <span>{language === "kh" ? "មុន" : "Prev"}</span>
                   </Button>
 
@@ -790,10 +790,10 @@ export function AdminPortalSuite({
                     size="sm"
                     onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                     disabled={page >= totalPages}
-                    className="h-9 px-3.5 rounded-xl text-sm font-semibold cursor-pointer"
+                    className="h-10 px-4 rounded-xl text-base font-semibold cursor-pointer"
                   >
                     <span>{language === "kh" ? "បន្ទាប់" : "Next"}</span>
-                    <ChevronRight className="w-4 h-4 ml-1" />
+                    <ChevronRight className="w-5 h-5 ml-1" />
                   </Button>
                 </div>
               </div>
@@ -809,46 +809,46 @@ export function AdminPortalSuite({
         <div className="space-y-6 animate-in fade-in duration-200">
           {/* Active Model Live Banner */}
           <div className="p-6 sm:p-8 rounded-3xl bg-gradient-to-r from-slate-900 via-slate-900 to-[#080d1a] border border-teal-500/20 text-white shadow-xl shadow-teal-950/15 flex flex-col lg:flex-row lg:items-center justify-between gap-6 relative overflow-hidden">
-            <div className="space-y-2.5 max-w-2xl">
-              <div className="flex items-center gap-2.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
-                <span className="text-sm font-bold text-emerald-400 uppercase tracking-wider font-mono">
+            <div className="space-y-3 max-w-2xl">
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="w-3 h-3 rounded-full bg-emerald-400 animate-pulse" />
+                <span className="text-sm sm:text-base font-bold text-emerald-400 uppercase tracking-wider font-mono">
                   {language === "kh" ? "ម៉ូដែលកំពុងដំណើរការផ្ទាល់" : "Active Production Checkpoint"}
                 </span>
-                <span className="px-2.5 py-1 rounded-md bg-teal-500/20 text-teal-300 font-mono text-xs font-semibold">
+                <span className="px-3 py-1 rounded-lg bg-teal-500/20 text-teal-300 font-mono text-sm font-bold">
                   PyTorch LSTM-Residual
                 </span>
               </div>
 
-              <h2 className="text-3xl sm:text-4xl font-black font-mono tracking-tight text-white">
+              <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black font-mono tracking-tight text-white">
                 {modelInfo?.model_version || "signmate-kh-v1"}
               </h2>
 
-              <p className="text-sm sm:text-base text-slate-200 leading-relaxed">
+              <p className="text-base sm:text-lg text-slate-200 leading-relaxed font-normal">
                 {language === "kh"
                   ? "ម៉ូដែលបណ្តាញប្រសាទចាត់ថ្នាក់កាយវិការក្នុងពេលជាក់ស្តែង ជាមួយការបម្លែង 21 ចំណុចកូអរដោនេ 3D"
                   : "High-accuracy spatio-temporal sign recognition engine with 21-joint 3D kinematic normalization and zero-downtime hot-reloading."}
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3.5">
               <Button
                 variant="outline"
                 size="sm"
                 onClick={handleReload}
                 disabled={reloading}
-                className="h-11 px-4.5 rounded-xl border-slate-700 bg-slate-800/80 text-white hover:bg-slate-700 text-sm font-semibold gap-2.5 cursor-pointer shadow-xs"
+                className="h-12 px-5 rounded-xl border-slate-700 bg-slate-800/80 text-white hover:bg-slate-700 text-base font-bold gap-2.5 cursor-pointer shadow-xs"
               >
-                <RefreshCw className={`w-4 h-4 text-teal-400 ${reloading ? "animate-spin" : ""}`} />
+                <RefreshCw className={`w-5 h-5 text-teal-400 ${reloading ? "animate-spin" : ""}`} />
                 <span>{reloading ? (language === "kh" ? "កំពុងផ្ទុកឡើងវិញ..." : "Reloading...") : (language === "kh" ? "ផ្ទុកឡើងវិញ" : "Reload Weights")}</span>
               </Button>
 
               <Button
                 size="sm"
                 onClick={() => setIsUploadModalOpen(true)}
-                className="h-11 px-5.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-sm font-bold gap-2.5 cursor-pointer shadow-lg shadow-teal-900/30"
+                className="h-12 px-6 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-base font-bold gap-2.5 cursor-pointer shadow-lg shadow-teal-900/30"
               >
-                <UploadCloud className="w-4 h-4 text-emerald-200" />
+                <UploadCloud className="w-5 h-5 text-emerald-200" />
                 <span>{language === "kh" ? "បង្ហោះម៉ូដែលថ្មី" : "Upload New Model"}</span>
               </Button>
             </div>
@@ -856,48 +856,48 @@ export function AdminPortalSuite({
 
           {/* Model Metrics Stat Grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="p-5 rounded-2xl bg-white dark:bg-[#080d1a] border border-slate-200 dark:border-slate-800/80 shadow-xs">
-              <div className="flex items-center justify-between text-slate-500 text-xs sm:text-sm font-bold uppercase tracking-wider">
+            <div className="p-5 sm:p-6 rounded-2xl bg-white dark:bg-[#080d1a] border border-slate-200 dark:border-slate-800/80 shadow-xs">
+              <div className="flex items-center justify-between text-slate-500 text-sm sm:text-base font-bold uppercase tracking-wider">
                 <span>Validation Accuracy</span>
-                <Award className="w-4 h-4 text-emerald-500" />
+                <Award className="w-5 h-5 text-emerald-500" />
               </div>
-              <div className="mt-2 text-3xl font-black text-slate-900 dark:text-white font-mono">
+              <div className="mt-3 text-3xl sm:text-4xl lg:text-5xl font-black text-slate-900 dark:text-white font-mono">
                 {modelInfo?.test_accuracy ? `${(modelInfo.test_accuracy * 100).toFixed(1)}%` : "96.8%"}
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Test evaluation accuracy score</p>
+              <p className="text-sm sm:text-base text-slate-500 dark:text-slate-400 mt-2 font-medium">Test evaluation accuracy score</p>
             </div>
 
-            <div className="p-5 rounded-2xl bg-white dark:bg-[#080d1a] border border-slate-200 dark:border-slate-800/80 shadow-xs">
-              <div className="flex items-center justify-between text-slate-500 text-xs sm:text-sm font-bold uppercase tracking-wider">
+            <div className="p-5 sm:p-6 rounded-2xl bg-white dark:bg-[#080d1a] border border-slate-200 dark:border-slate-800/80 shadow-xs">
+              <div className="flex items-center justify-between text-slate-500 text-sm sm:text-base font-bold uppercase tracking-wider">
                 <span>Supported Classes</span>
-                <Cpu className="w-4 h-4 text-cyan-500" />
+                <Cpu className="w-5 h-5 text-cyan-500" />
               </div>
-              <div className="mt-2 text-3xl font-black text-slate-900 dark:text-white font-mono">
-                {modelInfo?.num_classes || 10} <span className="text-base font-semibold text-slate-400">Signs</span>
+              <div className="mt-3 text-3xl sm:text-4xl lg:text-5xl font-black text-slate-900 dark:text-white font-mono">
+                {modelInfo?.num_classes || 10} <span className="text-lg sm:text-xl font-bold text-slate-400">Signs</span>
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Active classified vocabulary gestures</p>
+              <p className="text-sm sm:text-base text-slate-500 dark:text-slate-400 mt-2 font-medium">Active classified vocabulary gestures</p>
             </div>
 
-            <div className="p-5 rounded-2xl bg-white dark:bg-[#080d1a] border border-slate-200 dark:border-slate-800/80 shadow-xs">
-              <div className="flex items-center justify-between text-slate-500 text-xs sm:text-sm font-bold uppercase tracking-wider">
+            <div className="p-5 sm:p-6 rounded-2xl bg-white dark:bg-[#080d1a] border border-slate-200 dark:border-slate-800/80 shadow-xs">
+              <div className="flex items-center justify-between text-slate-500 text-sm sm:text-base font-bold uppercase tracking-wider">
                 <span>Feature Dimensions</span>
-                <Sparkles className="w-4 h-4 text-purple-500" />
+                <Sparkles className="w-5 h-5 text-purple-500" />
               </div>
-              <div className="mt-2 text-3xl font-black text-slate-900 dark:text-white font-mono">
+              <div className="mt-3 text-3xl sm:text-4xl lg:text-5xl font-black text-slate-900 dark:text-white font-mono">
                 {modelInfo?.feature_dimension || 63}
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">21 joints × 3D coordinates (x, y, z)</p>
+              <p className="text-sm sm:text-base text-slate-500 dark:text-slate-400 mt-2 font-medium">21 joints × 3D coordinates (x, y, z)</p>
             </div>
 
-            <div className="p-5 rounded-2xl bg-white dark:bg-[#080d1a] border border-slate-200 dark:border-slate-800/80 shadow-xs">
-              <div className="flex items-center justify-between text-slate-500 text-xs sm:text-sm font-bold uppercase tracking-wider">
+            <div className="p-5 sm:p-6 rounded-2xl bg-white dark:bg-[#080d1a] border border-slate-200 dark:border-slate-800/80 shadow-xs">
+              <div className="flex items-center justify-between text-slate-500 text-sm sm:text-base font-bold uppercase tracking-wider">
                 <span>Temporal Window</span>
-                <Clock className="w-4 h-4 text-amber-500" />
+                <Clock className="w-5 h-5 text-amber-500" />
               </div>
-              <div className="mt-2 text-3xl font-black text-slate-900 dark:text-white font-mono">
-                {modelInfo?.frame_window || 30} <span className="text-base font-semibold text-slate-400">Frames</span>
+              <div className="mt-3 text-3xl sm:text-4xl lg:text-5xl font-black text-slate-900 dark:text-white font-mono">
+                {modelInfo?.frame_window || 30} <span className="text-lg sm:text-xl font-bold text-slate-400">Frames</span>
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Rolling landmark sequence buffer</p>
+              <p className="text-sm sm:text-base text-slate-500 dark:text-slate-400 mt-2 font-medium">Rolling landmark sequence buffer</p>
             </div>
           </div>
 
@@ -905,11 +905,11 @@ export function AdminPortalSuite({
           <div className="rounded-3xl bg-white dark:bg-[#080d1a] border border-slate-200 dark:border-slate-800/80 shadow-xs overflow-hidden">
             <div className="p-5 sm:p-6 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <h3 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2.5">
-                  <Layers className="w-5 h-5 text-teal-600 dark:text-teal-400" />
+                <h3 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2.5">
+                  <Layers className="w-6 h-6 text-teal-600 dark:text-teal-400" />
                   <span>{language === "kh" ? "ឃ្លាំងកំណែម៉ូដែល (Model Repository)" : "Model Versions Repository"}</span>
                 </h3>
-                <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+                <p className="text-base sm:text-lg text-slate-500 dark:text-slate-400 mt-1">
                   {language === "kh"
                     ? "គ្រប់គ្រង និងផ្លាស់ប្តូរកំណែម៉ូដែលដែលកំពុងដំណើរការផ្ទាល់ក្នុងប្រព័ន្ធ (Zero-Downtime Hot-Reload)"
                     : "Inspect, switch, and deploy models with zero-downtime hot-reloading."}
@@ -921,23 +921,23 @@ export function AdminPortalSuite({
                 size="sm"
                 onClick={fetchModelVersions}
                 disabled={modelVersionsLoading}
-                className="h-9 px-3.5 rounded-xl text-sm font-semibold gap-2 cursor-pointer self-start sm:self-auto"
+                className="h-11 px-4.5 rounded-xl text-base font-bold gap-2 cursor-pointer self-start sm:self-auto"
               >
-                <RefreshCw className={`w-4 h-4 ${modelVersionsLoading ? "animate-spin" : ""}`} />
+                <RefreshCw className={`w-5 h-5 ${modelVersionsLoading ? "animate-spin" : ""}`} />
                 <span>{language === "kh" ? "ផ្ទុកទិន្នន័យឡើងវិញ" : "Refresh"}</span>
               </Button>
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
+              <table className="w-full text-left text-base">
                 <thead>
-                  <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40 text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider text-xs">
-                    <th className="py-3.5 px-5">{language === "kh" ? "កំណែ (Version Slug)" : "Version Slug"}</th>
-                    <th className="py-3.5 px-4">{language === "kh" ? "ស្ថានភាព" : "Deployment Status"}</th>
-                    <th className="py-3.5 px-4">{language === "kh" ? "ប្រភព" : "Origin"}</th>
-                    <th className="py-3.5 px-4">{language === "kh" ? "ចំនួនថ្នាក់" : "Classes"}</th>
-                    <th className="py-3.5 px-4">{language === "kh" ? "ភាពសុក្រឹត្យ" : "Accuracy"}</th>
-                    <th className="py-3.5 px-5 text-right">{language === "kh" ? "សកម្មភាព" : "Deployment Action"}</th>
+                  <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40 text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider text-sm">
+                    <th className="py-4 px-6">{language === "kh" ? "កំណែ (Version Slug)" : "Version Slug"}</th>
+                    <th className="py-4 px-5">{language === "kh" ? "ស្ថានភាព" : "Deployment Status"}</th>
+                    <th className="py-4 px-5">{language === "kh" ? "ប្រភព" : "Origin"}</th>
+                    <th className="py-4 px-5">{language === "kh" ? "ចំនួនថ្នាក់" : "Classes"}</th>
+                    <th className="py-4 px-5">{language === "kh" ? "ភាពសុក្រឹត្យ" : "Accuracy"}</th>
+                    <th className="py-4 px-6 text-right">{language === "kh" ? "សកម្មភាព" : "Deployment Action"}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
@@ -962,41 +962,41 @@ export function AdminPortalSuite({
 
                       return (
                         <tr key={mv.version} className="hover:bg-slate-50/80 dark:hover:bg-slate-900/40 transition-colors">
-                          <td className="py-4 px-5 font-mono font-bold text-sm sm:text-base text-slate-900 dark:text-white">
+                          <td className="py-4.5 px-6 font-mono font-bold text-base sm:text-lg text-slate-900 dark:text-white">
                             <div className="flex items-center gap-2.5">
                               <span>{mv.version}</span>
                               {isActive && (
-                                <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 text-xs font-bold">
+                                <span className="px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 text-sm font-bold">
                                   Live Active
                                 </span>
                               )}
                             </div>
                           </td>
-                          <td className="py-4 px-4">
+                          <td className="py-4.5 px-5">
                             <span
-                              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-semibold text-xs border ${
+                              className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full font-bold text-sm border ${
                                 isActive
                                   ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
                                   : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700"
                               }`}
                             >
-                              <span className={`w-2 h-2 rounded-full ${isActive ? "bg-emerald-500 animate-pulse" : "bg-slate-400"}`} />
+                              <span className={`w-2.5 h-2.5 rounded-full ${isActive ? "bg-emerald-500 animate-pulse" : "bg-slate-400"}`} />
                               <span>{isActive ? "Active Deployment" : "Standby"}</span>
                             </span>
                           </td>
-                          <td className="py-4 px-4 uppercase text-slate-500 dark:text-slate-400 font-mono text-xs sm:text-sm font-semibold">
+                          <td className="py-4.5 px-5 uppercase text-slate-500 dark:text-slate-400 font-mono text-sm sm:text-base font-semibold">
                             {mv.source || "upload"}
                           </td>
-                          <td className="py-4 px-4 font-mono font-medium text-sm sm:text-base text-slate-900 dark:text-white">
+                          <td className="py-4.5 px-5 font-mono font-bold text-base sm:text-lg text-slate-900 dark:text-white">
                             {mv.num_classes} classes
                           </td>
-                          <td className="py-4 px-4 font-mono font-semibold text-sm sm:text-base text-slate-900 dark:text-white">
+                          <td className="py-4.5 px-5 font-mono font-bold text-base sm:text-lg text-slate-900 dark:text-white">
                             {mv.test_accuracy != null ? `${(mv.test_accuracy * 100).toFixed(1)}%` : "—"}
                           </td>
-                          <td className="py-4 px-5 text-right">
+                          <td className="py-4.5 px-6 text-right">
                             {isActive ? (
-                              <span className="inline-flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 font-bold text-sm">
-                                <Check className="w-4 h-4" />
+                              <span className="inline-flex items-center gap-2 text-emerald-600 dark:text-emerald-400 font-bold text-base">
+                                <Check className="w-5 h-5" />
                                 <span>Current Active</span>
                               </span>
                             ) : (
@@ -1005,9 +1005,9 @@ export function AdminPortalSuite({
                                 variant="outline"
                                 onClick={() => handleActivateVersion(mv.version)}
                                 disabled={isActivating || reloading}
-                                className="h-8 px-3 text-xs sm:text-sm rounded-xl border-teal-500/40 text-teal-600 dark:text-teal-400 hover:bg-teal-500/10 font-semibold gap-1.5 cursor-pointer"
+                                className="h-10 px-4 text-sm sm:text-base rounded-xl border-teal-500/40 text-teal-600 dark:text-teal-400 hover:bg-teal-500/10 font-bold gap-2 cursor-pointer"
                               >
-                                {isActivating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ToggleRight className="w-4 h-4" />}
+                                {isActivating ? <Loader2 className="w-4 h-4 animate-spin" /> : <ToggleRight className="w-4.5 h-4.5" />}
                                 <span>{language === "kh" ? "ដំណើរការ" : "Activate & Hot-Reload"}</span>
                               </Button>
                             )}
@@ -1032,18 +1032,18 @@ export function AdminPortalSuite({
           <div className="p-6 sm:p-7 rounded-3xl bg-white dark:bg-[#080d1a] border border-slate-200 dark:border-slate-800/80 shadow-xs space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
               <div>
-                <h3 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2.5">
-                  <Flame className="w-6 h-6 text-amber-500" />
+                <h3 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white flex items-center gap-2.5">
+                  <Flame className="w-7 h-7 text-amber-500" />
                   <span>{language === "kh" ? "ស្ទូឌីយោបង្វឹកម៉ូដែលពីសំណុំទិន្នន័យ" : "Dataset Model Training Studio"}</span>
                 </h3>
-                <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+                <p className="text-base sm:text-lg text-slate-500 dark:text-slate-400 mt-1.5">
                   {language === "kh"
                     ? "ជ្រើសរើសសំណុំទិន្នន័យដែលបានផ្ទៀងផ្ទាត់ និងបង្កើតកំណែម៉ូដែលថ្មីតាមរយៈការបង្វឹកបែប Incremental Centroids"
                     : "Select verified dataset versions, extract 3D kinematic landmarks, and train new neural prototype weights."}
                 </p>
               </div>
 
-              <Badge variant="outline" className="border-amber-500/30 text-amber-600 dark:text-amber-400 bg-amber-500/10 text-sm px-3.5 py-1 font-semibold self-start sm:self-auto">
+              <Badge variant="outline" className="border-amber-500/30 text-amber-600 dark:text-amber-400 bg-amber-500/10 text-sm sm:text-base px-4 py-1.5 font-bold self-start sm:self-auto">
                 Incremental Centroids Pipeline
               </Badge>
             </div>
@@ -1051,16 +1051,16 @@ export function AdminPortalSuite({
             {/* Launch Training Form */}
             <form onSubmit={handleStartTraining} className="grid grid-cols-1 md:grid-cols-12 gap-5 items-end">
               {/* Dataset Selector */}
-              <div className="md:col-span-6 space-y-2">
-                <label className="text-sm font-bold text-slate-700 dark:text-slate-300 flex items-center gap-2">
-                  <Database className="w-4 h-4 text-teal-500" />
+              <div className="md:col-span-6 space-y-2.5">
+                <label className="text-base font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2">
+                  <Database className="w-5 h-5 text-teal-500" />
                   <span>{language === "kh" ? "ជ្រើសរើសសំណុំទិន្នន័យ (Published Dataset)" : "Select Dataset Version"}</span>
                 </label>
                 <select
                   value={selectedDatasetId}
                   onChange={(e) => setSelectedDatasetId(e.target.value)}
                   disabled={datasetsLoading || isStartingTraining}
-                  className="w-full px-4 py-3 rounded-xl text-sm bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 cursor-pointer"
+                  className="w-full px-4.5 py-3.5 rounded-xl text-base bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 cursor-pointer font-medium"
                 >
                   {datasetsLoading ? (
                     <option value="">Loading datasets...</option>
@@ -1074,15 +1074,15 @@ export function AdminPortalSuite({
                     ))
                   )}
                 </select>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="text-sm text-slate-500 dark:text-slate-400 font-medium">
                   Only published dataset versions with verified training consent are eligible.
                 </p>
               </div>
 
               {/* Target Model Version Slug */}
-              <div className="md:col-span-4 space-y-2">
-                <label className="text-sm font-bold text-slate-700 dark:text-slate-300 flex items-center gap-2">
-                  <Cpu className="w-4 h-4 text-cyan-500" />
+              <div className="md:col-span-4 space-y-2.5">
+                <label className="text-base font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2">
+                  <Cpu className="w-5 h-5 text-cyan-500" />
                   <span>{language === "kh" ? "ឈ្មោះកំណែម៉ូដែលថ្មី" : "Target Model Version Slug"}</span>
                 </label>
                 <input
@@ -1091,9 +1091,9 @@ export function AdminPortalSuite({
                   onChange={(e) => setNewModelVersionSlug(e.target.value)}
                   placeholder="e.g. cadt20-v2-incremental"
                   disabled={isStartingTraining}
-                  className="w-full px-4 py-2.5 rounded-xl text-sm font-mono bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+                  className="w-full px-4.5 py-3 rounded-xl text-base font-mono bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 font-medium"
                 />
-                <p className="text-xs text-slate-500 dark:text-slate-400 font-mono">Lowercase slug: [a-z0-9._-]</p>
+                <p className="text-sm text-slate-500 dark:text-slate-400 font-mono">Lowercase slug: [a-z0-9._-]</p>
               </div>
 
               {/* Start Training Button */}
@@ -1101,12 +1101,12 @@ export function AdminPortalSuite({
                 <Button
                   type="submit"
                   disabled={isStartingTraining || !selectedDatasetId || !newModelVersionSlug.trim()}
-                  className="w-full h-11 sm:h-12 rounded-xl bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-white font-bold text-sm gap-2 cursor-pointer shadow-md shadow-amber-950/20"
+                  className="w-full h-12 sm:h-13 rounded-xl bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-white font-bold text-base gap-2 cursor-pointer shadow-md shadow-amber-950/20"
                 >
                   {isStartingTraining ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <Loader2 className="w-5 h-5 animate-spin" />
                   ) : (
-                    <Play className="w-4 h-4 fill-white" />
+                    <Play className="w-5 h-5 fill-white" />
                   )}
                   <span>{isStartingTraining ? "Queuing..." : "Train Model"}</span>
                 </Button>
@@ -1118,11 +1118,11 @@ export function AdminPortalSuite({
           <div className="rounded-3xl bg-white dark:bg-[#080d1a] border border-slate-200 dark:border-slate-800/80 shadow-xs overflow-hidden">
             <div className="p-5 sm:p-6 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
               <div>
-                <h3 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2.5">
-                  <Clock className="w-5 h-5 text-teal-600 dark:text-teal-400" />
+                <h3 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2.5">
+                  <Clock className="w-6 h-6 text-teal-600 dark:text-teal-400" />
                   <span>{language === "kh" ? "ប្រវត្តិ & ជួរការងារបង្វឹកម៉ូដែល" : "Training Jobs Pipeline"}</span>
                 </h3>
-                <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+                <p className="text-base sm:text-lg text-slate-500 dark:text-slate-400 mt-1">
                   Real-time status of queued, active, and completed model training runs.
                 </p>
               </div>
@@ -1132,36 +1132,36 @@ export function AdminPortalSuite({
                 size="sm"
                 onClick={fetchTrainingData}
                 disabled={trainingJobsLoading}
-                className="h-9 px-3.5 rounded-xl text-sm font-semibold gap-2 cursor-pointer"
+                className="h-11 px-4.5 rounded-xl text-base font-bold gap-2 cursor-pointer"
               >
-                <RefreshCw className={`w-4 h-4 ${trainingJobsLoading ? "animate-spin" : ""}`} />
+                <RefreshCw className={`w-5 h-5 ${trainingJobsLoading ? "animate-spin" : ""}`} />
                 <span>{language === "kh" ? "ផ្ទុកទិន្នន័យឡើងវិញ" : "Refresh Queue"}</span>
               </Button>
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
+              <table className="w-full text-left text-base">
                 <thead>
-                  <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40 text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider text-xs">
-                    <th className="py-3.5 px-5">{language === "kh" ? "លេខកូដ & ម៉ូដែល" : "Job ID / Version"}</th>
-                    <th className="py-3.5 px-4">{language === "kh" ? "សំណុំទិន្នន័យ" : "Source Dataset"}</th>
-                    <th className="py-3.5 px-4">{language === "kh" ? "ស្ថានភាព" : "Job State"}</th>
-                    <th className="py-3.5 px-4">{language === "kh" ? "កាលបរិច្ឆេទ" : "Created / Duration"}</th>
-                    <th className="py-3.5 px-5 text-right">{language === "kh" ? "សកម្មភាព" : "Action"}</th>
+                  <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40 text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider text-sm">
+                    <th className="py-4 px-6">{language === "kh" ? "លេខកូដ & ម៉ូដែល" : "Job ID / Version"}</th>
+                    <th className="py-4 px-5">{language === "kh" ? "សំណុំទិន្នន័យ" : "Source Dataset"}</th>
+                    <th className="py-4 px-5">{language === "kh" ? "ស្ថានភាព" : "Job State"}</th>
+                    <th className="py-4 px-5">{language === "kh" ? "កាលបរិច្ឆេទ" : "Created / Duration"}</th>
+                    <th className="py-4 px-6 text-right">{language === "kh" ? "សកម្មភាព" : "Action"}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
                   {trainingJobsLoading ? (
                     Array.from({ length: 3 }).map((_, i) => (
                       <tr key={i} className="animate-pulse">
-                        <td className="py-4 px-5" colSpan={5}>
+                        <td className="py-4 px-6" colSpan={5}>
                           <div className="h-10 bg-slate-100 dark:bg-slate-900 rounded-xl" />
                         </td>
                       </tr>
                     ))
                   ) : trainingJobs.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="py-10 text-center text-slate-400 text-sm">
+                      <td colSpan={5} className="py-12 text-center text-slate-400 text-base">
                         {language === "kh"
                           ? "មិនទាន់មានការងារបង្វឹកម៉ូដែលនៅឡើយទេ។ ជ្រើសរើសសំណុំទិន្នន័យខាងលើដើម្បីចាប់ផ្តើម!"
                           : "No training jobs logged yet. Select a dataset above to start your first training run!"}
@@ -1176,29 +1176,29 @@ export function AdminPortalSuite({
 
                       return (
                         <tr key={job.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-900/40 transition-colors">
-                          <td className="py-4 px-5">
-                            <div className="font-mono font-bold text-sm sm:text-base text-slate-900 dark:text-white">
+                          <td className="py-4.5 px-6">
+                            <div className="font-mono font-bold text-base sm:text-lg text-slate-900 dark:text-white">
                               {job.model_version || "Incremental"}
                             </div>
-                            <span className="text-xs text-slate-500 dark:text-slate-400 font-mono">
+                            <span className="text-sm text-slate-500 dark:text-slate-400 font-mono font-medium">
                               #{job.id.slice(0, 8)}
                             </span>
                           </td>
 
-                          <td className="py-4 px-4">
-                            <div className="text-slate-900 dark:text-white font-semibold text-sm sm:text-base">
+                          <td className="py-4.5 px-5">
+                            <div className="text-slate-900 dark:text-white font-bold text-base sm:text-lg">
                               {job.dataset_title || "Published Dataset"}
                             </div>
                             {Boolean(job.parameters?.dataset_sample_count) && (
-                              <span className="text-xs text-slate-500 dark:text-slate-400 font-mono">
+                              <span className="text-sm text-slate-500 dark:text-slate-400 font-mono font-medium">
                                 {String(job.parameters?.dataset_sample_count)} samples
                               </span>
                             )}
                           </td>
 
-                          <td className="py-4 px-4">
+                          <td className="py-4.5 px-5">
                             <span
-                              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full font-semibold text-xs border ${
+                              className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full font-bold text-sm border ${
                                 isSucceeded
                                   ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
                                   : isRunning
@@ -1209,7 +1209,7 @@ export function AdminPortalSuite({
                               }`}
                             >
                               <span
-                                className={`w-2 h-2 rounded-full ${
+                                className={`w-2.5 h-2.5 rounded-full ${
                                   isSucceeded
                                     ? "bg-emerald-500"
                                     : isRunning
@@ -1223,26 +1223,26 @@ export function AdminPortalSuite({
                             </span>
                           </td>
 
-                          <td className="py-4 px-4 text-slate-500 dark:text-slate-400 font-mono text-xs sm:text-sm">
+                          <td className="py-4.5 px-5 text-slate-500 dark:text-slate-400 font-mono text-sm sm:text-base font-medium">
                             {job.created_at ? new Date(job.created_at).toLocaleDateString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "—"}
                           </td>
 
-                          <td className="py-4 px-5 text-right">
+                          <td className="py-4.5 px-6 text-right">
                             {isSucceeded && job.model_version && (
                               <Button
                                 size="sm"
                                 variant="outline"
                                 onClick={() => handleActivateVersion(job.model_version!)}
                                 disabled={activatingVersion === job.model_version}
-                                className="h-8 px-3 text-xs sm:text-sm rounded-xl border-emerald-500/40 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 font-semibold gap-1.5 cursor-pointer"
+                                className="h-10 px-4 text-sm sm:text-base rounded-xl border-emerald-500/40 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 font-bold gap-2 cursor-pointer"
                               >
-                                <CheckCircle className="w-4 h-4" />
+                                <CheckCircle className="w-4.5 h-4.5" />
                                 <span>Deploy Model</span>
                               </Button>
                             )}
 
                             {isFailed && (
-                              <span className="text-rose-500 text-xs font-mono font-semibold" title={job.error_summary || job.error || ""}>
+                              <span className="text-rose-500 text-sm font-mono font-bold" title={job.error_summary || job.error || ""}>
                                 Failed
                               </span>
                             )}
@@ -1263,17 +1263,17 @@ export function AdminPortalSuite({
           ══════════════════════════════════════════════════════════════ */}
       {isUploadModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md animate-in fade-in duration-150">
-          <div className="w-full max-w-lg bg-white dark:bg-[#0c111f] border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-7 shadow-2xl space-y-6 animate-in zoom-in-95 duration-150 text-slate-900 dark:text-white">
+          <div className="w-full max-w-xl bg-white dark:bg-[#0c111f] border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6 animate-in zoom-in-95 duration-150 text-slate-900 dark:text-white">
             <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800">
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-teal-500/10 text-teal-600 dark:text-teal-400 flex items-center justify-center border border-teal-500/20">
-                  <UploadCloud className="w-5 h-5" />
+              <div className="flex items-center gap-3.5">
+                <div className="w-11 h-11 rounded-2xl bg-teal-500/10 text-teal-600 dark:text-teal-400 flex items-center justify-center border border-teal-500/20 shadow-xs">
+                  <UploadCloud className="w-6 h-6" />
                 </div>
                 <div>
-                  <h3 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white">
+                  <h3 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white">
                     {language === "kh" ? "បង្ហោះម៉ូដែលថ្មី (Upload Model)" : "Upload Neural Model Checkpoint"}
                   </h3>
-                  <p className="text-xs sm:text-sm text-slate-400 mt-0.5">
+                  <p className="text-sm sm:text-base text-slate-400 mt-1">
                     Deploy pre-trained .npz / .zip model weights into the active repository
                   </p>
                 </div>
@@ -1283,16 +1283,16 @@ export function AdminPortalSuite({
                 variant="ghost"
                 size="icon"
                 onClick={() => setIsUploadModalOpen(false)}
-                className="h-9 w-9 rounded-full text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
+                className="h-10 w-10 rounded-full text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
               >
-                <X className="w-4 h-4" />
+                <X className="w-5 h-5" />
               </Button>
             </div>
 
-            <form onSubmit={handleUploadModel} className="space-y-4">
+            <form onSubmit={handleUploadModel} className="space-y-5">
               {/* Version Slug */}
-              <div className="space-y-1.5">
-                <label className="text-sm font-bold text-slate-700 dark:text-slate-300">
+              <div className="space-y-2">
+                <label className="text-base font-bold text-slate-700 dark:text-slate-200">
                   Version Identifier (Slug) *
                 </label>
                 <input
@@ -1301,13 +1301,13 @@ export function AdminPortalSuite({
                   value={uploadVersionName}
                   onChange={(e) => setUploadVersionName(e.target.value)}
                   placeholder="e.g. signmate-khmer-v2"
-                  className="w-full px-4 py-2.5 rounded-xl text-sm font-mono bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+                  className="w-full px-4 py-3 rounded-xl text-base font-mono bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 font-medium"
                 />
               </div>
 
               {/* Model File Input */}
-              <div className="space-y-1.5">
-                <label className="text-sm font-bold text-slate-700 dark:text-slate-300">
+              <div className="space-y-2">
+                <label className="text-base font-bold text-slate-700 dark:text-slate-200">
                   Model Weights Archive (.npz or .zip) *
                 </label>
                 <input
@@ -1315,13 +1315,13 @@ export function AdminPortalSuite({
                   required
                   accept=".npz,.zip"
                   onChange={(e) => setUploadFile(e.target.files?.[0] || null)}
-                  className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs sm:file:text-sm file:font-semibold file:bg-teal-500/10 file:text-teal-600 dark:file:text-teal-400 cursor-pointer"
+                  className="w-full px-4 py-3 rounded-xl text-base bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white file:mr-3.5 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-sm sm:file:text-base file:font-bold file:bg-teal-500/10 file:text-teal-600 dark:file:text-teal-400 cursor-pointer font-medium"
                 />
               </div>
 
               {/* Test Accuracy (Optional) */}
-              <div className="space-y-1.5">
-                <label className="text-sm font-bold text-slate-700 dark:text-slate-300">
+              <div className="space-y-2">
+                <label className="text-base font-bold text-slate-700 dark:text-slate-200">
                   Validation Accuracy % (Optional)
                 </label>
                 <input
@@ -1332,17 +1332,17 @@ export function AdminPortalSuite({
                   value={uploadAccuracy}
                   onChange={(e) => setUploadAccuracy(e.target.value)}
                   placeholder="e.g. 96.5"
-                  className="w-full px-4 py-2.5 rounded-xl text-sm font-mono bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+                  className="w-full px-4 py-3 rounded-xl text-base font-mono bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 font-medium"
                 />
               </div>
 
-              <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-3">
+              <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-3.5">
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
                   onClick={() => setIsUploadModalOpen(false)}
-                  className="h-10 px-4 rounded-xl text-sm font-semibold border-slate-300 dark:border-slate-700 cursor-pointer"
+                  className="h-11 px-5 rounded-xl text-base font-bold border-slate-300 dark:border-slate-700 cursor-pointer"
                 >
                   Cancel
                 </Button>
@@ -1350,9 +1350,9 @@ export function AdminPortalSuite({
                 <Button
                   type="submit"
                   disabled={uploadingModel || !uploadFile || !uploadVersionName.trim()}
-                  className="h-10 px-5 rounded-xl text-sm bg-emerald-600 hover:bg-emerald-500 text-white font-bold gap-2 cursor-pointer shadow-sm"
+                  className="h-11 px-6 rounded-xl text-base bg-emerald-600 hover:bg-emerald-500 text-white font-bold gap-2.5 cursor-pointer shadow-sm"
                 >
-                  {uploadingModel ? <Loader2 className="w-4 h-4 animate-spin" /> : <UploadCloud className="w-4 h-4" />}
+                  {uploadingModel ? <Loader2 className="w-5 h-5 animate-spin" /> : <UploadCloud className="w-5 h-5" />}
                   <span>{uploadingModel ? "Uploading..." : "Upload & Register"}</span>
                 </Button>
               </div>
@@ -1366,18 +1366,18 @@ export function AdminPortalSuite({
           ══════════════════════════════════════════════════════════════ */}
       {selectedUser && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md animate-in fade-in duration-150">
-          <div className="w-full max-w-lg bg-white dark:bg-[#0c111f] border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-7 shadow-2xl space-y-6 animate-in zoom-in-95 duration-150 text-slate-900 dark:text-white max-h-[90vh] overflow-y-auto">
+          <div className="w-full max-w-xl bg-white dark:bg-[#0c111f] border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6 animate-in zoom-in-95 duration-150 text-slate-900 dark:text-white max-h-[90vh] overflow-y-auto">
             {/* Modal Header */}
             <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800">
               <div className="flex items-center gap-4">
-                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-teal-500/10 text-teal-600 dark:text-teal-400 font-bold text-lg border border-teal-500/20 shadow-xs">
+                <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-teal-500/10 text-teal-600 dark:text-teal-400 font-black text-xl border border-teal-500/20 shadow-xs">
                   {getInitials(selectedUser.displayName || selectedUser.username, selectedUser.email)}
                 </div>
                 <div>
-                  <h3 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white">
+                  <h3 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">
                     {selectedUser.displayName || selectedUser.username || "User Details"}
                   </h3>
-                  <p className="text-sm text-slate-400 font-mono mt-0.5">
+                  <p className="text-base text-slate-400 font-mono mt-0.5">
                     {selectedUser.email || "No email associated"}
                   </p>
                 </div>
@@ -1388,73 +1388,73 @@ export function AdminPortalSuite({
                 variant="ghost"
                 size="icon"
                 onClick={() => setSelectedUser(null)}
-                className="h-9 w-9 rounded-full text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
+                className="h-10 w-10 rounded-full text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
               >
-                <X className="w-4 h-4" />
+                <X className="w-5 h-5" />
               </Button>
             </div>
 
             {/* Modal Body */}
-            <div className="space-y-4">
+            <div className="space-y-5">
               {/* User ID block */}
-              <div className="rounded-2xl bg-slate-50 dark:bg-slate-900/60 p-4 border border-slate-200 dark:border-slate-800">
-                <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Keycloak Account UUID</span>
+              <div className="rounded-2xl bg-slate-50 dark:bg-slate-900/60 p-4.5 border border-slate-200 dark:border-slate-800">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs sm:text-sm font-bold text-slate-500 uppercase tracking-wider">Keycloak Account UUID</span>
                   <Button
                     type="button"
                     variant="ghost"
                     size="sm"
                     onClick={() => copyUserId(selectedUser.id)}
-                    className="h-7 px-2.5 text-xs gap-1.5 text-slate-500 hover:text-slate-900 dark:hover:text-white cursor-pointer font-medium"
+                    className="h-8 px-3 text-sm gap-1.5 text-slate-500 hover:text-slate-900 dark:hover:text-white cursor-pointer font-bold"
                   >
-                    {copiedId ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
+                    {copiedId ? <Check className="h-4 w-4 text-emerald-500" /> : <Copy className="h-4 w-4" />}
                     <span>{copiedId ? "Copied" : "Copy"}</span>
                   </Button>
                 </div>
-                <p className="text-sm font-mono text-slate-900 dark:text-white break-all select-all">
+                <p className="text-base font-mono text-slate-900 dark:text-white break-all select-all font-medium">
                   {selectedUser.id}
                 </p>
               </div>
 
               {/* Identity Details Grid */}
-              <div className="grid grid-cols-2 gap-3.5">
-                <div className="rounded-xl bg-slate-50 dark:bg-slate-900/60 p-3.5 border border-slate-200 dark:border-slate-800">
-                  <span className="text-xs font-bold uppercase tracking-wider text-slate-500 block">First Name</span>
-                  <p className="text-sm sm:text-base font-semibold text-slate-900 dark:text-white mt-1">
+              <div className="grid grid-cols-2 gap-4">
+                <div className="rounded-2xl bg-slate-50 dark:bg-slate-900/60 p-4 border border-slate-200 dark:border-slate-800">
+                  <span className="text-xs sm:text-sm font-bold uppercase tracking-wider text-slate-500 block">First Name</span>
+                  <p className="text-base sm:text-lg font-bold text-slate-900 dark:text-white mt-1">
                     {selectedUser.firstName || "—"}
                   </p>
                 </div>
-                <div className="rounded-xl bg-slate-50 dark:bg-slate-900/60 p-3.5 border border-slate-200 dark:border-slate-800">
-                  <span className="text-xs font-bold uppercase tracking-wider text-slate-500 block">Last Name</span>
-                  <p className="text-sm sm:text-base font-semibold text-slate-900 dark:text-white mt-1">
+                <div className="rounded-2xl bg-slate-50 dark:bg-slate-900/60 p-4 border border-slate-200 dark:border-slate-800">
+                  <span className="text-xs sm:text-sm font-bold uppercase tracking-wider text-slate-500 block">Last Name</span>
+                  <p className="text-base sm:text-lg font-bold text-slate-900 dark:text-white mt-1">
                     {selectedUser.lastName || "—"}
                   </p>
                 </div>
-                <div className="rounded-xl bg-slate-50 dark:bg-slate-900/60 p-3.5 border border-slate-200 dark:border-slate-800">
-                  <span className="text-xs font-bold uppercase tracking-wider text-slate-500 block">Email Verified</span>
-                  <span className={`inline-flex items-center gap-1.5 text-sm font-semibold mt-1.5 ${selectedUser.emailVerified ? "text-emerald-600 dark:text-emerald-400" : "text-amber-500"}`}>
-                    {selectedUser.emailVerified ? <CheckCircle2 className="h-4 w-4" /> : null}
+                <div className="rounded-2xl bg-slate-50 dark:bg-slate-900/60 p-4 border border-slate-200 dark:border-slate-800">
+                  <span className="text-xs sm:text-sm font-bold uppercase tracking-wider text-slate-500 block">Email Verified</span>
+                  <span className={`inline-flex items-center gap-2 text-base font-bold mt-1.5 ${selectedUser.emailVerified ? "text-emerald-600 dark:text-emerald-400" : "text-amber-500"}`}>
+                    {selectedUser.emailVerified ? <CheckCircle2 className="h-5 w-5" /> : null}
                     {selectedUser.emailVerified ? "Verified" : "Unverified"}
                   </span>
                 </div>
-                <div className="rounded-xl bg-slate-50 dark:bg-slate-900/60 p-3.5 border border-slate-200 dark:border-slate-800">
-                  <span className="text-xs font-bold uppercase tracking-wider text-slate-500 block">Account Status</span>
-                  <span className={`inline-flex items-center gap-1.5 text-sm font-semibold mt-1.5 ${selectedUser.enabled ? "text-emerald-600 dark:text-emerald-400" : "text-rose-500"}`}>
-                    <span className={`w-2 h-2 rounded-full ${selectedUser.enabled ? "bg-emerald-500" : "bg-rose-500"}`} />
+                <div className="rounded-2xl bg-slate-50 dark:bg-slate-900/60 p-4 border border-slate-200 dark:border-slate-800">
+                  <span className="text-xs sm:text-sm font-bold uppercase tracking-wider text-slate-500 block">Account Status</span>
+                  <span className={`inline-flex items-center gap-2 text-base font-bold mt-1.5 ${selectedUser.enabled ? "text-emerald-600 dark:text-emerald-400" : "text-rose-500"}`}>
+                    <span className={`w-2.5 h-2.5 rounded-full ${selectedUser.enabled ? "bg-emerald-500" : "bg-rose-500"}`} />
                     {selectedUser.accountStatus || (selectedUser.enabled ? "ACTIVE" : "DISABLED")}
                   </span>
                 </div>
               </div>
 
               {/* Roles Section */}
-              <div className="rounded-xl bg-slate-50 dark:bg-slate-900/60 p-4 border border-slate-200 dark:border-slate-800">
-                <span className="text-xs font-bold uppercase tracking-wider text-slate-500 block mb-2.5">Assigned Role</span>
-                <div className="flex flex-wrap items-center gap-2">
+              <div className="rounded-2xl bg-slate-50 dark:bg-slate-900/60 p-4.5 border border-slate-200 dark:border-slate-800">
+                <span className="text-xs sm:text-sm font-bold uppercase tracking-wider text-slate-500 block mb-2.5">Assigned Role</span>
+                <div className="flex flex-wrap items-center gap-2.5">
                   {getSpecificDisplayRoles(selectedUser.roles).map((role) => (
                     <Badge
                       key={role}
                       variant="outline"
-                      className={`rounded-full text-xs sm:text-sm px-3.5 py-1.5 font-semibold ${
+                      className={`rounded-full text-sm sm:text-base px-4 py-1.5 font-bold ${
                         role === "admin"
                           ? "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/30"
                           : role === "researcher"
@@ -1470,16 +1470,16 @@ export function AdminPortalSuite({
 
               {/* Researcher Role Application Card */}
               {selectedUser.researcherApplication && (
-                <div className="rounded-2xl bg-purple-500/[0.06] border border-purple-500/30 p-4 sm:p-5 space-y-3.5">
+                <div className="rounded-2xl bg-purple-500/[0.06] border border-purple-500/30 p-5 space-y-4">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2.5">
                       <FlaskConical className="w-5 h-5 text-purple-500" />
-                      <span className="text-sm font-bold text-purple-700 dark:text-purple-300">
+                      <span className="text-base font-bold text-purple-700 dark:text-purple-300">
                         {language === "kh" ? "ពាក្យស្នើសុំតួនាទីអ្នកស្រាវជ្រាវ (AI Researcher)" : "Researcher Role Application"}
                       </span>
                     </div>
                     <Badge
-                      className={`text-xs font-semibold px-2.5 py-1 ${
+                      className={`text-sm font-bold px-3 py-1.5 ${
                         selectedUser.researcherApplication.status === "PENDING"
                           ? "bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30"
                           : selectedUser.researcherApplication.status === "APPROVED"
@@ -1492,18 +1492,18 @@ export function AdminPortalSuite({
                   </div>
 
                   {selectedUser.researcherApplication.organization && (
-                    <div className="text-sm">
+                    <div className="text-base">
                       <span className="text-slate-500 font-medium">Institution / Affiliation: </span>
-                      <span className="font-semibold text-slate-900 dark:text-white">
+                      <span className="font-bold text-slate-900 dark:text-white">
                         {selectedUser.researcherApplication.organization}
                       </span>
                     </div>
                   )}
 
                   {selectedUser.researcherApplication.reason && (
-                    <div className="text-sm space-y-1.5">
+                    <div className="text-base space-y-2">
                       <span className="text-slate-500 font-medium">Motivation & Research Purpose:</span>
-                      <p className="p-3 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white whitespace-pre-wrap font-sans text-sm leading-relaxed">
+                      <p className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white whitespace-pre-wrap font-sans text-base leading-relaxed">
                         {selectedUser.researcherApplication.reason}
                       </p>
                     </div>
@@ -1514,12 +1514,12 @@ export function AdminPortalSuite({
                       size="sm"
                       onClick={() => toggleResearcher(selectedUser.id, true)}
                       disabled={actionLoading === selectedUser.id}
-                      className="w-full mt-2 h-10 bg-purple-600 hover:bg-purple-500 text-white font-bold text-sm rounded-xl gap-2 shadow-xs cursor-pointer"
+                      className="w-full mt-2 h-12 bg-purple-600 hover:bg-purple-500 text-white font-bold text-base rounded-xl gap-2 shadow-xs cursor-pointer"
                     >
                       {actionLoading === selectedUser.id ? (
-                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <Loader2 className="w-5 h-5 animate-spin" />
                       ) : (
-                        <Check className="w-4 h-4" />
+                        <Check className="w-5 h-5" />
                       )}
                       <span>{language === "kh" ? "អនុម័ត & ផ្តល់សិទ្ធិ Researcher" : "Approve & Grant Researcher Role"}</span>
                     </Button>
@@ -1528,9 +1528,9 @@ export function AdminPortalSuite({
               )}
 
               {/* Administrative Actions Section */}
-              <div className="space-y-2.5 pt-2 border-t border-slate-200 dark:border-slate-800">
-                <span className="text-xs font-bold uppercase tracking-wider text-slate-500 block">Administrative Actions</span>
-                <div className="grid grid-cols-2 gap-2.5">
+              <div className="space-y-3 pt-3 border-t border-slate-200 dark:border-slate-800">
+                <span className="text-xs sm:text-sm font-bold uppercase tracking-wider text-slate-500 block">Administrative Actions</span>
+                <div className="grid grid-cols-2 gap-3">
                   {selectedUser.roles?.includes("researcher") ? (
                     <Button
                       type="button"
@@ -1538,9 +1538,9 @@ export function AdminPortalSuite({
                       size="sm"
                       onClick={() => void toggleResearcher(selectedUser.id, false)}
                       disabled={actionLoading === selectedUser.id}
-                      className="text-sm h-10 font-medium justify-start text-rose-500 border-rose-500/30 hover:bg-rose-500/10 cursor-pointer"
+                      className="text-sm sm:text-base h-11 sm:h-12 font-bold justify-start px-3.5 text-rose-500 border-rose-500/30 hover:bg-rose-500/10 cursor-pointer"
                     >
-                      <ToggleLeft className="h-4 w-4 mr-2" />
+                      <ToggleLeft className="h-4.5 w-4.5 mr-2" />
                       Revoke Researcher
                     </Button>
                   ) : (
@@ -1550,9 +1550,9 @@ export function AdminPortalSuite({
                       size="sm"
                       onClick={() => void toggleResearcher(selectedUser.id, true)}
                       disabled={actionLoading === selectedUser.id}
-                      className="text-sm h-10 font-medium justify-start text-emerald-600 dark:text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/10 cursor-pointer"
+                      className="text-sm sm:text-base h-11 sm:h-12 font-bold justify-start px-3.5 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/10 cursor-pointer"
                     >
-                      <ToggleRight className="h-4 w-4 mr-2" />
+                      <ToggleRight className="h-4.5 w-4.5 mr-2" />
                       Grant Researcher
                     </Button>
                   )}
@@ -1564,9 +1564,9 @@ export function AdminPortalSuite({
                       size="sm"
                       onClick={() => void toggleStatus(selectedUser.id, false)}
                       disabled={actionLoading === selectedUser.id}
-                      className="text-sm h-10 font-medium justify-start text-rose-500 border-rose-500/30 hover:bg-rose-500/10 cursor-pointer"
+                      className="text-sm sm:text-base h-11 sm:h-12 font-bold justify-start px-3.5 text-rose-500 border-rose-500/30 hover:bg-rose-500/10 cursor-pointer"
                     >
-                      <UserX className="h-4 w-4 mr-2" />
+                      <UserX className="h-4.5 w-4.5 mr-2" />
                       Disable Account
                     </Button>
                   ) : (
@@ -1576,9 +1576,9 @@ export function AdminPortalSuite({
                       size="sm"
                       onClick={() => void toggleStatus(selectedUser.id, true)}
                       disabled={actionLoading === selectedUser.id}
-                      className="text-sm h-10 font-medium justify-start text-emerald-600 dark:text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/10 cursor-pointer"
+                      className="text-sm sm:text-base h-11 sm:h-12 font-bold justify-start px-3.5 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/10 cursor-pointer"
                     >
-                      <UserCheck className="h-4 w-4 mr-2" />
+                      <UserCheck className="h-4.5 w-4.5 mr-2" />
                       Enable Account
                     </Button>
                   )}
@@ -1589,9 +1589,9 @@ export function AdminPortalSuite({
                     size="sm"
                     onClick={() => void sendEmailAction(selectedUser.id, "VERIFY_EMAIL")}
                     disabled={actionLoading === selectedUser.id}
-                    className="text-sm h-10 font-medium justify-start text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+                    className="text-sm sm:text-base h-11 sm:h-12 font-bold justify-start px-3.5 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white cursor-pointer"
                   >
-                    <Mail className="h-4 w-4 mr-2" />
+                    <Mail className="h-4.5 w-4.5 mr-2" />
                     Send Verify Email
                   </Button>
 
@@ -1601,9 +1601,9 @@ export function AdminPortalSuite({
                     size="sm"
                     onClick={() => void sendEmailAction(selectedUser.id, "UPDATE_PASSWORD")}
                     disabled={actionLoading === selectedUser.id}
-                    className="text-sm h-10 font-medium justify-start text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+                    className="text-sm sm:text-base h-11 sm:h-12 font-bold justify-start px-3.5 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white cursor-pointer"
                   >
-                    <Key className="h-4 w-4 mr-2" />
+                    <Key className="h-4.5 w-4.5 mr-2" />
                     Reset Password
                   </Button>
                 </div>
@@ -1617,7 +1617,7 @@ export function AdminPortalSuite({
                 variant="outline"
                 size="sm"
                 onClick={() => setSelectedUser(null)}
-                className="h-10 px-4 rounded-xl text-sm font-semibold border-slate-300 dark:border-slate-700 cursor-pointer"
+                className="h-11 px-6 rounded-xl text-base font-bold border-slate-300 dark:border-slate-700 cursor-pointer"
               >
                 Close
               </Button>

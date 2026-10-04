@@ -261,30 +261,30 @@ export function ResearcherTelemetryView({
         <div className="absolute bottom-0 left-1/3 -mb-20 w-72 h-72 rounded-full bg-emerald-500/10 blur-3xl pointer-events-none" />
 
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-          <div className="space-y-3.5 max-w-2xl">
+          <div className="space-y-4 max-w-2xl">
             {/* Live Engine Status Badge */}
-            <div className="flex flex-wrap items-center gap-2.5">
-              <span className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full text-xs font-bold bg-emerald-500/15 border border-emerald-500/30 text-emerald-400">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full text-sm font-bold bg-emerald-500/15 border border-emerald-500/30 text-emerald-400">
                 <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
                 <span className="tracking-wide uppercase font-mono">
                   {activeModel?.status === "loaded" || !activeModel?.status ? "Live Inference Engine Online" : activeModel.status}
                 </span>
               </span>
 
-              <Badge variant="outline" className="border-teal-500/30 bg-teal-500/10 text-teal-300 font-mono text-xs sm:text-sm font-semibold px-3 py-1">
+              <Badge variant="outline" className="border-teal-500/30 bg-teal-500/10 text-teal-300 font-mono text-sm sm:text-base font-bold px-3.5 py-1.5">
                 PyTorch v2.1 • MediaPipe Hands v0.10
               </Badge>
             </div>
 
             {/* Model Architecture Title */}
             <div>
-              <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-white flex items-center gap-3">
+              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-white flex flex-wrap items-center gap-3">
                 <span>{activeModel?.model_version || "LSTM-Residual Spatial v1.0"}</span>
-                <span className="text-xs sm:text-sm px-3 py-1 rounded-lg bg-teal-500/20 text-teal-300 font-mono font-bold">
+                <span className="text-sm sm:text-base px-3.5 py-1 rounded-lg bg-teal-500/20 text-teal-300 font-mono font-bold">
                   Hybrid BiLSTM
                 </span>
               </h1>
-              <p className="text-sm sm:text-base text-slate-200 mt-1.5 leading-relaxed">
+              <p className="text-base sm:text-lg text-slate-200 mt-2 leading-relaxed font-normal">
                 {language === "kh"
                   ? "ប្រព័ន្ធវិភាគបណ្តាញប្រសាទសិប្បនិម្មិតក្នុងពេលជាក់ស្តែង គណនាទិន្នន័យ 21 ចំណុចកាយវិការដៃ សម្រាប់ភាសាសញ្ញាខ្មែរ"
                   : "Real-time spatio-temporal sign gesture classification pipeline with 21-joint 3D kinematic normalization & residual temporal windowing."}
@@ -292,43 +292,43 @@ export function ResearcherTelemetryView({
             </div>
 
             {/* Micro Benchmark Indicators */}
-            <div className="flex flex-wrap items-center gap-4 pt-1 text-sm text-slate-300">
-              <div className="flex items-center gap-1.5">
-                <Activity className="w-4 h-4 text-teal-400" />
-                <span>Latency: <strong className="text-white font-mono text-sm sm:text-base">~32ms</strong></span>
+            <div className="flex flex-wrap items-center gap-4 pt-1 text-base sm:text-lg text-slate-300 font-medium">
+              <div className="flex items-center gap-2">
+                <Activity className="w-5 h-5 text-teal-400" />
+                <span>Latency: <strong className="text-white font-mono text-base sm:text-lg font-bold">~32ms</strong></span>
               </div>
-              <div className="w-1.5 h-1.5 rounded-full bg-slate-600" />
-              <div className="flex items-center gap-1.5">
-                <Clock className="w-4 h-4 text-emerald-400" />
-                <span>Sampling: <strong className="text-white font-mono text-sm sm:text-base">30 FPS Stream</strong></span>
+              <div className="w-2 h-2 rounded-full bg-slate-600" />
+              <div className="flex items-center gap-2">
+                <Clock className="w-5 h-5 text-emerald-400" />
+                <span>Sampling: <strong className="text-white font-mono text-base sm:text-lg font-bold">30 FPS Stream</strong></span>
               </div>
-              <div className="w-1.5 h-1.5 rounded-full bg-slate-600" />
-              <div className="flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-cyan-400" />
-                <span>Validation Accuracy: <strong className="text-white font-mono text-sm sm:text-base">{activeModel?.test_accuracy ? `${(activeModel.test_accuracy * 100).toFixed(1)}%` : "94.8%"}</strong></span>
+              <div className="w-2 h-2 rounded-full bg-slate-600" />
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="w-5 h-5 text-cyan-400" />
+                <span>Accuracy: <strong className="text-white font-mono text-base sm:text-lg font-bold">{activeModel?.test_accuracy ? `${(activeModel.test_accuracy * 100).toFixed(1)}%` : "94.8%"}</strong></span>
               </div>
             </div>
           </div>
 
           {/* Action Buttons */}
-          <div className="flex flex-wrap sm:flex-nowrap items-center gap-3 self-start lg:self-center">
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-3.5 self-start lg:self-center">
             <Button
               variant="outline"
               size="sm"
               onClick={onReloadModel}
               disabled={isReloadingModel}
-              className="rounded-xl border-slate-700 bg-slate-800/80 hover:bg-slate-700/80 text-slate-200 hover:text-white text-sm font-semibold gap-2.5 h-11 px-5 cursor-pointer backdrop-blur-xs transition-all shadow-xs"
+              className="rounded-xl border-slate-700 bg-slate-800/80 hover:bg-slate-700/80 text-slate-200 hover:text-white text-base font-bold gap-2.5 h-12 px-5.5 cursor-pointer backdrop-blur-xs transition-all shadow-xs"
             >
-              <RefreshCw className={`w-4 h-4 text-teal-400 ${isReloadingModel ? "animate-spin" : ""}`} />
+              <RefreshCw className={`w-5 h-5 text-teal-400 ${isReloadingModel ? "animate-spin" : ""}`} />
               <span>{isReloadingModel ? (language === "kh" ? "កំពុងដំណើរការឡើងវិញ..." : "Reloading Engine...") : (language === "kh" ? "ផ្ទុកគំរូឡើងវិញ" : "Reload Model")}</span>
             </Button>
 
             <Button
               size="sm"
               onClick={onTestLive}
-              className="rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-sm font-bold gap-2.5 h-11 px-5.5 cursor-pointer shadow-lg shadow-teal-900/40 transition-all hover:scale-[1.02] active:scale-[0.98]"
+              className="rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-base font-bold gap-2.5 h-12 px-6 cursor-pointer shadow-lg shadow-teal-900/40 transition-all hover:scale-[1.02] active:scale-[0.98]"
             >
-              <Target className="w-4 h-4 text-emerald-200" />
+              <Target className="w-5 h-5 text-emerald-200" />
               <span>{language === "kh" ? "សាកល្បងជាមួយកាមេរ៉ាផ្ទាល់" : "Test in Live Camera"}</span>
             </Button>
           </div>
@@ -340,99 +340,99 @@ export function ResearcherTelemetryView({
           ══════════════════════════════════════════════════════════════ */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Metric 1: Temporal Sliding Window */}
-        <div className="group p-5 rounded-2xl bg-white dark:bg-[#080d1a] border border-slate-200 dark:border-slate-800/80 shadow-xs hover:border-teal-500/40 transition-all">
+        <div className="group p-5 sm:p-6 rounded-2xl bg-white dark:bg-[#080d1a] border border-slate-200 dark:border-slate-800/80 shadow-xs hover:border-teal-500/40 transition-all">
           <div className="flex items-center justify-between">
-            <span className="text-xs sm:text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <span className="text-sm sm:text-base font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               Temporal Window
             </span>
-            <div className="w-9 h-9 rounded-xl bg-teal-500/10 text-teal-600 dark:text-teal-400 flex items-center justify-center">
-              <Clock className="w-4.5 h-4.5" />
+            <div className="w-10 h-10 rounded-xl bg-teal-500/10 text-teal-600 dark:text-teal-400 flex items-center justify-center">
+              <Clock className="w-5 h-5" />
             </div>
           </div>
-          <div className="mt-2.5">
-            <div className="text-3xl font-black text-slate-900 dark:text-white tracking-tight">
-              {activeModel?.frame_window || 30} <span className="text-base font-semibold text-slate-400">Frames</span>
+          <div className="mt-3">
+            <div className="text-3xl sm:text-4xl lg:text-5xl font-black text-slate-900 dark:text-white tracking-tight font-mono">
+              {activeModel?.frame_window || 30} <span className="text-lg sm:text-xl font-bold text-slate-400">Frames</span>
             </div>
-            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
+            <p className="text-sm sm:text-base text-slate-500 dark:text-slate-400 mt-2 font-medium">
               1.0s buffer at 30 FPS rolling stride
             </p>
           </div>
           {/* Buffer visualization indicator */}
-          <div className="mt-3.5 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500">
+          <div className="mt-4 pt-3.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-sm text-slate-500">
             <span>Buffer Stride: 1 Frame</span>
-            <span className="font-mono text-teal-600 dark:text-teal-400 font-semibold">1000ms FIFO</span>
+            <span className="font-mono text-teal-600 dark:text-teal-400 font-bold">1000ms FIFO</span>
           </div>
         </div>
 
         {/* Metric 2: Kinematic Feature Dimension */}
-        <div className="group p-5 rounded-2xl bg-white dark:bg-[#080d1a] border border-slate-200 dark:border-slate-800/80 shadow-xs hover:border-cyan-500/40 transition-all">
+        <div className="group p-5 sm:p-6 rounded-2xl bg-white dark:bg-[#080d1a] border border-slate-200 dark:border-slate-800/80 shadow-xs hover:border-cyan-500/40 transition-all">
           <div className="flex items-center justify-between">
-            <span className="text-xs sm:text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <span className="text-sm sm:text-base font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               Feature Dimension
             </span>
-            <div className="w-9 h-9 rounded-xl bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 flex items-center justify-center">
-              <Layers className="w-4.5 h-4.5" />
+            <div className="w-10 h-10 rounded-xl bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 flex items-center justify-center">
+              <Layers className="w-5 h-5" />
             </div>
           </div>
-          <div className="mt-2.5">
-            <div className="text-3xl font-black text-slate-900 dark:text-white tracking-tight">
-              {activeModel?.feature_dimension || 63} <span className="text-base font-semibold text-slate-400">Dimensions</span>
+          <div className="mt-3">
+            <div className="text-3xl sm:text-4xl lg:text-5xl font-black text-slate-900 dark:text-white tracking-tight font-mono">
+              {activeModel?.feature_dimension || 63} <span className="text-lg sm:text-xl font-bold text-slate-400">Dims</span>
             </div>
-            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
+            <p className="text-sm sm:text-base text-slate-500 dark:text-slate-400 mt-2 font-medium">
               21 joints × 3D coordinates (Δx, Δy, Δz)
             </p>
           </div>
-          <div className="mt-3.5 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500">
+          <div className="mt-4 pt-3.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-sm text-slate-500">
             <span>Tensor Format</span>
-            <span className="font-mono text-cyan-600 dark:text-cyan-400 font-semibold">[Batch, 30, 63]</span>
+            <span className="font-mono text-cyan-600 dark:text-cyan-400 font-bold">[Batch, 30, 63]</span>
           </div>
         </div>
 
         {/* Metric 3: Confidence Gate */}
-        <div className="group p-5 rounded-2xl bg-white dark:bg-[#080d1a] border border-slate-200 dark:border-slate-800/80 shadow-xs hover:border-emerald-500/40 transition-all">
+        <div className="group p-5 sm:p-6 rounded-2xl bg-white dark:bg-[#080d1a] border border-slate-200 dark:border-slate-800/80 shadow-xs hover:border-emerald-500/40 transition-all">
           <div className="flex items-center justify-between">
-            <span className="text-xs sm:text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <span className="text-sm sm:text-base font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               Confidence Gate
             </span>
-            <div className="w-9 h-9 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-              <ShieldCheck className="w-4.5 h-4.5" />
+            <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+              <ShieldCheck className="w-5 h-5" />
             </div>
           </div>
-          <div className="mt-2.5">
-            <div className="text-3xl font-black text-slate-900 dark:text-white tracking-tight">
-              65% <span className="text-base font-semibold text-slate-400">Min Threshold</span>
+          <div className="mt-3">
+            <div className="text-3xl sm:text-4xl lg:text-5xl font-black text-slate-900 dark:text-white tracking-tight font-mono">
+              65% <span className="text-lg sm:text-xl font-bold text-slate-400">Min Threshold</span>
             </div>
-            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
+            <p className="text-sm sm:text-base text-slate-500 dark:text-slate-400 mt-2 font-medium">
               Dual-stage hysteresis rejection filter
             </p>
           </div>
-          <div className="mt-3.5 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500">
+          <div className="mt-4 pt-3.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-sm text-slate-500">
             <span>Suppression Rate</span>
-            <span className="font-mono text-emerald-600 dark:text-emerald-400 font-semibold">&lt; 0.65 Rejected</span>
+            <span className="font-mono text-emerald-600 dark:text-emerald-400 font-bold">&lt; 0.65 Rejected</span>
           </div>
         </div>
 
         {/* Metric 4: Active Vocabulary Scope */}
-        <div className="group p-5 rounded-2xl bg-white dark:bg-[#080d1a] border border-slate-200 dark:border-slate-800/80 shadow-xs hover:border-purple-500/40 transition-all">
+        <div className="group p-5 sm:p-6 rounded-2xl bg-white dark:bg-[#080d1a] border border-slate-200 dark:border-slate-800/80 shadow-xs hover:border-purple-500/40 transition-all">
           <div className="flex items-center justify-between">
-            <span className="text-xs sm:text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <span className="text-sm sm:text-base font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
               Supported Classes
             </span>
-            <div className="w-9 h-9 rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center">
-              <Sparkles className="w-4.5 h-4.5" />
+            <div className="w-10 h-10 rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center">
+              <Sparkles className="w-5 h-5" />
             </div>
           </div>
-          <div className="mt-2.5">
-            <div className="text-3xl font-black text-slate-900 dark:text-white tracking-tight">
-              {activeModel?.num_classes || vocabularyList.length} <span className="text-base font-semibold text-slate-400">Gestures</span>
+          <div className="mt-3">
+            <div className="text-3xl sm:text-4xl lg:text-5xl font-black text-slate-900 dark:text-white tracking-tight font-mono">
+              {activeModel?.num_classes || vocabularyList.length} <span className="text-lg sm:text-xl font-bold text-slate-400">Gestures</span>
             </div>
-            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
+            <p className="text-sm sm:text-base text-slate-500 dark:text-slate-400 mt-2 font-medium">
               Multi-class softmax probability matrix
             </p>
           </div>
-          <div className="mt-3.5 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500">
+          <div className="mt-4 pt-3.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-sm text-slate-500">
             <span>Lexical Coverage</span>
-            <span className="font-mono text-purple-600 dark:text-purple-400 font-semibold">100% Calibrated</span>
+            <span className="font-mono text-purple-600 dark:text-purple-400 font-bold">100% Calibrated</span>
           </div>
         </div>
       </div>
@@ -444,11 +444,11 @@ export function ResearcherTelemetryView({
         {/* Section Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200 dark:border-slate-800">
           <div>
-            <h3 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2.5">
-              <Cpu className="w-5 h-5 text-teal-500" />
+            <h3 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white flex items-center gap-2.5">
+              <Cpu className="w-6 h-6 text-teal-500" />
               <span>{language === "kh" ? "គំរូប្លង់ MediaPipe 21 ចំណុចកាយវិការដៃ" : "MediaPipe 21 Hand Landmark Topology Specification"}</span>
             </h3>
-            <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+            <p className="text-base sm:text-lg text-slate-500 dark:text-slate-400 mt-1.5">
               {language === "kh"
                 ? "កូអរដោនេ 3D មានលក្ខណៈធម្មតានីយកម្ម ផ្ទេរទៅក្នុងបណ្តាញ LSTM សម្រាប់កំណត់សម្គាល់កាយវិការ"
                 : "Kinematic joint graph with 21 degrees of freedom mapped into 63-dimensional normalized spatial vectors."}
@@ -456,10 +456,10 @@ export function ResearcherTelemetryView({
           </div>
 
           <div className="flex items-center gap-2.5">
-            <span className="text-sm text-slate-400 font-mono hidden sm:inline">
+            <span className="text-sm sm:text-base text-slate-400 font-mono hidden sm:inline">
               Hover joints or cards to inspect
             </span>
-            <Badge variant="outline" className="border-teal-500/30 text-teal-600 dark:text-teal-400 bg-teal-500/10 text-sm px-3.5 py-1 font-semibold">
+            <Badge variant="outline" className="border-teal-500/30 text-teal-600 dark:text-teal-400 bg-teal-500/10 text-sm sm:text-base px-4 py-1.5 font-bold">
               Kinematic Skeleton Graph
             </Badge>
           </div>
@@ -468,13 +468,13 @@ export function ResearcherTelemetryView({
         {/* Split Studio: Left Interactive SVG Hand, Right Kinematic Chains */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Left Column: Interactive Vector SVG Hand Landmark Visualizer */}
-          <div className="lg:col-span-5 flex flex-col items-center justify-center p-5 rounded-2xl bg-slate-50/70 dark:bg-[#050811] border border-slate-200/80 dark:border-slate-800/60 relative">
-            <div className="w-full flex items-center justify-between mb-3 text-sm">
-              <span className="font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-teal-500" />
+          <div className="lg:col-span-5 flex flex-col items-center justify-center p-5 sm:p-6 rounded-2xl bg-slate-50/70 dark:bg-[#050811] border border-slate-200/80 dark:border-slate-800/60 relative">
+            <div className="w-full flex items-center justify-between mb-3 text-base">
+              <span className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2">
+                <span className="w-3 h-3 rounded-full bg-teal-500" />
                 Hand Landmark Graph (Right Hand)
               </span>
-              <span className="text-xs font-mono font-medium text-slate-400">21 Nodes • 21 Bones</span>
+              <span className="text-sm font-mono font-semibold text-slate-400">21 Nodes • 21 Bones</span>
             </div>
 
             {/* SVG Visualizer */}
@@ -584,15 +584,15 @@ export function ResearcherTelemetryView({
             </div>
 
             {/* Normalization Formula Card */}
-            <div className="w-full mt-4 p-4 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+            <div className="w-full mt-4 p-4.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
               <div className="flex items-center justify-between text-slate-500 mb-2">
-                <span className="text-sm font-bold text-slate-700 dark:text-slate-300">Normalization Transformation</span>
-                <span className="font-mono text-xs font-bold text-teal-600 dark:text-teal-400">Wrist-Centered</span>
+                <span className="text-base font-bold text-slate-800 dark:text-slate-200">Normalization Transformation</span>
+                <span className="font-mono text-xs sm:text-sm font-bold text-teal-600 dark:text-teal-400">Wrist-Centered</span>
               </div>
-              <div className="font-mono text-sm font-bold text-center py-2 px-3 rounded-lg bg-slate-50 dark:bg-slate-950 text-teal-700 dark:text-teal-300 border border-slate-200/60 dark:border-slate-800">
+              <div className="font-mono text-base sm:text-lg font-bold text-center py-2.5 px-4 rounded-lg bg-slate-50 dark:bg-slate-950 text-teal-700 dark:text-teal-300 border border-slate-200/60 dark:border-slate-800">
                 p&apos;_i = (p_i - p_0) / ||p_9 - p_0||₂
               </div>
-              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-2 text-center">
+              <p className="text-sm sm:text-base text-slate-500 dark:text-slate-400 mt-2 text-center font-medium">
                 Translates origin to wrist and scales by palm span for user-distance invariance.
               </p>
             </div>
@@ -601,31 +601,31 @@ export function ResearcherTelemetryView({
           {/* Right Column: Active Joint Inspector & Kinematic Chain Cards */}
           <div className="lg:col-span-7 space-y-4">
             {/* Active Landmark Spotlight Card */}
-            <div className={`p-5 rounded-2xl border transition-all ${activeChainInfo.bgLight} ${activeChainInfo.border}`}>
+            <div className={`p-5 sm:p-6 rounded-2xl border transition-all ${activeChainInfo.bgLight} ${activeChainInfo.border}`}>
               <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-3.5">
                   <span
-                    className="w-9 h-9 rounded-xl text-white font-mono font-bold text-sm flex items-center justify-center shadow-xs"
+                    className="w-11 h-11 rounded-xl text-white font-mono font-bold text-base flex items-center justify-center shadow-xs"
                     style={{ backgroundColor: activeChainInfo.color }}
                   >
                     #{activeLandmark.id}
                   </span>
                   <div>
-                    <h4 className="text-base sm:text-lg font-black text-slate-900 dark:text-white">
+                    <h4 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white">
                       {activeLandmark.name}
                     </h4>
-                    <span className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+                    <span className="text-sm sm:text-base text-slate-500 dark:text-slate-400 font-medium">
                       {activeChainInfo.nameEn} • {activeChainInfo.range}
                     </span>
                   </div>
                 </div>
 
-                <Badge variant="outline" className={`text-xs sm:text-sm font-mono font-bold px-3 py-1 ${activeChainInfo.textColor} border-current/30`}>
+                <Badge variant="outline" className={`text-sm font-mono font-bold px-3.5 py-1.5 ${activeChainInfo.textColor} border-current/30`}>
                   {activeChainInfo.dof}
                 </Badge>
               </div>
 
-              <p className="text-sm text-slate-700 dark:text-slate-200 mt-3 leading-relaxed">
+              <p className="text-base text-slate-700 dark:text-slate-200 mt-3.5 leading-relaxed font-normal">
                 {activeLandmark.role}
               </p>
             </div>
@@ -641,7 +641,7 @@ export function ResearcherTelemetryView({
                     key={chainKey}
                     onMouseEnter={() => setHoveredChain(chainKey)}
                     onMouseLeave={() => setHoveredChain(null)}
-                    className={`p-4 rounded-2xl border text-sm transition-all cursor-pointer relative overflow-hidden ${
+                    className={`p-4.5 rounded-2xl border transition-all cursor-pointer relative overflow-hidden ${
                       isHovered
                         ? `${chain.bgLight} ${chain.border} shadow-sm translate-y-[-1px]`
                         : "bg-slate-50 dark:bg-slate-900/60 border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700"
@@ -653,25 +653,25 @@ export function ResearcherTelemetryView({
                       style={{ backgroundColor: chain.color }}
                     />
 
-                    <div className="pl-1.5 space-y-1.5">
+                    <div className="pl-2 space-y-2">
                       <div className="flex items-center justify-between">
-                        <span className="font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                        <span className="font-bold text-base text-slate-900 dark:text-white flex items-center gap-2">
                           <span
                             className="w-2.5 h-2.5 rounded-full"
                             style={{ backgroundColor: chain.color }}
                           />
                           {chain.nameEn}
                         </span>
-                        <span className="text-xs font-mono font-semibold text-slate-400">
+                        <span className="text-xs sm:text-sm font-mono font-bold text-slate-400">
                           {chain.range.split(" ")[0]} {chain.range.split(" ")[1]}
                         </span>
                       </div>
 
-                      <p className="text-xs sm:text-sm font-medium text-slate-600 dark:text-slate-300">
+                      <p className="text-sm sm:text-base font-bold text-slate-700 dark:text-slate-200">
                         {chain.dof}
                       </p>
 
-                      <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2 leading-relaxed">
+                      <p className="text-sm text-slate-500 dark:text-slate-400 line-clamp-2 leading-relaxed font-medium">
                         {chain.desc}
                       </p>
                     </div>
@@ -690,11 +690,11 @@ export function ResearcherTelemetryView({
         {/* Header & Controls */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
           <div>
-            <h3 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2.5">
-              <Sparkles className="w-5 h-5 text-emerald-500" />
+            <h3 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white flex items-center gap-2.5">
+              <Sparkles className="w-6 h-6 text-emerald-500" />
               <span>{language === "kh" ? "បញ្ជីវាក្យស័ព្ទកាយវិការសកម្ម" : "Active Model Vocabulary & Gestures"}</span>
             </h3>
-            <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+            <p className="text-base sm:text-lg text-slate-500 dark:text-slate-400 mt-1.5">
               {language === "kh"
                 ? "ថ្នាក់ចំណាត់ថ្នាក់ Softmax សកម្មនៅក្នុងគំរូបណ្តាញប្រសាទបច្ចុប្បន្ន"
                 : "Active Softmax probability classes trained and verified in current checkpoint."}
@@ -703,36 +703,36 @@ export function ResearcherTelemetryView({
 
           {/* Search Input & Quick Actions */}
           <div className="flex flex-wrap sm:flex-nowrap items-center gap-3">
-            <div className="relative w-full sm:w-72">
-              <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+            <div className="relative w-full sm:w-80">
+              <Search className="w-5 h-5 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={language === "kh" ? "ស្វែងរកកាយវិការ..." : "Search gestures..."}
-                className="w-full pl-10 pr-4 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+                className="w-full pl-11 pr-4 py-3 rounded-xl text-base bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 font-medium"
               />
             </div>
 
             <Button
               size="sm"
               onClick={onTestLive}
-              className="rounded-xl text-sm bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer gap-2 h-10 px-4.5 shadow-xs shrink-0"
+              className="rounded-xl text-base bg-emerald-600 hover:bg-emerald-500 text-white font-bold cursor-pointer gap-2 h-12 px-5.5 shadow-xs shrink-0"
             >
-              <Target className="w-4 h-4" />
+              <Target className="w-5 h-5" />
               <span>{language === "kh" ? "សាកល្បងទាំងអស់" : "Live Camera"}</span>
             </Button>
           </div>
         </div>
 
         {/* Category Pills */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
           {categories.map((cat) => (
             <button
               key={cat}
               type="button"
               onClick={() => setSelectedCategory(cat)}
-              className={`px-3.5 py-1.5 rounded-xl text-sm font-semibold transition-all cursor-pointer capitalize ${
+              className={`px-4.5 py-2 rounded-xl text-base font-bold transition-all cursor-pointer capitalize ${
                 selectedCategory === cat
                   ? "bg-teal-600 text-white shadow-xs"
                   : "bg-slate-100 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
@@ -741,7 +741,7 @@ export function ResearcherTelemetryView({
               {cat === "all" ? (language === "kh" ? "ទាំងអស់" : "All Categories") : cat}
             </button>
           ))}
-          <span className="text-sm text-slate-400 ml-auto font-mono">
+          <span className="text-base text-slate-400 ml-auto font-mono font-medium">
             {filteredVocabulary.length} {language === "kh" ? "កាយវិការ" : "gestures active"}
           </span>
         </div>
@@ -751,46 +751,46 @@ export function ResearcherTelemetryView({
           {filteredVocabulary.map((item) => (
             <div
               key={item.key}
-              className="group p-5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/90 dark:border-slate-800/80 hover:border-teal-500/40 hover:bg-white dark:hover:bg-slate-900 transition-all flex flex-col justify-between space-y-3.5 shadow-xs"
+              className="group p-5 sm:p-6 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/90 dark:border-slate-800/80 hover:border-teal-500/40 hover:bg-white dark:hover:bg-slate-900 transition-all flex flex-col justify-between space-y-4 shadow-xs"
             >
-              <div className="space-y-2">
+              <div className="space-y-2.5">
                 {/* Top Tags: Category & Confidence */}
-                <div className="flex items-center justify-between text-xs">
-                  <span className="px-2.5 py-1 rounded-md bg-slate-200/60 dark:bg-slate-800 text-slate-600 dark:text-slate-400 font-semibold">
+                <div className="flex items-center justify-between text-sm">
+                  <span className="px-3 py-1 rounded-md bg-slate-200/60 dark:bg-slate-800 text-slate-600 dark:text-slate-400 font-semibold">
                     {language === "kh" && item.categoryKh ? item.categoryKh : item.category}
                   </span>
-                  <span className="px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 font-mono font-bold">
+                  <span className="px-2.5 py-1 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 font-mono font-bold">
                     {Math.round(item.confidence * 100)}%
                   </span>
                 </div>
 
                 {/* Khmer Script */}
-                <h4 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-wide">
+                <h4 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-wide">
                   {item.khmer}
                 </h4>
 
                 {/* English & Phonetic */}
-                <p className="text-sm text-slate-700 dark:text-slate-200 font-semibold line-clamp-1">
+                <p className="text-base sm:text-lg text-slate-800 dark:text-slate-100 font-bold line-clamp-1">
                   {item.english}
                 </p>
-                <p className="text-xs sm:text-sm font-mono text-teal-600 dark:text-teal-400 font-medium">
+                <p className="text-sm sm:text-base font-mono text-teal-600 dark:text-teal-400 font-medium">
                   /{item.phonetic}/
                 </p>
               </div>
 
               {/* Card Footer: Difficulty & Test Action */}
-              <div className="pt-2.5 border-t border-slate-200/60 dark:border-slate-800 flex items-center justify-between text-xs">
-                <span className="text-xs text-slate-400 font-medium">
+              <div className="pt-3 border-t border-slate-200/60 dark:border-slate-800 flex items-center justify-between text-sm">
+                <span className="text-sm text-slate-400 font-medium">
                   {item.difficulty}
                 </span>
 
                 <button
                   type="button"
                   onClick={onTestLive}
-                  className="text-teal-600 dark:text-teal-400 hover:text-teal-500 font-bold flex items-center gap-1.5 cursor-pointer transition-colors text-xs sm:text-sm"
+                  className="text-teal-600 dark:text-teal-400 hover:text-teal-500 font-bold flex items-center gap-1.5 cursor-pointer transition-colors text-sm sm:text-base"
                 >
                   <span>{language === "kh" ? "សាកល្បង" : "Test Sign"}</span>
-                  <ArrowUpRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
+                  <ArrowUpRight className="w-4 h-4 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
                 </button>
               </div>
             </div>

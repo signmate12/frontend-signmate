@@ -3091,16 +3091,16 @@ export default function DashboardPage() {
                     variant="outline"
                     onClick={handleReloadModel}
                     disabled={isReloadingModel}
-                    className="rounded-xl text-xs border-amber-300 dark:border-amber-500/40 text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-500/10 gap-1.5 cursor-pointer"
+                    className="h-11 px-4.5 rounded-xl text-base font-bold border-amber-300 dark:border-amber-500/40 text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-500/10 gap-2 cursor-pointer"
                   >
-                    <RefreshCw className={`w-3.5 h-3.5 ${isReloadingModel ? "animate-spin" : ""}`} />
+                    <RefreshCw className={`w-4.5 h-4.5 ${isReloadingModel ? "animate-spin" : ""}`} />
                     <span>Reload AI Model</span>
                   </Button>
                   <Button
                     variant="outline"
                     size="sm"
                     onClick={() => setActiveNavTab("dashboard")}
-                    className="rounded-xl text-xs border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                    className="h-11 px-4.5 rounded-xl text-base font-bold border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                   >
                     ← {language === "kh" ? "ត្រឡប់ទៅទិដ្ឋភាពទូទៅ" : "Back to Overview"}
                   </Button>
@@ -3108,29 +3108,29 @@ export default function DashboardPage() {
               </div>
 
               {/* Segmented Admin Sub-views: Dataset Reviews vs Admin Portal Suite */}
-              <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
+              <div className="flex flex-wrap items-center gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
                 <button
                   type="button"
                   onClick={() => setAdminSubView("users")}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+                  className={`flex items-center gap-2.5 px-5 py-2.5 rounded-xl text-base font-bold transition-all cursor-pointer ${
                     adminSubView === "users"
                       ? "bg-amber-500 text-white shadow-md shadow-amber-500/20"
                       : "bg-slate-100 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
                   }`}
                 >
-                  <Users className="w-4 h-4" />
+                  <Users className="w-5 h-5" />
                   <span>{language === "kh" ? "គ្រប់គ្រងអ្នកប្រើ & សិទ្ធិ" : "User Access & Roles"}</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setAdminSubView("reviews")}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+                  className={`flex items-center gap-2.5 px-5 py-2.5 rounded-xl text-base font-bold transition-all cursor-pointer ${
                     adminSubView === "reviews"
                       ? "bg-amber-500 text-white shadow-md shadow-amber-500/20"
                       : "bg-slate-100 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
                   }`}
                 >
-                  <ShieldCheck className="w-4 h-4" />
+                  <ShieldCheck className="w-5 h-5" />
                   <span>{language === "kh" ? "ការអនុម័តសំណុំទិន្នន័យ" : "Dataset Reviews"}</span>
                 </button>
               </div>
@@ -3148,13 +3148,13 @@ export default function DashboardPage() {
           ) : (
             <div className="space-y-6 animate-in fade-in duration-200 py-8">
               <div className="p-8 max-w-md mx-auto rounded-3xl bg-white dark:bg-[#080c18] border border-slate-200 dark:border-slate-800 text-center space-y-4 shadow-lg">
-                <div className="w-14 h-14 rounded-2xl bg-amber-500/10 text-amber-500 border border-amber-500/20 flex items-center justify-center mx-auto">
-                  <ShieldCheck className="w-7 h-7" />
+                <div className="w-16 h-16 rounded-2xl bg-amber-500/10 text-amber-500 border border-amber-500/20 flex items-center justify-center mx-auto">
+                  <ShieldCheck className="w-8 h-8" />
                 </div>
-                <h3 className="text-lg font-bold text-slate-900 dark:text-white">
+                <h3 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
                   {language === "kh" ? "ត្រូវការសិទ្ធិអ្នកគ្រប់គ្រង" : "Administrator Privileges Required"}
                 </h3>
-                <p className="text-xs text-slate-500 leading-relaxed">
+                <p className="text-base text-slate-500 dark:text-slate-400 leading-relaxed">
                   {language === "kh"
                     ? "ផ្ទាំងគ្រប់គ្រងនេះ ត្រូវបានកំណត់សម្រាប់តែគណនី Administrator ប្រព័ន្ធប៉ុណ្ណោះ ដើម្បីគ្រប់គ្រងគណនី និង reload AI model។"
                     : "This console is restricted to system administrators for managing user permissions, dataset reviews, and reloading AI models."}
@@ -3162,7 +3162,7 @@ export default function DashboardPage() {
                 <Button
                   variant="outline"
                   onClick={() => setActiveNavTab("dashboard")}
-                  className="rounded-xl text-xs border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                  className="h-11 px-5 rounded-xl text-base font-bold border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer mt-2"
                 >
                   {language === "kh" ? "ត្រឡប់ទៅទិដ្ឋភាពទូទៅ" : "Return to Overview"}
                 </Button>
