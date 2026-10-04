@@ -99,21 +99,21 @@ export default function AdminPage() {
               <Button
                 variant="ghost"
                 size="sm"
-                className="rounded-xl text-xs text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white gap-1.5 cursor-pointer h-9 px-3"
+                className="rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white gap-2 cursor-pointer h-10 px-3.5"
               >
                 <ArrowLeft className="w-4 h-4" />
                 <span>{language === "kh" ? "ផ្ទាំងគ្រប់គ្រង" : "Dashboard"}</span>
               </Button>
             </Link>
-            <div className="h-4 w-px bg-slate-200 dark:bg-slate-800" />
-            <span className="text-xs font-mono font-semibold text-slate-400">
+            <div className="h-5 w-px bg-slate-200 dark:bg-slate-800" />
+            <span className="text-sm font-mono font-semibold text-slate-400 hidden sm:inline">
               SignMate Enterprise Console
             </span>
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400">
-              <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+            <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400">
+              <span className="w-2 h-2 rounded-full bg-rose-500" />
               <span>Admin Role Verified</span>
             </span>
           </div>
