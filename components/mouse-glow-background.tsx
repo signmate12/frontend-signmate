@@ -96,19 +96,6 @@ export function MouseGlowBackground() {
             : `radial-gradient(350px circle at var(--mouse-x) var(--mouse-y), rgba(5, 150, 105, 0.05), transparent 75%)`,
         }}
       />
-
-      {/* Interactive Dot Grid that reveals under the cursor */}
-      <div
-        className="absolute inset-0 opacity-[0.25] dark:opacity-[0.35]"
-        style={{
-          backgroundImage: isDark
-            ? `radial-gradient(rgba(255, 255, 255, 0.14) 1px, transparent 1px)`
-            : `radial-gradient(rgba(0, 0, 0, 0.08) 1px, transparent 1px)`,
-          backgroundSize: "28px 28px",
-          WebkitMaskImage: `radial-gradient(450px circle at var(--mouse-x) var(--mouse-y), black 20%, transparent 80%)`,
-          maskImage: `radial-gradient(450px circle at var(--mouse-x) var(--mouse-y), black 20%, transparent 80%)`,
-        }}
-      />
     </div>
   );
 }

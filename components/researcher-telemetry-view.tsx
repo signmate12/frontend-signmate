@@ -255,81 +255,79 @@ export function ResearcherTelemetryView({
       {/* ══════════════════════════════════════════════════════════════
           1. TELEMETRY HERO CONTROL CENTER
           ══════════════════════════════════════════════════════════════ */}
-      <div className="relative overflow-hidden rounded-3xl border border-teal-500/20 bg-gradient-to-br from-slate-900 via-slate-900 to-[#080e1c] text-white p-6 sm:p-8 shadow-xl shadow-teal-950/20">
-        {/* Subtle background glow accents */}
-        <div className="absolute top-0 right-0 -mr-20 -mt-20 w-80 h-80 rounded-full bg-teal-500/10 blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 left-1/3 -mb-20 w-72 h-72 rounded-full bg-emerald-500/10 blur-3xl pointer-events-none" />
-
-        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-          <div className="space-y-4 max-w-2xl">
-            {/* Live Engine Status Badge */}
+      <div className="relative overflow-hidden rounded-3xl border border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-gradient-to-br dark:from-slate-900 dark:via-[#0b1324] dark:to-[#080d1a] text-slate-900 dark:text-white p-7 sm:p-9 shadow-sm dark:shadow-xl dark:shadow-slate-950/40">
+        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-8">
+          <div className="space-y-4 max-w-3xl">
+            {/* Live Engine Status Badge & Architecture */}
             <div className="flex flex-wrap items-center gap-3">
-              <span className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full text-sm font-bold bg-emerald-500/15 border border-emerald-500/30 text-emerald-400">
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
-                <span className="tracking-wide uppercase font-mono">
-                  {activeModel?.status === "loaded" || !activeModel?.status ? "Live Inference Engine Online" : activeModel.status}
+              <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-sm font-bold bg-emerald-500/15 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400">
+                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
+                <span className="uppercase tracking-wider font-mono text-xs sm:text-sm">
+                  {activeModel?.status === "loaded" || !activeModel?.status ? "Live Inference Online" : activeModel.status}
                 </span>
               </span>
 
-              <Badge variant="outline" className="border-teal-500/30 bg-teal-500/10 text-teal-300 font-mono text-sm sm:text-base font-bold px-3.5 py-1.5">
-                PyTorch v2.1 • MediaPipe Hands v0.10
-              </Badge>
+              <span className="px-3.5 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800/90 text-slate-700 dark:text-slate-300 font-mono text-xs sm:text-sm font-semibold border border-slate-200 dark:border-slate-700/80">
+                PyTorch v2.1 • MediaPipe Hands
+              </span>
+
+              <span className="px-3.5 py-1.5 rounded-full bg-teal-500/10 dark:bg-teal-500/15 text-teal-700 dark:text-teal-300 font-mono text-xs sm:text-sm font-bold border border-teal-500/30">
+                Hybrid BiLSTM-Residual
+              </span>
             </div>
 
             {/* Model Architecture Title */}
             <div>
-              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-white flex flex-wrap items-center gap-3">
-                <span>{activeModel?.model_version || "LSTM-Residual Spatial v1.0"}</span>
-                <span className="text-sm sm:text-base px-3.5 py-1 rounded-lg bg-teal-500/20 text-teal-300 font-mono font-bold">
-                  Hybrid BiLSTM
-                </span>
+              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-slate-900 dark:text-white font-mono">
+                {activeModel?.model_version || "signmate-demo-v1"}
               </h1>
-              <p className="text-base sm:text-lg text-slate-200 mt-2 leading-relaxed font-normal">
+              <p className="text-base sm:text-lg text-slate-600 dark:text-slate-300 mt-2 leading-relaxed font-normal">
                 {language === "kh"
                   ? "ប្រព័ន្ធវិភាគបណ្តាញប្រសាទសិប្បនិម្មិតក្នុងពេលជាក់ស្តែង គណនាទិន្នន័យ 21 ចំណុចកាយវិការដៃ សម្រាប់ភាសាសញ្ញាខ្មែរ"
                   : "Real-time spatio-temporal sign gesture classification pipeline with 21-joint 3D kinematic normalization & residual temporal windowing."}
               </p>
             </div>
 
-            {/* Micro Benchmark Indicators */}
-            <div className="flex flex-wrap items-center gap-4 pt-1 text-base sm:text-lg text-slate-300 font-medium">
-              <div className="flex items-center gap-2">
-                <Activity className="w-5 h-5 text-teal-400" />
-                <span>Latency: <strong className="text-white font-mono text-base sm:text-lg font-bold">~32ms</strong></span>
+            {/* Clean Telemetry Indicator Badges */}
+            <div className="flex flex-wrap items-center gap-3 pt-2">
+              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/70 text-slate-800 dark:text-slate-200 text-sm sm:text-base font-semibold">
+                <Activity className="w-4.5 h-4.5 text-teal-600 dark:text-teal-400" />
+                <span>Latency: <strong className="font-mono text-slate-900 dark:text-white">~32ms</strong></span>
               </div>
-              <div className="w-2 h-2 rounded-full bg-slate-600" />
-              <div className="flex items-center gap-2">
-                <Clock className="w-5 h-5 text-emerald-400" />
-                <span>Sampling: <strong className="text-white font-mono text-base sm:text-lg font-bold">30 FPS Stream</strong></span>
+              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/70 text-slate-800 dark:text-slate-200 text-sm sm:text-base font-semibold">
+                <Clock className="w-4.5 h-4.5 text-emerald-600 dark:text-emerald-400" />
+                <span>Sampling: <strong className="font-mono text-slate-900 dark:text-white">30 FPS Stream</strong></span>
               </div>
-              <div className="w-2 h-2 rounded-full bg-slate-600" />
-              <div className="flex items-center gap-2">
-                <ShieldCheck className="w-5 h-5 text-cyan-400" />
-                <span>Accuracy: <strong className="text-white font-mono text-base sm:text-lg font-bold">{activeModel?.test_accuracy ? `${(activeModel.test_accuracy * 100).toFixed(1)}%` : "94.8%"}</strong></span>
+              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/70 text-slate-800 dark:text-slate-200 text-sm sm:text-base font-semibold">
+                <ShieldCheck className="w-4.5 h-4.5 text-cyan-600 dark:text-cyan-400" />
+                <span>Accuracy: <strong className="font-mono text-slate-900 dark:text-white">{activeModel?.test_accuracy ? `${(activeModel.test_accuracy * 100).toFixed(1)}%` : "94.8%"}</strong></span>
+                {activeModel?.test_accuracy && activeModel.test_accuracy < 0.5 && (
+                  <span className="text-xs px-2 py-0.5 rounded bg-amber-500/20 text-amber-700 dark:text-amber-300 font-mono font-bold">Initial Demo</span>
+                )}
               </div>
             </div>
           </div>
 
           {/* Action Buttons */}
-          <div className="flex flex-wrap sm:flex-nowrap items-center gap-3.5 self-start lg:self-center">
+          <div className="flex flex-col sm:flex-row lg:flex-col gap-3 shrink-0 lg:min-w-[210px] justify-center">
             <Button
-              variant="outline"
-              size="sm"
-              onClick={onReloadModel}
-              disabled={isReloadingModel}
-              className="rounded-xl border-slate-700 bg-slate-800/80 hover:bg-slate-700/80 text-slate-200 hover:text-white text-base font-bold gap-2.5 h-12 px-5.5 cursor-pointer backdrop-blur-xs transition-all shadow-xs"
+              size="lg"
+              onClick={onTestLive}
+              className="h-12 px-6 rounded-2xl bg-gradient-to-r from-emerald-600 via-teal-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white text-base font-bold gap-2.5 cursor-pointer shadow-md shadow-teal-950/20 transition-all hover:scale-[1.02] active:scale-[0.98] w-full"
             >
-              <RefreshCw className={`w-5 h-5 text-teal-400 ${isReloadingModel ? "animate-spin" : ""}`} />
-              <span>{isReloadingModel ? (language === "kh" ? "កំពុងដំណើរការឡើងវិញ..." : "Reloading Engine...") : (language === "kh" ? "ផ្ទុកគំរូឡើងវិញ" : "Reload Model")}</span>
+              <Target className="w-5 h-5 text-emerald-100" />
+              <span>{language === "kh" ? "សាកល្បងកាមេរ៉ាផ្ទាល់" : "Test in Live Camera"}</span>
             </Button>
 
             <Button
-              size="sm"
-              onClick={onTestLive}
-              className="rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-base font-bold gap-2.5 h-12 px-6 cursor-pointer shadow-lg shadow-teal-900/40 transition-all hover:scale-[1.02] active:scale-[0.98]"
+              variant="outline"
+              size="lg"
+              onClick={onReloadModel}
+              disabled={isReloadingModel}
+              className="h-12 px-6 rounded-2xl border-slate-300 dark:border-slate-700 bg-slate-100/80 dark:bg-slate-800/80 hover:bg-slate-200 dark:hover:bg-slate-700/80 text-slate-800 dark:text-slate-200 text-base font-bold gap-2.5 cursor-pointer backdrop-blur-xs transition-all shadow-xs w-full"
             >
-              <Target className="w-5 h-5 text-emerald-200" />
-              <span>{language === "kh" ? "សាកល្បងជាមួយកាមេរ៉ាផ្ទាល់" : "Test in Live Camera"}</span>
+              <RefreshCw className={`w-5 h-5 text-teal-600 dark:text-teal-400 ${isReloadingModel ? "animate-spin" : ""}`} />
+              <span>{isReloadingModel ? (language === "kh" ? "កំពុងផ្ទុកឡើងវិញ..." : "Reloading...") : (language === "kh" ? "ផ្ទុកគំរូឡើងវិញ" : "Reload Model")}</span>
             </Button>
           </div>
         </div>
@@ -338,101 +336,106 @@ export function ResearcherTelemetryView({
       {/* ══════════════════════════════════════════════════════════════
           2. CORE PIPELINE PILLARS (4 MODERN METRIC CARDS)
           ══════════════════════════════════════════════════════════════ */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
         {/* Metric 1: Temporal Sliding Window */}
-        <div className="group p-5 sm:p-6 rounded-2xl bg-white dark:bg-[#080d1a] border border-slate-200 dark:border-slate-800/80 shadow-xs hover:border-teal-500/40 transition-all">
-          <div className="flex items-center justify-between">
-            <span className="text-sm sm:text-base font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              Temporal Window
-            </span>
-            <div className="w-10 h-10 rounded-xl bg-teal-500/10 text-teal-600 dark:text-teal-400 flex items-center justify-center">
-              <Clock className="w-5 h-5" />
+        <div className="p-6 rounded-3xl bg-white dark:bg-[#0c1222] border border-slate-200/90 dark:border-slate-800/80 shadow-xs hover:border-teal-500/40 transition-all flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
+              <span className="text-xs sm:text-sm font-bold uppercase tracking-wider">
+                Temporal Window
+              </span>
+              <Clock className="w-5 h-5 text-teal-500" />
             </div>
-          </div>
-          <div className="mt-3">
-            <div className="text-3xl sm:text-4xl lg:text-5xl font-black text-slate-900 dark:text-white tracking-tight font-mono">
-              {activeModel?.frame_window || 30} <span className="text-lg sm:text-xl font-bold text-slate-400">Frames</span>
+            <div className="mt-3 flex items-baseline gap-2">
+              <span className="text-4xl sm:text-5xl font-black text-slate-900 dark:text-white font-mono">
+                {activeModel?.frame_window || 30}
+              </span>
+              <span className="text-base font-bold text-slate-400">Frames</span>
             </div>
-            <p className="text-sm sm:text-base text-slate-500 dark:text-slate-400 mt-2 font-medium">
+            <p className="text-sm text-slate-500 dark:text-slate-400 mt-2 font-medium">
               1.0s buffer at 30 FPS rolling stride
             </p>
           </div>
-          {/* Buffer visualization indicator */}
-          <div className="mt-4 pt-3.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-sm text-slate-500">
-            <span>Buffer Stride: 1 Frame</span>
-            <span className="font-mono text-teal-600 dark:text-teal-400 font-bold">1000ms FIFO</span>
+          <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-xs sm:text-sm font-mono text-slate-500 dark:text-slate-400">
+            <span>Buffer Stride</span>
+            <span className="text-teal-600 dark:text-teal-400 font-bold">1 Frame (30 FPS)</span>
           </div>
         </div>
 
         {/* Metric 2: Kinematic Feature Dimension */}
-        <div className="group p-5 sm:p-6 rounded-2xl bg-white dark:bg-[#080d1a] border border-slate-200 dark:border-slate-800/80 shadow-xs hover:border-cyan-500/40 transition-all">
-          <div className="flex items-center justify-between">
-            <span className="text-sm sm:text-base font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              Feature Dimension
-            </span>
-            <div className="w-10 h-10 rounded-xl bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 flex items-center justify-center">
-              <Layers className="w-5 h-5" />
+        <div className="p-6 rounded-3xl bg-white dark:bg-[#0c1222] border border-slate-200/90 dark:border-slate-800/80 shadow-xs hover:border-cyan-500/40 transition-all flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
+              <span className="text-xs sm:text-sm font-bold uppercase tracking-wider">
+                Feature Dimension
+              </span>
+              <Layers className="w-5 h-5 text-cyan-500" />
             </div>
-          </div>
-          <div className="mt-3">
-            <div className="text-3xl sm:text-4xl lg:text-5xl font-black text-slate-900 dark:text-white tracking-tight font-mono">
-              {activeModel?.feature_dimension || 63} <span className="text-lg sm:text-xl font-bold text-slate-400">Dims</span>
+            <div className="mt-3 flex items-baseline gap-2">
+              <span className="text-4xl sm:text-5xl font-black text-slate-900 dark:text-white font-mono">
+                63
+              </span>
+              <span className="text-base font-bold text-slate-400">Spatial Dims</span>
             </div>
-            <p className="text-sm sm:text-base text-slate-500 dark:text-slate-400 mt-2 font-medium">
-              21 joints × 3D coordinates (Δx, Δy, Δz)
+            <p className="text-sm text-slate-500 dark:text-slate-400 mt-2 font-medium">
+              21 hand joints × 3D coordinates (x, y, z)
             </p>
           </div>
-          <div className="mt-4 pt-3.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-sm text-slate-500">
-            <span>Tensor Format</span>
-            <span className="font-mono text-cyan-600 dark:text-cyan-400 font-bold">[Batch, 30, 63]</span>
+          <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-xs sm:text-sm font-mono text-slate-500 dark:text-slate-400">
+            <span>Tensor Shape</span>
+            <span className="text-cyan-600 dark:text-cyan-400 font-bold">
+              {activeModel?.feature_dimension && activeModel.feature_dimension > 63 ? `[30, 63] • ${activeModel.feature_dimension.toLocaleString()} inputs` : `[Batch, 30, 63]`}
+            </span>
           </div>
         </div>
 
         {/* Metric 3: Confidence Gate */}
-        <div className="group p-5 sm:p-6 rounded-2xl bg-white dark:bg-[#080d1a] border border-slate-200 dark:border-slate-800/80 shadow-xs hover:border-emerald-500/40 transition-all">
-          <div className="flex items-center justify-between">
-            <span className="text-sm sm:text-base font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              Confidence Gate
-            </span>
-            <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-              <ShieldCheck className="w-5 h-5" />
+        <div className="p-6 rounded-3xl bg-white dark:bg-[#0c1222] border border-slate-200/90 dark:border-slate-800/80 shadow-xs hover:border-emerald-500/40 transition-all flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
+              <span className="text-xs sm:text-sm font-bold uppercase tracking-wider">
+                Confidence Gate
+              </span>
+              <ShieldCheck className="w-5 h-5 text-emerald-500" />
             </div>
-          </div>
-          <div className="mt-3">
-            <div className="text-3xl sm:text-4xl lg:text-5xl font-black text-slate-900 dark:text-white tracking-tight font-mono">
-              65% <span className="text-lg sm:text-xl font-bold text-slate-400">Min Threshold</span>
+            <div className="mt-3 flex items-baseline gap-2">
+              <span className="text-4xl sm:text-5xl font-black text-slate-900 dark:text-white font-mono">
+                65%
+              </span>
+              <span className="text-base font-bold text-slate-400">Threshold</span>
             </div>
-            <p className="text-sm sm:text-base text-slate-500 dark:text-slate-400 mt-2 font-medium">
+            <p className="text-sm text-slate-500 dark:text-slate-400 mt-2 font-medium">
               Dual-stage hysteresis rejection filter
             </p>
           </div>
-          <div className="mt-4 pt-3.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-sm text-slate-500">
-            <span>Suppression Rate</span>
-            <span className="font-mono text-emerald-600 dark:text-emerald-400 font-bold">&lt; 0.65 Rejected</span>
+          <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-xs sm:text-sm font-mono text-slate-500 dark:text-slate-400">
+            <span>Rejection State</span>
+            <span className="text-emerald-600 dark:text-emerald-400 font-bold">&lt; 0.65 Suppressed</span>
           </div>
         </div>
 
         {/* Metric 4: Active Vocabulary Scope */}
-        <div className="group p-5 sm:p-6 rounded-2xl bg-white dark:bg-[#080d1a] border border-slate-200 dark:border-slate-800/80 shadow-xs hover:border-purple-500/40 transition-all">
-          <div className="flex items-center justify-between">
-            <span className="text-sm sm:text-base font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-              Supported Classes
-            </span>
-            <div className="w-10 h-10 rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center">
-              <Sparkles className="w-5 h-5" />
+        <div className="p-6 rounded-3xl bg-white dark:bg-[#0c1222] border border-slate-200/90 dark:border-slate-800/80 shadow-xs hover:border-purple-500/40 transition-all flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
+              <span className="text-xs sm:text-sm font-bold uppercase tracking-wider">
+                Supported Classes
+              </span>
+              <Sparkles className="w-5 h-5 text-purple-500" />
             </div>
-          </div>
-          <div className="mt-3">
-            <div className="text-3xl sm:text-4xl lg:text-5xl font-black text-slate-900 dark:text-white tracking-tight font-mono">
-              {activeModel?.num_classes || vocabularyList.length} <span className="text-lg sm:text-xl font-bold text-slate-400">Gestures</span>
+            <div className="mt-3 flex items-baseline gap-2">
+              <span className="text-4xl sm:text-5xl font-black text-slate-900 dark:text-white font-mono">
+                {activeModel?.num_classes || vocabularyList.length}
+              </span>
+              <span className="text-base font-bold text-slate-400">Gestures</span>
             </div>
-            <p className="text-sm sm:text-base text-slate-500 dark:text-slate-400 mt-2 font-medium">
+            <p className="text-sm text-slate-500 dark:text-slate-400 mt-2 font-medium">
               Multi-class softmax probability matrix
             </p>
           </div>
-          <div className="mt-4 pt-3.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-sm text-slate-500">
+          <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-xs sm:text-sm font-mono text-slate-500 dark:text-slate-400">
             <span>Lexical Coverage</span>
-            <span className="font-mono text-purple-600 dark:text-purple-400 font-bold">100% Calibrated</span>
+            <span className="text-purple-600 dark:text-purple-400 font-bold">100% Calibrated</span>
           </div>
         </div>
       </div>
@@ -440,7 +443,7 @@ export function ResearcherTelemetryView({
       {/* ══════════════════════════════════════════════════════════════
           3. INTERACTIVE MEDIAPIPE 21 HAND LANDMARK TOPOLOGY STUDIO
           ══════════════════════════════════════════════════════════════ */}
-      <div className="p-6 sm:p-7 rounded-3xl bg-white dark:bg-[#080d1a] border border-slate-200 dark:border-slate-800/80 shadow-xs space-y-6">
+      <div className="p-6 sm:p-7 rounded-3xl bg-white dark:bg-[#0c1222] border border-slate-200/90 dark:border-slate-800/80 shadow-xs space-y-6">
         {/* Section Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200 dark:border-slate-800">
           <div>
@@ -686,7 +689,7 @@ export function ResearcherTelemetryView({
       {/* ══════════════════════════════════════════════════════════════
           4. SEARCHABLE ACTIVE VOCABULARY MATRIX
           ══════════════════════════════════════════════════════════════ */}
-      <div className="p-6 sm:p-7 rounded-3xl bg-white dark:bg-[#080d1a] border border-slate-200 dark:border-slate-800/80 shadow-xs space-y-6">
+      <div className="p-6 sm:p-7 rounded-3xl bg-white dark:bg-[#0c1222] border border-slate-200/90 dark:border-slate-800/80 shadow-xs space-y-6">
         {/* Header & Controls */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
           <div>
