@@ -2936,11 +2936,11 @@ export default function DashboardPage() {
             <div className="space-y-6 animate-in fade-in duration-200">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-1">
                 <div>
-                  <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black text-slate-900 dark:text-white flex items-center gap-3">
-                    <FlaskConical className="w-7 h-7 sm:w-8 sm:h-8 text-teal-600 dark:text-teal-400" />
+                  <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white flex items-center gap-2.5">
+                    <FlaskConical className="w-6 h-6 text-teal-600 dark:text-teal-400" />
                     <span>{language === "kh" ? "បន្ទប់ស្រាវជ្រាវ & ទិន្នន័យ Telemetry" : "Researcher Laboratory & Telemetry"}</span>
                   </h2>
-                  <p className="text-sm sm:text-base text-slate-500 dark:text-slate-400 font-medium mt-1">
+                  <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
                     Deep neural architecture inspection, 21-landmark spatial stream, and dataset distribution
                   </p>
                 </div>
@@ -2948,7 +2948,7 @@ export default function DashboardPage() {
                   variant="outline"
                   size="sm"
                   onClick={() => setActiveNavTab("dashboard")}
-                  className="h-11 px-5 rounded-xl text-sm sm:text-base font-bold border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/80 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 self-start sm:self-auto cursor-pointer shadow-xs gap-2"
+                  className="rounded-xl text-xs border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/80 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 self-start sm:self-auto cursor-pointer shadow-xs gap-1.5 h-9 px-3"
                 >
                   ← {language === "kh" ? "ត្រឡប់ទៅទិដ្ឋភាពទូទៅ" : "Back to Overview"}
                 </Button>
@@ -2956,20 +2956,20 @@ export default function DashboardPage() {
 
               {/* Modern Segmented Track for Sub-views */}
               <div className="flex flex-wrap items-center gap-2">
-                <div className="inline-flex p-1.5 rounded-2xl bg-slate-100 dark:bg-[#0c1222] border border-slate-200 dark:border-slate-800/80 gap-1.5 shadow-xs">
+                <div className="inline-flex p-1 rounded-2xl bg-slate-100 dark:bg-[#0c1222] border border-slate-200 dark:border-slate-800/80 gap-1 shadow-xs">
                   <button
                     type="button"
                     onClick={() => {
                       setResearcherSubView("mine");
                       setResearcherStage("list");
                     }}
-                    className={`flex items-center gap-2.5 px-5 py-2.5 rounded-xl text-sm sm:text-base font-bold transition-all cursor-pointer ${
+                    className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
                       researcherSubView === "mine"
                         ? "bg-teal-600 text-white shadow-sm"
                         : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-white/60 dark:hover:bg-slate-800/60"
                     }`}
                   >
-                    <Database className="w-4.5 h-4.5" />
+                    <Database className="w-4 h-4" />
                     <span>{language === "kh" ? "កម្រងសំណុំទិន្នន័យ" : "Dataset Collections"}</span>
                   </button>
                   <button
@@ -2978,25 +2978,25 @@ export default function DashboardPage() {
                       setResearcherSubView("reviews");
                       setResearcherStage("list");
                     }}
-                    className={`flex items-center gap-2.5 px-5 py-2.5 rounded-xl text-sm sm:text-base font-bold transition-all cursor-pointer ${
+                    className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
                       researcherSubView === "reviews"
                         ? "bg-teal-600 text-white shadow-sm"
                         : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-white/60 dark:hover:bg-slate-800/60"
                     }`}
                   >
-                    <ClipboardCheck className="w-4.5 h-4.5" />
+                    <ClipboardCheck className="w-4 h-4" />
                     <span>{language === "kh" ? "ជួរពិនិត្យផ្ទៀងផ្ទាត់" : "Peer Review Queue"}</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setResearcherSubView("telemetry")}
-                    className={`flex items-center gap-2.5 px-5 py-2.5 rounded-xl text-sm sm:text-base font-bold transition-all cursor-pointer ${
+                    className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
                       researcherSubView === "telemetry"
                         ? "bg-teal-600 text-white shadow-sm"
                         : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-white/60 dark:hover:bg-slate-800/60"
                     }`}
                   >
-                    <Cpu className="w-4.5 h-4.5" />
+                    <Cpu className="w-4 h-4" />
                     <span>{language === "kh" ? "គំរូ AI & Telemetry" : "AI Model Telemetry"}</span>
                   </button>
                 </div>
@@ -3024,8 +3024,8 @@ export default function DashboardPage() {
           ) : (
             <div className="space-y-6 animate-in fade-in duration-200 py-6">
               <div className="p-8 max-w-xl mx-auto rounded-3xl bg-white dark:bg-[#080c18] border border-slate-200 dark:border-slate-800 text-center space-y-5 shadow-lg">
-                <div className="w-16 h-16 rounded-2xl bg-teal-500/10 text-teal-600 dark:text-teal-400 border border-teal-500/20 flex items-center justify-center mx-auto">
-                  <FlaskConical className="w-8 h-8" />
+                <div className="w-14 h-14 rounded-2xl bg-teal-500/10 text-teal-600 dark:text-teal-400 border border-teal-500/20 flex items-center justify-center mx-auto">
+                  <FlaskConical className="w-7 h-7" />
                 </div>
                 <div className="space-y-2">
                   <Badge variant="outline" className="border-teal-500/30 text-teal-600 dark:text-teal-400 bg-teal-500/10 text-xs">
@@ -3095,16 +3095,16 @@ export default function DashboardPage() {
                     variant="outline"
                     onClick={handleReloadModel}
                     disabled={isReloadingModel}
-                    className="h-11 px-4.5 rounded-xl text-base font-bold border-amber-300 dark:border-amber-500/40 text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-500/10 gap-2 cursor-pointer"
+                    className="rounded-xl text-xs border-amber-300 dark:border-amber-500/40 text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-500/10 gap-1.5 cursor-pointer h-9 px-3"
                   >
-                    <RefreshCw className={`w-4.5 h-4.5 ${isReloadingModel ? "animate-spin" : ""}`} />
+                    <RefreshCw className={`w-3.5 h-3.5 ${isReloadingModel ? "animate-spin" : ""}`} />
                     <span>Reload AI Model</span>
                   </Button>
                   <Button
                     variant="outline"
                     size="sm"
                     onClick={() => setActiveNavTab("dashboard")}
-                    className="h-11 px-4.5 rounded-xl text-base font-bold border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                    className="rounded-xl text-xs border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer h-9 px-3"
                   >
                     ← {language === "kh" ? "ត្រឡប់ទៅទិដ្ឋភាពទូទៅ" : "Back to Overview"}
                   </Button>
@@ -3112,29 +3112,29 @@ export default function DashboardPage() {
               </div>
 
               {/* Segmented Admin Sub-views: Dataset Reviews vs Admin Portal Suite */}
-              <div className="flex flex-wrap items-center gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
+              <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
                 <button
                   type="button"
                   onClick={() => setAdminSubView("users")}
-                  className={`flex items-center gap-2.5 px-5 py-2.5 rounded-xl text-base font-bold transition-all cursor-pointer ${
+                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
                     adminSubView === "users"
                       ? "bg-amber-500 text-white shadow-md shadow-amber-500/20"
                       : "bg-slate-100 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
                   }`}
                 >
-                  <Users className="w-5 h-5" />
+                  <Users className="w-4 h-4" />
                   <span>{language === "kh" ? "គ្រប់គ្រងអ្នកប្រើ & សិទ្ធិ" : "User Access & Roles"}</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setAdminSubView("reviews")}
-                  className={`flex items-center gap-2.5 px-5 py-2.5 rounded-xl text-base font-bold transition-all cursor-pointer ${
+                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
                     adminSubView === "reviews"
                       ? "bg-amber-500 text-white shadow-md shadow-amber-500/20"
                       : "bg-slate-100 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
                   }`}
                 >
-                  <ShieldCheck className="w-5 h-5" />
+                  <ShieldCheck className="w-4 h-4" />
                   <span>{language === "kh" ? "ការអនុម័តសំណុំទិន្នន័យ" : "Dataset Reviews"}</span>
                 </button>
               </div>
@@ -3152,13 +3152,13 @@ export default function DashboardPage() {
           ) : (
             <div className="space-y-6 animate-in fade-in duration-200 py-8">
               <div className="p-8 max-w-md mx-auto rounded-3xl bg-white dark:bg-[#080c18] border border-slate-200 dark:border-slate-800 text-center space-y-4 shadow-lg">
-                <div className="w-16 h-16 rounded-2xl bg-amber-500/10 text-amber-500 border border-amber-500/20 flex items-center justify-center mx-auto">
-                  <ShieldCheck className="w-8 h-8" />
+                <div className="w-14 h-14 rounded-2xl bg-amber-500/10 text-amber-500 border border-amber-500/20 flex items-center justify-center mx-auto">
+                  <ShieldCheck className="w-7 h-7" />
                 </div>
-                <h3 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
+                <h3 className="text-lg font-bold text-slate-900 dark:text-white">
                   {language === "kh" ? "ត្រូវការសិទ្ធិអ្នកគ្រប់គ្រង" : "Administrator Privileges Required"}
                 </h3>
-                <p className="text-base text-slate-500 dark:text-slate-400 leading-relaxed">
+                <p className="text-xs text-slate-500 leading-relaxed">
                   {language === "kh"
                     ? "ផ្ទាំងគ្រប់គ្រងនេះ ត្រូវបានកំណត់សម្រាប់តែគណនី Administrator ប្រព័ន្ធប៉ុណ្ណោះ ដើម្បីគ្រប់គ្រងគណនី និង reload AI model។"
                     : "This console is restricted to system administrators for managing user permissions, dataset reviews, and reloading AI models."}
@@ -3166,7 +3166,7 @@ export default function DashboardPage() {
                 <Button
                   variant="outline"
                   onClick={() => setActiveNavTab("dashboard")}
-                  className="h-11 px-5 rounded-xl text-base font-bold border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer mt-2"
+                  className="rounded-xl text-xs border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                 >
                   {language === "kh" ? "ត្រឡប់ទៅទិដ្ឋភាពទូទៅ" : "Return to Overview"}
                 </Button>
