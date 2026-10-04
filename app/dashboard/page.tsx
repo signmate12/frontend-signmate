@@ -96,6 +96,7 @@ import { AuthRequiredSplitCard } from "@/components/auth-required-split-card";
 import { useLanguage } from "@/components/language-provider";
 import { useTheme } from "@/components/theme-provider";
 import { DatasetResearchWorkspace } from "@/components/dataset-research-workspace";
+import { ResearcherTelemetryView } from "@/components/researcher-telemetry-view";
 import { DatasetAdminReviews } from "@/components/dataset-admin-reviews";
 import { AdminPortalSuite } from "@/components/admin-portal-suite";
 import { RoleCapabilitiesModal } from "@/components/role-capabilities-modal";
@@ -2999,190 +3000,15 @@ export default function DashboardPage() {
 
               {/* ── Sub-view Content ── */}
               {researcherSubView === "telemetry" ? (
-                <div className="space-y-6 animate-in fade-in duration-200">
-                  {/* Neural Architecture Spec Cards */}
-                  <div id="researcher-telemetry-specs" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 scroll-mt-24">
-                    <div className="p-4 rounded-2xl bg-white dark:bg-[#080c18] border border-slate-200 dark:border-slate-800 shadow-xs">
-                      <span className="text-[10px] uppercase font-bold text-teal-600 dark:text-teal-400">Architecture</span>
-                      <h4 className="text-xl font-black text-slate-900 dark:text-white mt-1">LSTM-Residual</h4>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Sequential gesture extraction</p>
-                    </div>
-                    <div className="p-4 rounded-2xl bg-white dark:bg-[#080c18] border border-slate-200 dark:border-slate-800 shadow-xs">
-                      <span className="text-[10px] uppercase font-bold text-teal-600 dark:text-teal-400">Input Landmarks</span>
-                      <h4 className="text-xl font-black text-slate-900 dark:text-white mt-1">21 Points (3D)</h4>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">MediaPipe normalized joints</p>
-                    </div>
-                    <div className="p-4 rounded-2xl bg-white dark:bg-[#080c18] border border-slate-200 dark:border-slate-800 shadow-xs">
-                      <span className="text-[10px] uppercase font-bold text-teal-600 dark:text-teal-400">Sliding Window</span>
-                      <h4 className="text-xl font-black text-slate-900 dark:text-white mt-1">{activeModel?.frame_window || 30} Frames</h4>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Continuous temporal buffer</p>
-                    </div>
-                    <div className="p-4 rounded-2xl bg-white dark:bg-[#080c18] border border-slate-200 dark:border-slate-800 shadow-xs">
-                      <span className="text-[10px] uppercase font-bold text-teal-600 dark:text-teal-400">Classes Supported</span>
-                      <h4 className="text-xl font-black text-slate-900 dark:text-white mt-1">{activeModel?.num_classes || 10} Gestures</h4>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Multi-class softmax output</p>
-                    </div>
-                  </div>
-
-                  {/* Secondary Specs & Control Bar */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                    <div className="p-4 rounded-2xl bg-white dark:bg-[#080c18] border border-slate-200 dark:border-slate-800 shadow-xs">
-                      <span className="text-[10px] uppercase font-bold text-slate-400">Tensor Dimensions</span>
-                      <h4 className="text-base font-bold text-slate-900 dark:text-white mt-1">
-                        {activeModel?.feature_dimension || 63} Features
-                      </h4>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">21 joints × (x, y, z)</p>
-                    </div>
-                    <div className="p-4 rounded-2xl bg-white dark:bg-[#080c18] border border-slate-200 dark:border-slate-800 shadow-xs">
-                      <span className="text-[10px] uppercase font-bold text-slate-400">Stream Sampling</span>
-                      <h4 className="text-base font-bold text-slate-900 dark:text-white mt-1">30 FPS Stream</h4>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Rolling window stride</p>
-                    </div>
-                    <div className="p-4 rounded-2xl bg-white dark:bg-[#080c18] border border-slate-200 dark:border-slate-800 shadow-xs">
-                      <span className="text-[10px] uppercase font-bold text-slate-400">Acceptance Gate</span>
-                      <h4 className="text-base font-bold text-slate-900 dark:text-white mt-1">65% Min Confidence</h4>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Hysteresis rejection filter</p>
-                    </div>
-                    <div className="p-4 rounded-2xl bg-white dark:bg-[#080c18] border border-slate-200 dark:border-slate-800 shadow-xs flex flex-col justify-between">
-                      <div>
-                        <span className="text-[10px] uppercase font-bold text-slate-400">Engine State</span>
-                        <div className="flex items-center gap-2 mt-1">
-                          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                          <span className="text-sm font-bold text-emerald-600 dark:text-emerald-400 capitalize">
-                            {activeModel?.status || "Loaded & Active"}
-                          </span>
-                        </div>
-                      </div>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={handleReloadModel}
-                        disabled={isReloadingModel}
-                        className="mt-2 text-xs border-teal-500/30 text-teal-600 dark:text-teal-400 hover:bg-teal-500/10 rounded-xl gap-1.5 cursor-pointer h-7"
-                      >
-                        <RefreshCw className={`w-3 h-3 ${isReloadingModel ? "animate-spin" : ""}`} />
-                        <span>{isReloadingModel ? "Reloading..." : "Reload Model"}</span>
-                      </Button>
-                    </div>
-                  </div>
-
-                  {/* 21 MediaPipe Hand Landmark Topology Map */}
-                  <div className="p-6 rounded-3xl bg-white dark:bg-[#080c18] border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-200 dark:border-slate-800">
-                      <div>
-                        <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                          <Cpu className="w-4 h-4 text-teal-500" />
-                          <span>MediaPipe 21 Hand Landmark Topology Specification</span>
-                        </h3>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                          Normalized 3D coordinates (x, y, z ∈ [0, 1]) mapped into temporal LSTM sequence buffers
-                        </p>
-                      </div>
-                      <Badge variant="outline" className="border-teal-500/30 text-teal-600 dark:text-teal-400 bg-teal-500/10 text-xs self-start sm:self-auto">
-                        Tensor: [Batch, 30, 63]
-                      </Badge>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                      <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 text-xs space-y-1">
-                        <span className="font-bold text-teal-600 dark:text-teal-400">🖐️ Wrist Root</span>
-                        <p className="text-slate-700 dark:text-slate-300 font-mono">Point 0 (Wrist Origin)</p>
-                        <p className="text-[11px] text-slate-500">Spatial reference anchor point</p>
-                      </div>
-                      <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 text-xs space-y-1">
-                        <span className="font-bold text-teal-600 dark:text-teal-400">👍 Thumb Joints</span>
-                        <p className="text-slate-700 dark:text-slate-300 font-mono">Points 1–4 (CMC, MCP, IP, Tip)</p>
-                        <p className="text-[11px] text-slate-500">Opposable abduction & flexion vectors</p>
-                      </div>
-                      <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 text-xs space-y-1">
-                        <span className="font-bold text-teal-600 dark:text-teal-400">☝️ Index Finger</span>
-                        <p className="text-slate-700 dark:text-slate-300 font-mono">Points 5–8 (MCP, PIP, DIP, Tip)</p>
-                        <p className="text-[11px] text-slate-500">Pointing gesture & curve detection</p>
-                      </div>
-                      <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 text-xs space-y-1">
-                        <span className="font-bold text-teal-600 dark:text-teal-400">🖕 Middle Finger</span>
-                        <p className="text-slate-700 dark:text-slate-300 font-mono">Points 9–12 (MCP, PIP, DIP, Tip)</p>
-                        <p className="text-[11px] text-slate-500">Palm plane orientation & extension</p>
-                      </div>
-                      <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 text-xs space-y-1">
-                        <span className="font-bold text-teal-600 dark:text-teal-400">💍 Ring Finger</span>
-                        <p className="text-slate-700 dark:text-slate-300 font-mono">Points 13–16 (MCP, PIP, DIP, Tip)</p>
-                        <p className="text-[11px] text-slate-500">Grip and shape closure analysis</p>
-                      </div>
-                      <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 text-xs space-y-1">
-                        <span className="font-bold text-teal-600 dark:text-teal-400">🤙 Pinky Finger</span>
-                        <p className="text-slate-700 dark:text-slate-300 font-mono">Points 17–20 (MCP, PIP, DIP, Tip)</p>
-                        <p className="text-[11px] text-slate-500">Outer hand perimeter boundaries</p>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Active Vocabulary Matrix & Camera Testing Shortcut */}
-                  <div className="p-6 rounded-3xl bg-white dark:bg-[#080c18] border border-slate-200 dark:border-slate-800 shadow-xs space-y-4">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                      <div>
-                        <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                          <Sparkles className="w-4 h-4 text-emerald-500" />
-                          <span>Active Model Vocabulary & Gestures</span>
-                        </h3>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                          Softmax output classes active in current LSTM neural checkpoint
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Button
-                          size="sm"
-                          onClick={() => setActiveNavTab("detection")}
-                          className="rounded-xl text-xs bg-emerald-600 hover:bg-emerald-500 text-white font-semibold cursor-pointer gap-1.5 shadow-xs"
-                        >
-                          <Target className="w-3.5 h-3.5" />
-                          <span>Test in Live Camera</span>
-                        </Button>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap gap-2 pt-1">
-                      {OVERVIEW_SAMPLE_SIGNS.map((item) => (
-                        <div
-                          key={item.key}
-                          className="px-3.5 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-200 font-medium flex items-center gap-2"
-                        >
-                          <span className="font-bold text-emerald-600 dark:text-emerald-400">{item.khmer}</span>
-                          <span className="text-[11px] text-slate-500">({item.english.split("/")[0].trim()})</span>
-                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 font-mono">
-                            {Math.round(item.confidence * 100)}%
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </div>
+                <ResearcherTelemetryView
+                  activeModel={activeModel}
+                  isReloadingModel={isReloadingModel}
+                  onReloadModel={handleReloadModel}
+                  onTestLive={() => setActiveNavTab("detection")}
+                  language={language}
+                />
               ) : (
                 <div className="space-y-6">
-                  {/* Neural Architecture Spec Cards */}
-                  <div id="researcher-telemetry-specs" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 scroll-mt-24">
-                    <div className="p-4 rounded-2xl bg-white dark:bg-[#080c18] border border-slate-200 dark:border-slate-800 shadow-xs">
-                      <span className="text-[10px] uppercase font-bold text-teal-600 dark:text-teal-400">Architecture</span>
-                      <h4 className="text-xl font-black text-slate-900 dark:text-white mt-1">LSTM-Residual</h4>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Sequential gesture extraction</p>
-                    </div>
-                    <div className="p-4 rounded-2xl bg-white dark:bg-[#080c18] border border-slate-200 dark:border-slate-800 shadow-xs">
-                      <span className="text-[10px] uppercase font-bold text-teal-600 dark:text-teal-400">Input Landmarks</span>
-                      <h4 className="text-xl font-black text-slate-900 dark:text-white mt-1">21 Points (3D)</h4>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">MediaPipe normalized joints</p>
-                    </div>
-                    <div className="p-4 rounded-2xl bg-white dark:bg-[#080c18] border border-slate-200 dark:border-slate-800 shadow-xs">
-                      <span className="text-[10px] uppercase font-bold text-teal-600 dark:text-teal-400">Sliding Window</span>
-                      <h4 className="text-xl font-black text-slate-900 dark:text-white mt-1">{activeModel?.frame_window || 30} Frames</h4>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Continuous temporal buffer</p>
-                    </div>
-                    <div className="p-4 rounded-2xl bg-white dark:bg-[#080c18] border border-slate-200 dark:border-slate-800 shadow-xs">
-                      <span className="text-[10px] uppercase font-bold text-teal-600 dark:text-teal-400">Classes Supported</span>
-                      <h4 className="text-xl font-black text-slate-900 dark:text-white mt-1">{activeModel?.num_classes || 10} Gestures</h4>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Multi-class softmax output</p>
-                    </div>
-                  </div>
-
                   <DatasetResearchWorkspace
                     token={token}
                     initialView={researcherSubView === "reviews" ? "reviews" : "mine"}
