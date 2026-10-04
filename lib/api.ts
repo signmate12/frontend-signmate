@@ -719,3 +719,103 @@ export async function submitResearcherApplication(
 
   return payload.data ?? { status: "PENDING", ...params };
 }
+
+export type TrainingJobItem = {
+  id: string;
+  state: "queued" | "running" | "succeeded" | "failed";
+  dataset_version_id?: string | null;
+  model_version?: string | null;
+  dataset_title?: string | null;
+  metrics?: Record<string, unknown> | null;
+  error?: string | null;
+  error_summary?: string | null;
+  created_at?: string | null;
+  started_at?: string | null;
+  completed_at?: string | null;
+  parameters?: Record<string, unknown>;
+};
+
+export async function listTrainingJobs(
+  baseUrl: string,
+  token: string,
+  fetcher: Fetcher = fetch,
+): Promise<TrainingJobItem[]> {
+  const response = await fetcher(`${baseUrl.replace(/\/$/, "")}/api/v1/training/admin/jobs`, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+
+  const payload = (await response.json().catch(() => ({}))) as {
+    data?: TrainingJobItem[];
+    detail?: string;
+    message?: string;
+  };
+
+  if (!response.ok) {
+    throw new Error(payload.message || payload.detail || "Failed to list training jobs");
+  }
+
+  return payload.data ?? [];
+}
+
+export async function createTrainingJob(
+  baseUrl: string,
+  token: string,
+  body: { dataset_version_id: string; model_version: string },
+  fetcher: Fetcher = fetch,
+): Promise<TrainingJobItem> {
+  const response = await fetcher(`${baseUrl.replace(/\/$/, "")}/api/v1/training/admin/jobs`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(body),
+  });
+
+  const payload = (await response.json().catch(() => ({}))) as {
+    data?: TrainingJobItem;
+    detail?: string;
+    message?: string;
+  };
+
+  if (!response.ok) {
+    throw new Error(payload.message || payload.detail || "Failed to create training job");
+  }
+
+  if (!payload.data) {
+    throw new Error("Invalid training job creation response");
+  }
+
+  return payload.data;
+}
+
+export async function getTrainingJob(
+  baseUrl: string,
+  token: string,
+  jobId: string,
+  fetcher: Fetcher = fetch,
+): Promise<TrainingJobItem> {
+  const response = await fetcher(`${baseUrl.replace(/\/$/, "")}/api/v1/training/admin/jobs/${encodeURIComponent(jobId)}`, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+
+  const payload = (await response.json().catch(() => ({}))) as {
+    data?: TrainingJobItem;
+    detail?: string;
+    message?: string;
+  };
+
+  if (!response.ok) {
+    throw new Error(payload.message || payload.detail || "Failed to fetch training job details");
+  }
+
+  if (!payload.data) {
+    throw new Error("Invalid training job response");
+  }
+
+  return payload.data;
+}

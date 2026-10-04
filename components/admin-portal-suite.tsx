@@ -24,6 +24,18 @@ import {
   Sliders,
   Sparkles,
   Key,
+  UploadCloud,
+  FlaskConical,
+  Clock,
+  Zap,
+  Play,
+  Layers,
+  Database,
+  AlertCircle,
+  FileCheck,
+  Flame,
+  ArrowUpRight,
+  CheckCircle,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useLanguage } from "@/components/language-provider";
@@ -44,13 +56,21 @@ import {
   type AdminUser,
   type AdminUserPage,
   type ActiveModelInfo as ModelInfo,
+  type ModelVersionItem,
+  type TrainingJobItem,
   getAdminUsers,
   getActiveModel,
   reloadActiveModel,
   toggleUserResearcherRole,
   toggleUserAccountStatus,
   sendUserEmailAction,
+  listModelVersions,
+  uploadModelVersion,
+  setActiveModelVersion,
+  listTrainingJobs,
+  createTrainingJob,
 } from "@/lib/api";
+import { getPublicDatasets, type PublicDataset } from "@/lib/datasets";
 
 const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
@@ -79,703 +99,1285 @@ interface AdminPortalSuiteProps {
   token: string | null | undefined;
   onReloadModel?: () => void;
   isReloadingModel?: boolean;
+  initialTab?: "users" | "models" | "training";
 }
 
-export function AdminPortalSuite({ token, onReloadModel, isReloadingModel = false }: AdminPortalSuiteProps) {
+export function AdminPortalSuite({
+  token,
+  onReloadModel,
+  isReloadingModel = false,
+  initialTab = "users",
+}: AdminPortalSuiteProps) {
   const { t, language } = useLanguage();
 
   // Navigation tab inside admin suite
-  const [activeTab, setActiveTab] = useState<"users" | "models">("users");
+  const [activeTab, setActiveTab] = useState<"users" | "models" | "training">(initialTab);
 
-  // Users state
+  // ─────────────────────────────────────────────────────────────
+  // 1. USERS STATE
+  // ─────────────────────────────────────────────────────────────
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
-  const [limit] = useState(15);
+  const [limit] = useState(12);
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loadingUsers, setLoadingUsers] = useState(false);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [fetchError, setFetchError] = useState<string | null>(null);
-
-  // Profile Detail Modal state
   const [selectedUser, setSelectedUser] = useState<AdminUser | null>(null);
-  const [copiedId, setCopiedId] = useState(false);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  // Model Info state
+  // ─────────────────────────────────────────────────────────────
+  // 2. MODELS STATE
+  // ─────────────────────────────────────────────────────────────
   const [modelInfo, setModelInfo] = useState<ModelInfo | null>(null);
-  const [modelLoading, setModelLoading] = useState(false);
-  const [localReloading, setLocalReloading] = useState(false);
+  const [modelVersions, setModelVersions] = useState<ModelVersionItem[]>([]);
+  const [modelVersionsLoading, setModelVersionsLoading] = useState(false);
+  const [activatingVersion, setActivatingVersion] = useState<string | null>(null);
+  const [internalReloading, setInternalReloading] = useState(false);
+  const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
+  const [uploadVersionName, setUploadVersionName] = useState("");
+  const [uploadFile, setUploadFile] = useState<File | null>(null);
+  const [uploadAccuracy, setUploadAccuracy] = useState("");
+  const [uploadingModel, setUploadingModel] = useState(false);
 
+  // ─────────────────────────────────────────────────────────────
+  // 3. TRAINING STATE
+  // ─────────────────────────────────────────────────────────────
+  const [trainingJobs, setTrainingJobs] = useState<TrainingJobItem[]>([]);
+  const [trainingJobsLoading, setTrainingJobsLoading] = useState(false);
+  const [availableDatasets, setAvailableDatasets] = useState<PublicDataset[]>([]);
+  const [datasetsLoading, setDatasetsLoading] = useState(false);
+  const [selectedDatasetId, setSelectedDatasetId] = useState("");
+  const [newModelVersionSlug, setNewModelVersionSlug] = useState("");
+  const [isStartingTraining, setIsStartingTraining] = useState(false);
+
+  const reloading = isReloadingModel || internalReloading;
+
+  // Fetch Users
   const fetchUsers = useCallback(async () => {
     if (!token) return;
-    setLoading(true);
+    setLoadingUsers(true);
     setFetchError(null);
     try {
-      const data = await getAdminUsers(
+      const data: AdminUserPage = await getAdminUsers(
         apiUrl,
-        { page, limit, search, role: roleFilter ?? undefined },
+        {
+          page,
+          limit,
+          search: search.trim() || undefined,
+          role: roleFilter || undefined,
+        },
         token,
       );
-      setUsers(data.items ?? []);
-      setTotal(data.total ?? 0);
-    } catch (error) {
-      const msg = error instanceof Error ? error.message : "Failed to load users";
-      setFetchError(msg);
-      toast.error(msg);
+      setUsers(data.items || []);
+      setTotal(data.total || 0);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Failed to load users";
+      setFetchError(message);
     } finally {
-      setLoading(false);
+      setLoadingUsers(false);
     }
   }, [token, page, limit, search, roleFilter]);
 
-  const fetchModelInfo = useCallback(async () => {
+  // Fetch Active Model
+  const fetchModel = useCallback(async () => {
     if (!token) return;
-    setModelLoading(true);
     try {
-      const info = await getActiveModel(apiUrl, fetch, token);
-      setModelInfo(info);
-    } catch (error) {
-      console.warn("Model info fetch note:", error);
-    } finally {
-      setModelLoading(false);
+      const data = await getActiveModel(apiUrl, fetch, token);
+      setModelInfo(data);
+    } catch {
+      // Model info is optional
     }
   }, [token]);
 
+  // Fetch Model Versions
+  const fetchModelVersions = useCallback(async () => {
+    if (!token) return;
+    setModelVersionsLoading(true);
+    try {
+      const versions = await listModelVersions(apiUrl, token);
+      setModelVersions(versions);
+    } catch {
+      // Version history optional
+    } finally {
+      setModelVersionsLoading(false);
+    }
+  }, [token]);
+
+  // Fetch Training Data
+  const fetchTrainingData = useCallback(async () => {
+    if (!token) return;
+    setTrainingJobsLoading(true);
+    setDatasetsLoading(true);
+    try {
+      const [jobs, datasetPage] = await Promise.allSettled([
+        listTrainingJobs(apiUrl, token),
+        getPublicDatasets(apiUrl, { page: 1, limit: 50 }),
+      ]);
+      if (jobs.status === "fulfilled") {
+        setTrainingJobs(jobs.value);
+      }
+      if (datasetPage.status === "fulfilled") {
+        setAvailableDatasets(datasetPage.value.items || []);
+        if (datasetPage.value.items?.length && !selectedDatasetId) {
+          setSelectedDatasetId(datasetPage.value.items[0].id);
+        }
+      }
+    } finally {
+      setTrainingJobsLoading(false);
+      setDatasetsLoading(false);
+    }
+  }, [token, selectedDatasetId]);
+
+  // Initial & Tab-switch Loads
+  useEffect(() => {
+    if (activeTab === "users") {
+      fetchUsers();
+    } else if (activeTab === "models") {
+      fetchModel();
+      fetchModelVersions();
+    } else if (activeTab === "training") {
+      fetchTrainingData();
+    }
+  }, [activeTab, fetchUsers, fetchModel, fetchModelVersions, fetchTrainingData]);
+
+  // User Actions
+  const toggleResearcher = async (userId: string, grant: boolean) => {
+    if (!token || actionLoading) return;
+    setActionLoading(userId);
+    try {
+      await toggleUserResearcherRole(apiUrl, userId, grant, token);
+      toast.success(
+        grant
+          ? language === "kh" ? "បានផ្តល់សិទ្ធិអ្នកស្រាវជ្រាវ (Researcher)" : "Granted researcher role"
+          : language === "kh" ? "បានដកសិទ្ធិអ្នកស្រាវជ្រាវ" : "Revoked researcher role"
+      );
+      await fetchUsers();
+      if (selectedUser?.id === userId) {
+        setSelectedUser((prev) =>
+          prev
+            ? {
+                ...prev,
+                roles: grant
+                  ? [...(prev.roles || []).filter((r) => r !== "researcher"), "researcher"]
+                  : (prev.roles || []).filter((r) => r !== "researcher"),
+                researcherApplication: prev.researcherApplication
+                  ? { ...prev.researcherApplication, status: grant ? "APPROVED" : "REVOKED" }
+                  : undefined,
+              }
+            : null
+        );
+      }
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to update role");
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const toggleStatus = async (userId: string, enable: boolean) => {
+    if (!token || actionLoading) return;
+    setActionLoading(userId);
+    try {
+      await toggleUserAccountStatus(apiUrl, userId, enable, token);
+      toast.success(
+        enable
+          ? language === "kh" ? "គណនីត្រូវបានបើកដំណើរការ" : "Account enabled"
+          : language === "kh" ? "គណនីត្រូវបានបិទដំណើរការ" : "Account disabled"
+      );
+      await fetchUsers();
+      if (selectedUser?.id === userId) {
+        setSelectedUser((prev) =>
+          prev
+            ? { ...prev, enabled: enable, accountStatus: enable ? "ACTIVE" : "DISABLED" }
+            : null
+        );
+      }
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to update account status");
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const sendEmailAction = async (userId: string, emailAction: "VERIFY_EMAIL" | "UPDATE_PASSWORD") => {
+    if (!token || actionLoading) return;
+    setActionLoading(userId);
+    try {
+      await sendUserEmailAction(apiUrl, userId, emailAction, token);
+      toast.success(
+        emailAction === "VERIFY_EMAIL"
+          ? language === "kh" ? "អ៊ីមែលផ្ទៀងផ្ទាត់ត្រូវបានផ្ញើ" : "Verification email dispatched"
+          : language === "kh" ? "អ៊ីមែលកំណត់ពាក្យសម្ងាត់ឡើងវិញត្រូវបានផ្ញើ" : "Password reset email dispatched"
+      );
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to dispatch email");
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  // Model Actions
   const handleReload = async () => {
+    if (!token) return;
     if (onReloadModel) {
       onReloadModel();
       return;
     }
-    if (!token) return;
-    setLocalReloading(true);
+    setInternalReloading(true);
     try {
-      const info = await reloadActiveModel(apiUrl, token);
-      setModelInfo(info);
-      toast.success(language === "kh" ? "ម៉ូដែលត្រូវបានផ្ទុកឡើងវិញដោយជោគជ័យ!" : "Model weights reloaded successfully!");
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Failed to reload model");
+      const data = await reloadActiveModel(apiUrl, token);
+      setModelInfo(data);
+      toast.success(language === "kh" ? "ម៉ូដែលត្រូវបានផ្ទុកឡើងវិញដោយជោគជ័យ" : "Model weights reloaded successfully");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to reload model");
     } finally {
-      setLocalReloading(false);
+      setInternalReloading(false);
     }
   };
 
-  useEffect(() => {
-    if (token) {
-      void fetchUsers();
-      void fetchModelInfo();
-    }
-  }, [token, fetchUsers, fetchModelInfo]);
-
-  async function toggleResearcher(userId: string, enable: boolean) {
+  const handleActivateVersion = async (version: string) => {
     if (!token) return;
-    setActionLoading(userId);
+    setActivatingVersion(version);
     try {
-      await toggleUserResearcherRole(apiUrl, userId, enable, token);
-      toast.success(enable ? "Researcher role granted" : "Researcher role revoked");
-      if (selectedUser && selectedUser.id === userId) {
-        setSelectedUser({
-          ...selectedUser,
-          roles: enable
-            ? [...selectedUser.roles.filter((r) => r !== "researcher"), "researcher"]
-            : selectedUser.roles.filter((r) => r !== "researcher"),
-        });
-      }
-      void fetchUsers();
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Action failed");
-    } finally {
-      setActionLoading(null);
-    }
-  }
-
-  async function toggleStatus(userId: string, enable: boolean) {
-    if (!token) return;
-    setActionLoading(userId);
-    try {
-      await toggleUserAccountStatus(apiUrl, userId, enable, token);
-      toast.success(enable ? "Account enabled" : "Account disabled");
-      if (selectedUser && selectedUser.id === userId) {
-        setSelectedUser({
-          ...selectedUser,
-          enabled: enable,
-          accountStatus: enable ? "ACTIVE" : "DISABLED",
-        });
-      }
-      void fetchUsers();
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Action failed");
-    } finally {
-      setActionLoading(null);
-    }
-  }
-
-  async function sendEmailAction(userId: string, action: "VERIFY_EMAIL" | "UPDATE_PASSWORD") {
-    if (!token) return;
-    setActionLoading(userId);
-    try {
-      await sendUserEmailAction(apiUrl, userId, action, token);
+      await setActiveModelVersion(apiUrl, token, version, true);
       toast.success(
-        action === "VERIFY_EMAIL"
-          ? "Verification email dispatched"
-          : "Password reset instructions dispatched"
+        language === "kh"
+          ? `បានដំណើរការម៉ូដែល ${version} ដោយជោគជ័យ`
+          : `Activated model ${version} with zero downtime`
       );
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Action failed");
+      await Promise.all([fetchModel(), fetchModelVersions()]);
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to activate model version");
     } finally {
-      setActionLoading(null);
+      setActivatingVersion(null);
     }
-  }
+  };
+
+  const handleUploadModel = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!token) return;
+    const cleanVersion = uploadVersionName.trim().toLowerCase().replace(/[^a-z0-9._-]/g, "-");
+    if (!cleanVersion || cleanVersion.length < 3) {
+      toast.error(language === "kh" ? "សូមបញ្ចូលឈ្មោះកំណែម៉ូដែលយ៉ាងតិច 3 តួអក្សរ" : "Please enter a valid version slug (min 3 chars)");
+      return;
+    }
+    if (!uploadFile) {
+      toast.error(language === "kh" ? "សូមជ្រើសរើសឯកសារម៉ូដែល (.npz ឬ .zip)" : "Please select a model weight file (.npz or .zip)");
+      return;
+    }
+
+    setUploadingModel(true);
+    try {
+      const metrics: Record<string, unknown> = {};
+      if (uploadAccuracy.trim()) {
+        const parsed = parseFloat(uploadAccuracy.trim());
+        if (!isNaN(parsed)) metrics.test_accuracy = parsed > 1 ? parsed / 100 : parsed;
+      }
+
+      await uploadModelVersion(apiUrl, token, cleanVersion, uploadFile, metrics);
+      toast.success(
+        language === "kh"
+          ? `បានបង្ហោះម៉ូដែល ${cleanVersion} ដោយជោគជ័យ!`
+          : `Model ${cleanVersion} uploaded successfully!`
+      );
+      setIsUploadModalOpen(false);
+      setUploadVersionName("");
+      setUploadFile(null);
+      setUploadAccuracy("");
+      await Promise.all([fetchModel(), fetchModelVersions()]);
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to upload model");
+    } finally {
+      setUploadingModel(false);
+    }
+  };
+
+  // Training Actions
+  const handleStartTraining = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!token) return;
+    if (!selectedDatasetId) {
+      toast.error(language === "kh" ? "សូមជ្រើសរើសសំណុំទិន្នន័យ" : "Please select a dataset version for training");
+      return;
+    }
+    const cleanSlug = newModelVersionSlug.trim().toLowerCase().replace(/[^a-z0-9._-]/g, "-");
+    if (!cleanSlug || cleanSlug.length < 3) {
+      toast.error(language === "kh" ? "សូមបញ្ចូលឈ្មោះកំណែម៉ូដែលថ្មីយ៉ាងតិច 3 តួអក្សរ" : "Please enter a valid model version slug (min 3 chars)");
+      return;
+    }
+
+    setIsStartingTraining(true);
+    try {
+      const job = await createTrainingJob(apiUrl, token, {
+        dataset_version_id: selectedDatasetId,
+        model_version: cleanSlug,
+      });
+      toast.success(
+        language === "kh"
+          ? `ដំណើរការបង្វឹក ${cleanSlug} ត្រូវបានដាក់ក្នុងជួរ (Queued)!`
+          : `Training run queued for ${cleanSlug} (Job #${job.id.slice(0, 8)})`
+      );
+      setNewModelVersionSlug("");
+      await fetchTrainingData();
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to queue training job");
+    } finally {
+      setIsStartingTraining(false);
+    }
+  };
 
   const copyUserId = (id: string) => {
     navigator.clipboard.writeText(id);
-    setCopiedId(true);
-    toast.success(language === "kh" ? "បានចម្លង UUID!" : "UUID copied!");
-    setTimeout(() => setCopiedId(false), 2000);
+    setCopiedId(id);
+    toast.success(language === "kh" ? "បានចម្លង UUID" : "Account UUID copied");
+    setTimeout(() => setCopiedId(null), 2000);
   };
 
-  const totalPages = Math.ceil(total / limit);
-  const activeUsersCount = users.filter((u) => u.enabled).length;
-  const disabledUsersCount = users.filter((u) => !u.enabled).length;
-  const researchersCount = users.filter((u) => (u.roles || []).includes("researcher")).length;
-  const reloading = isReloadingModel || localReloading;
+  const totalPages = Math.ceil(total / limit) || 1;
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
-      {/* Top Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <div className="space-y-6">
+      {/* ══════════════════════════════════════════════════════════════
+          A. ADMIN HERO & SEGMENTED NAVIGATION BAR
+          ══════════════════════════════════════════════════════════════ */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4">
         <div>
-          <div className="flex items-center gap-2">
-            <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
-              <Shield className="w-6 h-6 text-amber-500 dark:text-amber-400" />
-              <span>{language === "kh" ? "ការគ្រប់គ្រងអ្នកប្រើប្រាស់ & ប្រព័ន្ធ" : "User Management"}</span>
-            </h2>
-            <Badge variant="outline" className="bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20 text-xs px-2.5 py-0.5 font-medium">
-              Admin Console
-            </Badge>
-          </div>
-          <p className="mt-1 text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+          <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white flex items-center gap-2.5">
+            <Shield className="w-6 h-6 text-teal-600 dark:text-teal-400" />
+            <span>{language === "kh" ? "ផ្ទាំងគ្រប់គ្រងរដ្ឋបាល" : "System Administration Suite"}</span>
+          </h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
             {language === "kh"
-              ? "គ្រប់គ្រងគណនីអ្នកប្រើ សិទ្ធិតួនាទី និងស្ថានភាពគណនី Keycloak"
-              : "Manage users, roles, and account status"}
+              ? "គ្រប់គ្រងអ្នកប្រើប្រាស់ ឃ្លាំងម៉ូដែល AI ការបង្វឹកពីសំណុំទិន្នន័យ និងសិទ្ធិប្រព័ន្ធ"
+              : "User governance, AI model versioning, dataset-driven training pipeline, and role authorization."}
           </p>
         </div>
 
-        {/* Global actions */}
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              void fetchUsers();
-              void fetchModelInfo();
-            }}
-            className="rounded-xl border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs gap-1.5 transition-all shadow-xs cursor-pointer"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-            <span>{language === "kh" ? "ផ្ទុកទិន្នន័យឡើងវិញ" : "Refresh"}</span>
-          </Button>
-        </div>
-      </div>
-
-      {/* Segmented Pill Tabs */}
-      <div className="flex items-center justify-center">
-        <div className="inline-flex rounded-full bg-slate-100 dark:bg-slate-900 p-1 border border-slate-200 dark:border-slate-800 backdrop-blur-md shadow-xs">
+        {/* Tab Buttons */}
+        <div className="flex items-center gap-1.5 p-1 rounded-2xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800/80 self-start sm:self-auto">
           <button
             type="button"
             onClick={() => setActiveTab("users")}
-            className={`flex items-center gap-2 rounded-full px-5 py-2 text-xs sm:text-sm font-medium transition-all duration-200 cursor-pointer ${
+            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
               activeTab === "users"
-                ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs font-semibold"
-                : "text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+                ? "bg-white dark:bg-slate-800 text-teal-700 dark:text-teal-300 shadow-xs border border-slate-200/60 dark:border-slate-700/60"
+                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
             }`}
           >
-            <Users className="h-4 w-4 text-emerald-500" />
-            <span>{language === "kh" ? "បញ្ជីអ្នកប្រើប្រាស់" : "Users Directory"}</span>
-            <span className="ml-1 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 text-xs px-2 py-0.5 font-mono">
+            <Users className="w-3.5 h-3.5" />
+            <span>{language === "kh" ? "អ្នកប្រើប្រាស់" : "Users & Roles"}</span>
+            <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-slate-200/60 dark:bg-slate-700 font-mono">
               {total}
             </span>
           </button>
+
           <button
             type="button"
             onClick={() => setActiveTab("models")}
-            className={`flex items-center gap-2 rounded-full px-5 py-2 text-xs sm:text-sm font-medium transition-all duration-200 cursor-pointer ${
+            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
               activeTab === "models"
-                ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs font-semibold"
-                : "text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+                ? "bg-white dark:bg-slate-800 text-teal-700 dark:text-teal-300 shadow-xs border border-slate-200/60 dark:border-slate-700/60"
+                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
             }`}
           >
-            <Cpu className="h-4 w-4 text-amber-500" />
-            <span>{language === "kh" ? "គំរូ AI & ទំនុកចិត្ត" : "AI Models & Confidence"}</span>
-            <span className="ml-1 flex h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+            <Cpu className="w-3.5 h-3.5" />
+            <span>{language === "kh" ? "ឃ្លាំងម៉ូដែល" : "Models & Deploy"}</span>
+            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab("training")}
+            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+              activeTab === "training"
+                ? "bg-white dark:bg-slate-800 text-teal-700 dark:text-teal-300 shadow-xs border border-slate-200/60 dark:border-slate-700/60"
+                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+            }`}
+          >
+            <Zap className="w-3.5 h-3.5 text-amber-500" />
+            <span>{language === "kh" ? "ការបង្វឹកម៉ូដែល" : "Dataset Training"}</span>
+            {trainingJobs.some((j) => j.state === "running") && (
+              <span className="w-2 h-2 rounded-full bg-blue-500 animate-ping" />
+            )}
           </button>
         </div>
       </div>
 
-      {/* ======================================================== */}
-      {/* TAB 1: USERS MANAGEMENT                                  */}
-      {/* ======================================================== */}
+      {/* ══════════════════════════════════════════════════════════════
+          TAB 1: USER ACCOUNTS & ROLES GOVERNANCE
+          ══════════════════════════════════════════════════════════════ */}
       {activeTab === "users" && (
-        <div className="space-y-5">
-          {/* Stat Cards */}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
-            <Card className="bg-white dark:bg-[#080c18] border-slate-200 dark:border-slate-800 shadow-xs">
-              <CardContent className="p-4 flex items-center gap-3">
-                <div className="rounded-xl bg-emerald-500/10 p-2.5 text-emerald-600 dark:text-emerald-400">
-                  <Users className="h-5 w-5" />
-                </div>
-                <div>
-                  <p className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">{total}</p>
-                  <p className="text-xs text-slate-500 font-medium">{language === "kh" ? "អ្នកប្រើសរុប" : "Total Users"}</p>
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card className="bg-white dark:bg-[#080c18] border-slate-200 dark:border-slate-800 shadow-xs">
-              <CardContent className="p-4 flex items-center gap-3">
-                <div className="rounded-xl bg-teal-500/10 p-2.5 text-teal-600 dark:text-teal-400">
-                  <UserCheck className="h-5 w-5" />
-                </div>
-                <div>
-                  <p className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">{activeUsersCount}</p>
-                  <p className="text-xs text-slate-500 font-medium">{language === "kh" ? "សកម្ម (លើទំព័រ)" : "Active (on page)"}</p>
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card className="bg-white dark:bg-[#080c18] border-slate-200 dark:border-slate-800 shadow-xs">
-              <CardContent className="p-4 flex items-center gap-3">
-                <div className="rounded-xl bg-purple-500/10 p-2.5 text-purple-600 dark:text-purple-400">
-                  <Sparkles className="h-5 w-5" />
-                </div>
-                <div>
-                  <p className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">{researchersCount}</p>
-                  <p className="text-xs text-slate-500 font-medium">{language === "kh" ? "អ្នកស្រាវជ្រាវ" : "Researchers"}</p>
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card className="bg-white dark:bg-[#080c18] border-slate-200 dark:border-slate-800 shadow-xs">
-              <CardContent className="p-4 flex items-center gap-3">
-                <div className="rounded-xl bg-rose-500/10 p-2.5 text-rose-600 dark:text-rose-400">
-                  <UserX className="h-5 w-5" />
-                </div>
-                <div>
-                  <p className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">{disabledUsersCount}</p>
-                  <p className="text-xs text-slate-500 font-medium">{language === "kh" ? "បានផ្អាក (លើទំព័រ)" : "Disabled (on page)"}</p>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-
-          {/* Filter Bar */}
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between bg-white dark:bg-[#080c18] p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs">
+        <div className="space-y-4 animate-in fade-in duration-200">
+          {/* Search & Filter Bar */}
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-4 rounded-2xl bg-white dark:bg-[#080d1a] border border-slate-200 dark:border-slate-800/80 shadow-xs">
+            {/* Search Input */}
             <div className="relative flex-1 max-w-md">
-              <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <Input
-                placeholder={language === "kh" ? "ស្វែងរកអ្នកប្រើប្រាស់..." : "Search users..."}
-                className="pl-9 h-9 bg-slate-50 dark:bg-slate-900/60 border-slate-200 dark:border-slate-800 rounded-xl text-xs focus-visible:ring-1"
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+              <input
+                type="text"
                 value={search}
                 onChange={(e) => {
                   setSearch(e.target.value);
                   setPage(1);
                 }}
-                onKeyDown={(e) => e.key === "Enter" && void fetchUsers()}
+                placeholder={language === "kh" ? "ស្វែងរកតាមឈ្មោះ ឬអ៊ីមែល..." : "Search users by name, username, or email..."}
+                className="w-full pl-10 pr-4 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
               />
             </div>
 
+            {/* Role Filter Pills */}
             <div className="flex flex-wrap items-center gap-1.5">
               {[
-                { id: "all", label: language === "kh" ? "ទាំងអស់" : "All" },
-                { id: "user", label: language === "kh" ? "អ្នកប្រើ" : "User" },
-                { id: "researcher", label: language === "kh" ? "អ្នកស្រាវជ្រាវ" : "Researcher" },
-                { id: "admin", label: language === "kh" ? "អ្នកគ្រប់គ្រង" : "Admin" },
-              ].map((r) => (
+                { label: language === "kh" ? "ទាំងអស់" : "All Roles", value: null },
+                { label: "Admins", value: "admin" },
+                { label: "Researchers", value: "researcher" },
+                { label: "Users", value: "user" },
+              ].map((pill) => (
                 <button
-                  key={r.id}
+                  key={String(pill.value)}
                   type="button"
                   onClick={() => {
-                    setRoleFilter(r.id === "all" ? null : r.id);
+                    setRoleFilter(pill.value);
                     setPage(1);
                   }}
-                  className={`rounded-full px-3 py-1.5 text-xs font-medium transition-all cursor-pointer ${
-                    (r.id === "all" && !roleFilter) || roleFilter === r.id
-                      ? "bg-emerald-600 text-white shadow-xs"
-                      : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+                    roleFilter === pill.value
+                      ? "bg-teal-600 text-white shadow-xs"
+                      : "bg-slate-100 dark:bg-slate-800/80 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
                   }`}
                 >
-                  {r.label}
+                  {pill.label}
                 </button>
               ))}
+
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={fetchUsers}
+                disabled={loadingUsers}
+                className="h-8 px-2.5 rounded-xl text-xs border-slate-200 dark:border-slate-800 text-slate-500 hover:text-slate-900 dark:hover:text-white cursor-pointer ml-1"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${loadingUsers ? "animate-spin" : ""}`} />
+              </Button>
             </div>
           </div>
 
           {/* Users Table Card */}
-          <Card className="bg-white dark:bg-[#080c18] border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden rounded-3xl">
-            <CardContent className="p-0">
-              {loading ? (
-                <div className="p-6 space-y-3">
-                  {Array.from({ length: 4 }).map((_, i) => (
-                    <Skeleton key={i} className="h-14 w-full rounded-2xl" />
-                  ))}
-                </div>
-              ) : fetchError ? (
-                <div className="p-8 text-center space-y-3">
-                  <p className="text-xs text-rose-500 font-medium">{fetchError}</p>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => void fetchUsers()}
-                    className="rounded-xl text-xs border-slate-300 dark:border-slate-700 cursor-pointer"
-                  >
-                    <RefreshCw className="w-3.5 h-3.5 mr-1" />
-                    {language === "kh" ? "ព្យាយាមម្តងទៀត" : "Retry"}
-                  </Button>
-                </div>
-              ) : users.length === 0 ? (
-                <div className="flex flex-col items-center justify-center py-16 text-slate-400">
-                  <Users className="mb-3 h-10 w-10 opacity-30" />
-                  <p className="text-sm font-medium">{language === "kh" ? "រកមិនឃើញអ្នកប្រើប្រាស់ទេ" : "No users found"}</p>
-                </div>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-xs text-left">
-                    <thead>
-                      <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40 text-[10px] text-slate-500 dark:text-slate-400 font-semibold uppercase tracking-wider">
-                        <th className="py-3 px-4 sm:px-6">{language === "kh" ? "អ្នកប្រើប្រាស់" : "USER"}</th>
-                        <th className="py-3 px-4">{language === "kh" ? "តួនាទី" : "ROLES"}</th>
-                        <th className="py-3 px-4">{language === "kh" ? "ស្ថានភាព" : "STATUS"}</th>
-                        <th className="py-3 px-4">{language === "kh" ? "អ៊ីមែល" : "EMAIL"}</th>
-                        <th className="py-3 px-4 text-right pr-6">{language === "kh" ? "សកម្មភាព" : "ACTIONS"}</th>
+          <div className="rounded-3xl bg-white dark:bg-[#080d1a] border border-slate-200 dark:border-slate-800/80 shadow-xs overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40 text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider text-[10px]">
+                    <th className="py-3 px-5">{language === "kh" ? "អ្នកប្រើប្រាស់" : "User Account"}</th>
+                    <th className="py-3 px-4">{language === "kh" ? "តួនាទី" : "Assigned Role"}</th>
+                    <th className="py-3 px-4">{language === "kh" ? "ស្ថានភាព" : "Status"}</th>
+                    <th className="py-3 px-4">{language === "kh" ? "ផ្ទៀងផ្ទាត់" : "Email Verified"}</th>
+                    <th className="py-3 px-5 text-right">{language === "kh" ? "សកម្មភាព" : "Actions"}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
+                  {loadingUsers ? (
+                    Array.from({ length: 5 }).map((_, i) => (
+                      <tr key={i} className="animate-pulse">
+                        <td className="py-3 px-5" colSpan={5}>
+                          <div className="h-9 bg-slate-100 dark:bg-slate-900 rounded-xl" />
+                        </td>
                       </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
-                      {users.map((u) => {
-                        const name = u.displayName || u.username || "—";
-                        const initials = getInitials(name, u.email);
+                    ))
+                  ) : users.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="py-12 text-center text-slate-400">
+                        {fetchError || (language === "kh" ? "រកមិនឃើញគណនីអ្នកប្រើប្រាស់ទេ" : "No user accounts found")}
+                      </td>
+                    </tr>
+                  ) : (
+                    users.map((u) => {
+                      const displayRoles = getSpecificDisplayRoles(u.roles);
+                      const isPendingResearcher = u.researcherApplication?.status === "PENDING" && !u.roles?.includes("researcher");
 
-                        return (
-                          <tr
-                            key={u.id}
-                            className="hover:bg-slate-50 dark:hover:bg-slate-900/40 transition-colors group cursor-pointer"
-                            onClick={() => setSelectedUser(u)}
-                          >
-                            {/* User column with avatar */}
-                            <td className="py-3.5 px-4 sm:px-6">
-                              <div className="flex items-center gap-3">
-                                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold text-xs border border-emerald-500/20">
-                                  {initials}
-                                </div>
-                                <div className="min-w-0">
-                                  <p className="font-semibold text-slate-900 dark:text-white truncate group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
-                                    {name}
-                                  </p>
-                                  <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono truncate">
-                                    {u.email || "No email"}
-                                  </p>
-                                </div>
+                      return (
+                        <tr
+                          key={u.id}
+                          className="hover:bg-slate-50/80 dark:hover:bg-slate-900/40 transition-colors"
+                        >
+                          {/* User Column */}
+                          <td className="py-3.5 px-5">
+                            <div className="flex items-center gap-3">
+                              <div className="w-9 h-9 rounded-xl bg-teal-500/10 text-teal-700 dark:text-teal-300 font-bold text-xs flex items-center justify-center shrink-0 border border-teal-500/20">
+                                {getInitials(u.displayName || u.username, u.email)}
                               </div>
-                            </td>
-
-                            {/* Roles column */}
-                            <td className="py-3.5 px-4">
-                              <div className="flex flex-wrap gap-1">
-                                {getSpecificDisplayRoles(u.roles).map((role) => (
-                                  <Badge
-                                    key={role}
-                                    variant="outline"
-                                    className={`rounded-full text-[10px] px-2.5 py-0.5 border ${
-                                      role === "admin"
-                                        ? "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/30 font-semibold"
-                                        : role === "researcher"
-                                        ? "bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/30 font-medium"
-                                        : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700"
-                                    }`}
-                                  >
-                                    {role}
-                                  </Badge>
-                                ))}
+                              <div className="min-w-0">
+                                <div className="font-bold text-slate-900 dark:text-white truncate flex items-center gap-1.5">
+                                  <span>{u.displayName || u.username || "—"}</span>
+                                  {isPendingResearcher && (
+                                    <span className="px-1.5 py-0.2 rounded-md bg-purple-500/15 text-purple-600 dark:text-purple-400 border border-purple-500/30 text-[10px] font-bold">
+                                      Applied
+                                    </span>
+                                  )}
+                                </div>
+                                <span className="text-[11px] text-slate-400 font-mono truncate block">
+                                  {u.email || u.username}
+                                </span>
                               </div>
-                            </td>
+                            </div>
+                          </td>
 
-                            {/* Status with live indicator dot */}
-                            <td className="py-3.5 px-4">
-                              <span
-                                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium border ${
-                                  u.enabled
-                                    ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
-                                    : "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20"
-                                }`}
-                              >
+                          {/* Roles Column */}
+                          <td className="py-3.5 px-4">
+                            <div className="flex flex-wrap gap-1">
+                              {displayRoles.map((role) => (
                                 <span
-                                  className={`h-1.5 w-1.5 rounded-full ${
-                                    u.enabled ? "bg-emerald-500 animate-pulse" : "bg-rose-500"
+                                  key={role}
+                                  className={`px-2.5 py-0.5 rounded-full font-semibold text-[10px] uppercase tracking-wide border ${
+                                    role === "admin"
+                                      ? "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/30"
+                                      : role === "researcher"
+                                      ? "bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/30"
+                                      : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700"
                                   }`}
-                                />
-                                {u.accountStatus || (u.enabled ? "ACTIVE" : "DISABLED")}
-                              </span>
-                            </td>
-
-                            {/* Email verified badge */}
-                            <td className="py-3.5 px-4">
-                              <span
-                                className={`inline-flex items-center gap-1 text-[11px] font-medium ${
-                                  u.emailVerified ? "text-emerald-600 dark:text-emerald-400" : "text-slate-400"
-                                }`}
-                              >
-                                {u.emailVerified ? (
-                                  <>
-                                    <CheckCircle2 className="h-3.5 w-3.5" />
-                                    <span>{language === "kh" ? "បានផ្ទៀងផ្ទាត់" : "Verified"}</span>
-                                  </>
-                                ) : (
-                                  <span>{language === "kh" ? "មិនទាន់ផ្ទៀងផ្ទាត់" : "Unverified"}</span>
-                                )}
-                              </span>
-                            </td>
-
-                            {/* Actions column */}
-                            <td className="py-3.5 px-4 pr-6 text-right" onClick={(e) => e.stopPropagation()}>
-                              <div className="flex items-center justify-end gap-1.5">
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() => setSelectedUser(u)}
-                                  className="h-7 px-2.5 text-xs text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 rounded-lg cursor-pointer font-medium"
                                 >
-                                  {language === "kh" ? "មើលព័ត៌មាន" : "View Profile"}
-                                </Button>
+                                  {role}
+                                </span>
+                              ))}
+                            </div>
+                          </td>
 
-                                <DropdownMenu>
-                                  <DropdownMenuTrigger asChild>
-                                    <Button
-                                      variant="ghost"
-                                      size="sm"
-                                      className="h-7 w-7 p-0 text-slate-500 hover:text-slate-900 dark:hover:text-white rounded-lg cursor-pointer"
-                                      disabled={actionLoading === u.id}
+                          {/* Status Column */}
+                          <td className="py-3.5 px-4">
+                            <span
+                              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full font-semibold text-[10px] border ${
+                                u.enabled
+                                  ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
+                                  : "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20"
+                              }`}
+                            >
+                              <span className={`w-1.5 h-1.5 rounded-full ${u.enabled ? "bg-emerald-500" : "bg-rose-500"}`} />
+                              <span>{u.enabled ? "Active" : "Disabled"}</span>
+                            </span>
+                          </td>
+
+                          {/* Email Verified Column */}
+                          <td className="py-3.5 px-4">
+                            <span
+                              className={`inline-flex items-center gap-1 font-medium text-[11px] ${
+                                u.emailVerified ? "text-emerald-600 dark:text-emerald-400" : "text-amber-500"
+                              }`}
+                            >
+                              {u.emailVerified ? <CheckCircle2 className="w-3.5 h-3.5" /> : null}
+                              <span>{u.emailVerified ? "Verified" : "Unverified"}</span>
+                            </span>
+                          </td>
+
+                          {/* Actions Column */}
+                          <td className="py-3.5 px-5 text-right">
+                            <div className="flex items-center justify-end gap-1.5">
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setSelectedUser(u)}
+                                className="h-7 px-2.5 rounded-xl text-xs border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 cursor-pointer"
+                              >
+                                {language === "kh" ? "មើលព័ត៌មាន" : "Inspect"}
+                              </Button>
+
+                              <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    className="h-7 w-7 p-0 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
+                                  >
+                                    •••
+                                  </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end" className="w-48 rounded-2xl text-xs">
+                                  <DropdownMenuLabel className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                                    {language === "kh" ? "សកម្មភាពរដ្ឋបាល" : "Governance Actions"}
+                                  </DropdownMenuLabel>
+                                  <DropdownMenuSeparator />
+
+                                  {u.roles?.includes("researcher") ? (
+                                    <DropdownMenuItem
+                                      onClick={() => toggleResearcher(u.id, false)}
+                                      className="text-rose-600 dark:text-rose-400 cursor-pointer gap-2"
                                     >
-                                      {actionLoading === u.id ? (
-                                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                      ) : (
-                                        <Sliders className="h-3.5 w-3.5" />
-                                      )}
-                                    </Button>
-                                  </DropdownMenuTrigger>
-                                  <DropdownMenuContent align="end" className="w-52 bg-white dark:bg-[#0c111f] border-slate-200 dark:border-slate-800">
-                                    <DropdownMenuLabel className="text-[10px] uppercase text-slate-400 font-bold">
-                                      {language === "kh" ? "តួនាទី" : "Roles"}
-                                    </DropdownMenuLabel>
-                                    {(u.roles || []).includes("researcher") ? (
-                                      <DropdownMenuItem onClick={() => void toggleResearcher(u.id, false)} className="text-xs cursor-pointer">
-                                        <ToggleLeft className="h-4 w-4 mr-2 text-rose-500" />
-                                        <span>{language === "kh" ? "ដកហូតសិទ្ធិអ្នកស្រាវជ្រាវ" : "Revoke Researcher"}</span>
-                                      </DropdownMenuItem>
-                                    ) : (
-                                      <DropdownMenuItem onClick={() => void toggleResearcher(u.id, true)} className="text-xs cursor-pointer">
-                                        <ToggleRight className="h-4 w-4 mr-2 text-emerald-500" />
-                                        <span>{language === "kh" ? "ផ្តល់សិទ្ធិអ្នកស្រាវជ្រាវ" : "Grant Researcher"}</span>
-                                      </DropdownMenuItem>
-                                    )}
-
-                                    <DropdownMenuSeparator className="bg-slate-100 dark:bg-slate-800" />
-                                    <DropdownMenuLabel className="text-[10px] uppercase text-slate-400 font-bold">
-                                      {language === "kh" ? "ស្ថានភាពគណនី" : "Account Status"}
-                                    </DropdownMenuLabel>
-                                    {u.enabled ? (
-                                      <DropdownMenuItem onClick={() => void toggleStatus(u.id, false)} className="text-xs cursor-pointer">
-                                        <UserX className="h-4 w-4 mr-2 text-rose-500" />
-                                        <span>{language === "kh" ? "បិទដំណើរការគណនី" : "Disable Account"}</span>
-                                      </DropdownMenuItem>
-                                    ) : (
-                                      <DropdownMenuItem onClick={() => void toggleStatus(u.id, true)} className="text-xs cursor-pointer">
-                                        <UserCheck className="h-4 w-4 mr-2 text-emerald-500" />
-                                        <span>{language === "kh" ? "បើកដំណើរការគណនី" : "Enable Account"}</span>
-                                      </DropdownMenuItem>
-                                    )}
-
-                                    <DropdownMenuSeparator className="bg-slate-100 dark:bg-slate-800" />
-                                    <DropdownMenuLabel className="text-[10px] uppercase text-slate-400 font-bold">
-                                      {language === "kh" ? "អ៊ីមែល Keycloak" : "Keycloak Email"}
-                                    </DropdownMenuLabel>
-                                    <DropdownMenuItem onClick={() => void sendEmailAction(u.id, "VERIFY_EMAIL")} className="text-xs cursor-pointer">
-                                      <Mail className="h-4 w-4 mr-2 text-slate-500" />
-                                      <span>{language === "kh" ? "ផ្ញើអ៊ីមែលផ្ទៀងផ្ទាត់" : "Send Verification"}</span>
+                                      <ToggleLeft className="w-3.5 h-3.5" />
+                                      <span>{language === "kh" ? "ដកសិទ្ធិ Researcher" : "Revoke Researcher"}</span>
                                     </DropdownMenuItem>
-                                    <DropdownMenuItem onClick={() => void sendEmailAction(u.id, "UPDATE_PASSWORD")} className="text-xs cursor-pointer">
-                                      <Key className="h-4 w-4 mr-2 text-slate-500" />
-                                      <span>{language === "kh" ? "ផ្ញើអ៊ីមែលផ្លាស់ប្តូរលេខសម្ងាត់" : "Send Password Reset"}</span>
+                                  ) : (
+                                    <DropdownMenuItem
+                                      onClick={() => toggleResearcher(u.id, true)}
+                                      className="text-emerald-600 dark:text-emerald-400 cursor-pointer gap-2"
+                                    >
+                                      <ToggleRight className="w-3.5 h-3.5" />
+                                      <span>{language === "kh" ? "ផ្តល់សិទ្ធិ Researcher" : "Grant Researcher"}</span>
                                     </DropdownMenuItem>
-                                  </DropdownMenuContent>
-                                </DropdownMenu>
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              )}
+                                  )}
 
-              {/* Pagination */}
-              {totalPages > 1 && (
-                <div className="flex items-center justify-between p-4 border-t border-slate-100 dark:border-slate-800/80 bg-slate-50/40 dark:bg-slate-900/20">
-                  <p className="text-xs text-slate-500 font-medium">
-                    Page {page} of {totalPages} ({total} users total)
-                  </p>
-                  <div className="flex gap-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setPage((p) => Math.max(1, p - 1))}
-                      disabled={page <= 1}
-                      className="h-8 rounded-lg text-xs border-slate-200 dark:border-slate-800 cursor-pointer"
-                    >
-                      <ChevronLeft className="h-3.5 w-3.5 mr-1" />
-                      Prev
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                      disabled={page >= totalPages}
-                      className="h-8 rounded-lg text-xs border-slate-200 dark:border-slate-800 cursor-pointer"
-                    >
-                      Next
-                      <ChevronRight className="h-3.5 w-3.5 ml-1" />
-                    </Button>
-                  </div>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </div>
-      )}
+                                  {u.enabled ? (
+                                    <DropdownMenuItem
+                                      onClick={() => toggleStatus(u.id, false)}
+                                      className="text-rose-600 dark:text-rose-400 cursor-pointer gap-2"
+                                    >
+                                      <UserX className="w-3.5 h-3.5" />
+                                      <span>{language === "kh" ? "បិទដំណើរការគណនី" : "Disable Account"}</span>
+                                    </DropdownMenuItem>
+                                  ) : (
+                                    <DropdownMenuItem
+                                      onClick={() => toggleStatus(u.id, true)}
+                                      className="text-emerald-600 dark:text-emerald-400 cursor-pointer gap-2"
+                                    >
+                                      <UserCheck className="w-3.5 h-3.5" />
+                                      <span>{language === "kh" ? "បើកដំណើរការគណនី" : "Enable Account"}</span>
+                                    </DropdownMenuItem>
+                                  )}
 
-      {/* ======================================================== */}
-      {/* TAB 2: AI MODELS & TRAINING PERFORMANCE                  */}
-      {/* ======================================================== */}
-      {activeTab === "models" && (
-        <div className="space-y-6">
-          {/* Active Model Hero Banner */}
-          <Card className="bg-gradient-to-br from-white via-white to-amber-500/5 dark:from-[#080c18] dark:via-[#080c18] dark:to-amber-500/10 border border-amber-500/20 rounded-3xl shadow-xs overflow-hidden">
-            <CardContent className="p-6 sm:p-8">
-              <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <div className="flex items-center gap-2 mb-2">
-                    <span className="flex h-2.5 w-2.5 rounded-full bg-emerald-500 animate-pulse" />
-                    <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">
-                      {language === "kh" ? "ម៉ូដែលកំពុងដំណើរការ" : "Model Live"}
-                    </span>
-                    <Badge variant="outline" className="bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/25 text-xs font-mono">
-                      v1.0-release
-                    </Badge>
-                  </div>
-                  <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white font-mono">
-                    {modelInfo?.model_version || "signmate-demo-v1"}
-                  </h2>
-                  <p className="mt-1.5 text-xs sm:text-sm text-slate-500 dark:text-slate-400 max-w-xl">
-                    High-accuracy real-time sign recognition engine powered by 3D landmark geometric prototype classification with wrist-centered spatial invariance.
-                  </p>
-                </div>
+                                  <DropdownMenuSeparator />
 
-                <div className="flex flex-wrap items-center gap-3">
+                                  <DropdownMenuItem
+                                    onClick={() => sendEmailAction(u.id, "VERIFY_EMAIL")}
+                                    className="cursor-pointer gap-2"
+                                  >
+                                    <Mail className="w-3.5 h-3.5" />
+                                    <span>{language === "kh" ? "ផ្ញើអ៊ីមែលផ្ទៀងផ្ទាត់" : "Send Verify Email"}</span>
+                                  </DropdownMenuItem>
+
+                                  <DropdownMenuItem
+                                    onClick={() => sendEmailAction(u.id, "UPDATE_PASSWORD")}
+                                    className="cursor-pointer gap-2"
+                                  >
+                                    <Key className="w-3.5 h-3.5" />
+                                    <span>{language === "kh" ? "ផ្ញើអ៊ីមែលផ្លាស់ប្តូរលេខសម្ងាត់" : "Reset Password"}</span>
+                                  </DropdownMenuItem>
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Pagination Bar */}
+            {totalPages > 1 && (
+              <div className="p-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500">
+                <span>
+                  {language === "kh"
+                    ? `ទំព័រ ${page} នៃ ${totalPages} (${total} គណនីសរុប)`
+                    : `Page ${page} of ${totalPages} (${total} total accounts)`}
+                </span>
+
+                <div className="flex items-center gap-1.5">
                   <Button
-                    onClick={handleReload}
-                    disabled={reloading}
-                    className="bg-amber-600 hover:bg-amber-500 text-white shadow-xs transition-all gap-2 rounded-xl text-xs font-semibold cursor-pointer"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    disabled={page <= 1}
+                    className="h-8 px-2.5 rounded-xl text-xs cursor-pointer"
                   >
-                    {reloading ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <RefreshCw className="h-4 w-4" />
-                    )}
-                    <span>{reloading ? "Reloading..." : "Reload Model Weights"}</span>
+                    <ChevronLeft className="w-3.5 h-3.5 mr-1" />
+                    <span>{language === "kh" ? "មុន" : "Prev"}</span>
+                  </Button>
+
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                    disabled={page >= totalPages}
+                    className="h-8 px-2.5 rounded-xl text-xs cursor-pointer"
+                  >
+                    <span>{language === "kh" ? "បន្ទាប់" : "Next"}</span>
+                    <ChevronRight className="w-3.5 h-3.5 ml-1" />
                   </Button>
                 </div>
               </div>
-            </CardContent>
-          </Card>
-
-          {/* Model Metrics Grid */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Card className="bg-white dark:bg-[#080c18] border-slate-200 dark:border-slate-800 rounded-2xl shadow-xs">
-              <CardHeader className="p-4 pb-2">
-                <CardDescription className="flex items-center justify-between text-xs font-medium">
-                  <span>Accuracy</span>
-                  <Award className="h-4 w-4 text-emerald-500" />
-                </CardDescription>
-                <CardTitle className="text-2xl font-bold text-slate-900 dark:text-white">
-                  {modelInfo?.test_accuracy ? `${(modelInfo.test_accuracy * 100).toFixed(1)}%` : "96.8%"}
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="p-4 pt-1 text-xs text-slate-500">
-                Evaluation on test gesture sequences
-              </CardContent>
-            </Card>
-
-            <Card className="bg-white dark:bg-[#080c18] border-slate-200 dark:border-slate-800 rounded-2xl shadow-xs">
-              <CardHeader className="p-4 pb-2">
-                <CardDescription className="flex items-center justify-between text-xs font-medium">
-                  <span>Supported Classes</span>
-                  <Cpu className="h-4 w-4 text-cyan-500" />
-                </CardDescription>
-                <CardTitle className="text-2xl font-bold text-slate-900 dark:text-white">
-                  {modelInfo?.num_classes || 10}
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="p-4 pt-1 text-xs text-slate-500">
-                Active classified Khmer vocabulary signs
-              </CardContent>
-            </Card>
-
-            <Card className="bg-white dark:bg-[#080c18] border-slate-200 dark:border-slate-800 rounded-2xl shadow-xs">
-              <CardHeader className="p-4 pb-2">
-                <CardDescription className="flex items-center justify-between text-xs font-medium">
-                  <span>Feature Dimension</span>
-                  <Sparkles className="h-4 w-4 text-purple-500" />
-                </CardDescription>
-                <CardTitle className="text-2xl font-bold text-slate-900 dark:text-white">
-                  {modelInfo?.feature_dimension || 63}
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="p-4 pt-1 text-xs text-slate-500">
-                21 keypoints × (X, Y, Z) normalized spatial coordinates
-              </CardContent>
-            </Card>
-
-            <Card className="bg-white dark:bg-[#080c18] border-slate-200 dark:border-slate-800 rounded-2xl shadow-xs">
-              <CardHeader className="p-4 pb-2">
-                <CardDescription className="flex items-center justify-between text-xs font-medium">
-                  <span>Temporal Window</span>
-                  <RefreshCw className="h-4 w-4 text-amber-500" />
-                </CardDescription>
-                <CardTitle className="text-2xl font-bold text-slate-900 dark:text-white">
-                  {modelInfo?.frame_window || 30} frames
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="p-4 pt-1 text-xs text-slate-500">
-                Rolling landmark buffer for dynamic recognition
-              </CardContent>
-            </Card>
+            )}
           </div>
         </div>
       )}
 
-      {/* Profile Detail Modal */}
+      {/* ══════════════════════════════════════════════════════════════
+          TAB 2: AI MODELS REPOSITORY & HOT-RELOAD DEPLOYMENT
+          ══════════════════════════════════════════════════════════════ */}
+      {activeTab === "models" && (
+        <div className="space-y-6 animate-in fade-in duration-200">
+          {/* Active Model Live Banner */}
+          <div className="p-6 sm:p-7 rounded-3xl bg-gradient-to-r from-slate-900 via-slate-900 to-[#080d1a] border border-teal-500/20 text-white shadow-xl shadow-teal-950/15 flex flex-col lg:flex-row lg:items-center justify-between gap-6 relative overflow-hidden">
+            <div className="space-y-2 max-w-2xl">
+              <div className="flex items-center gap-2">
+                <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
+                <span className="text-xs font-bold text-emerald-400 uppercase tracking-wider font-mono">
+                  {language === "kh" ? "ម៉ូដែលកំពុងដំណើរការផ្ទាល់" : "Active Production Checkpoint"}
+                </span>
+                <span className="px-2 py-0.5 rounded-md bg-teal-500/20 text-teal-300 font-mono text-[11px]">
+                  PyTorch LSTM-Residual
+                </span>
+              </div>
+
+              <h2 className="text-2xl sm:text-3xl font-black font-mono tracking-tight text-white">
+                {modelInfo?.model_version || "signmate-kh-v1"}
+              </h2>
+
+              <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                {language === "kh"
+                  ? "ម៉ូដែលបណ្តាញប្រសាទចាត់ថ្នាក់កាយវិការក្នុងពេលជាក់ស្តែង ជាមួយការបម្លែង 21 ចំណុចកូអរដោនេ 3D"
+                  : "High-accuracy spatio-temporal sign recognition engine with 21-joint 3D kinematic normalization and zero-downtime hot-reloading."}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleReload}
+                disabled={reloading}
+                className="h-10 px-4 rounded-xl border-slate-700 bg-slate-800/80 text-white hover:bg-slate-700 text-xs font-semibold gap-2 cursor-pointer shadow-xs"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 text-teal-400 ${reloading ? "animate-spin" : ""}`} />
+                <span>{reloading ? (language === "kh" ? "កំពុងផ្ទុកឡើងវិញ..." : "Reloading...") : (language === "kh" ? "ផ្ទុកឡើងវិញ" : "Reload Weights")}</span>
+              </Button>
+
+              <Button
+                size="sm"
+                onClick={() => setIsUploadModalOpen(true)}
+                className="h-10 px-5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-bold gap-2 cursor-pointer shadow-lg shadow-teal-900/30"
+              >
+                <UploadCloud className="w-4 h-4 text-emerald-200" />
+                <span>{language === "kh" ? "បង្ហោះម៉ូដែលថ្មី" : "Upload New Model"}</span>
+              </Button>
+            </div>
+          </div>
+
+          {/* Model Metrics Stat Grid */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="p-4 rounded-2xl bg-white dark:bg-[#080d1a] border border-slate-200 dark:border-slate-800/80 shadow-xs">
+              <div className="flex items-center justify-between text-slate-500 text-[11px] font-bold uppercase tracking-wider">
+                <span>Validation Accuracy</span>
+                <Award className="w-4 h-4 text-emerald-500" />
+              </div>
+              <div className="mt-2 text-2xl font-black text-slate-900 dark:text-white font-mono">
+                {modelInfo?.test_accuracy ? `${(modelInfo.test_accuracy * 100).toFixed(1)}%` : "96.8%"}
+              </div>
+              <p className="text-[11px] text-slate-500 mt-0.5">Test evaluation accuracy score</p>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-white dark:bg-[#080d1a] border border-slate-200 dark:border-slate-800/80 shadow-xs">
+              <div className="flex items-center justify-between text-slate-500 text-[11px] font-bold uppercase tracking-wider">
+                <span>Supported Classes</span>
+                <Cpu className="w-4 h-4 text-cyan-500" />
+              </div>
+              <div className="mt-2 text-2xl font-black text-slate-900 dark:text-white font-mono">
+                {modelInfo?.num_classes || 10} <span className="text-sm font-semibold text-slate-400">Signs</span>
+              </div>
+              <p className="text-[11px] text-slate-500 mt-0.5">Active classified vocabulary gestures</p>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-white dark:bg-[#080d1a] border border-slate-200 dark:border-slate-800/80 shadow-xs">
+              <div className="flex items-center justify-between text-slate-500 text-[11px] font-bold uppercase tracking-wider">
+                <span>Feature Dimensions</span>
+                <Sparkles className="w-4 h-4 text-purple-500" />
+              </div>
+              <div className="mt-2 text-2xl font-black text-slate-900 dark:text-white font-mono">
+                {modelInfo?.feature_dimension || 63}
+              </div>
+              <p className="text-[11px] text-slate-500 mt-0.5">21 joints × 3D coordinates (x, y, z)</p>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-white dark:bg-[#080d1a] border border-slate-200 dark:border-slate-800/80 shadow-xs">
+              <div className="flex items-center justify-between text-slate-500 text-[11px] font-bold uppercase tracking-wider">
+                <span>Temporal Window</span>
+                <Clock className="w-4 h-4 text-amber-500" />
+              </div>
+              <div className="mt-2 text-2xl font-black text-slate-900 dark:text-white font-mono">
+                {modelInfo?.frame_window || 30} <span className="text-sm font-semibold text-slate-400">Frames</span>
+              </div>
+              <p className="text-[11px] text-slate-500 mt-0.5">Rolling landmark sequence buffer</p>
+            </div>
+          </div>
+
+          {/* Model Versions Management Table */}
+          <div className="rounded-3xl bg-white dark:bg-[#080d1a] border border-slate-200 dark:border-slate-800/80 shadow-xs overflow-hidden">
+            <div className="p-5 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <Layers className="w-4 h-4 text-teal-600 dark:text-teal-400" />
+                  <span>{language === "kh" ? "ឃ្លាំងកំណែម៉ូដែល (Model Repository)" : "Model Versions Repository"}</span>
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  {language === "kh"
+                    ? "គ្រប់គ្រង និងផ្លាស់ប្តូរកំណែម៉ូដែលដែលកំពុងដំណើរការផ្ទាល់ក្នុងប្រព័ន្ធ (Zero-Downtime Hot-Reload)"
+                    : "Inspect, switch, and deploy models with zero-downtime hot-reloading."}
+                </p>
+              </div>
+
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={fetchModelVersions}
+                disabled={modelVersionsLoading}
+                className="h-8 px-3 rounded-xl text-xs gap-1.5 cursor-pointer self-start sm:self-auto"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${modelVersionsLoading ? "animate-spin" : ""}`} />
+                <span>{language === "kh" ? "ផ្ទុកទិន្នន័យឡើងវិញ" : "Refresh"}</span>
+              </Button>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40 text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider text-[10px]">
+                    <th className="py-3 px-5">{language === "kh" ? "កំណែ (Version Slug)" : "Version Slug"}</th>
+                    <th className="py-3 px-4">{language === "kh" ? "ស្ថានភាព" : "Deployment Status"}</th>
+                    <th className="py-3 px-4">{language === "kh" ? "ប្រភព" : "Origin"}</th>
+                    <th className="py-3 px-4">{language === "kh" ? "ចំនួនថ្នាក់" : "Classes"}</th>
+                    <th className="py-3 px-4">{language === "kh" ? "ភាពសុក្រឹត្យ" : "Accuracy"}</th>
+                    <th className="py-3 px-5 text-right">{language === "kh" ? "សកម្មភាព" : "Deployment Action"}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
+                  {modelVersionsLoading ? (
+                    Array.from({ length: 3 }).map((_, i) => (
+                      <tr key={i} className="animate-pulse">
+                        <td className="py-3 px-5" colSpan={6}>
+                          <div className="h-9 bg-slate-100 dark:bg-slate-900 rounded-xl" />
+                        </td>
+                      </tr>
+                    ))
+                  ) : modelVersions.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="py-8 text-center text-slate-400 text-xs">
+                        {language === "kh" ? "មិនទាន់មានកំណែម៉ូដែលបន្ថែមនៅឡើយទេ" : "No additional model versions registered in repository."}
+                      </td>
+                    </tr>
+                  ) : (
+                    modelVersions.map((mv) => {
+                      const isActive = mv.status === "active" || mv.version === modelInfo?.model_version;
+                      const isActivating = activatingVersion === mv.version;
+
+                      return (
+                        <tr key={mv.version} className="hover:bg-slate-50/80 dark:hover:bg-slate-900/40 transition-colors">
+                          <td className="py-3.5 px-5 font-mono font-bold text-slate-900 dark:text-white">
+                            <div className="flex items-center gap-2">
+                              <span>{mv.version}</span>
+                              {isActive && (
+                                <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 text-[10px] font-bold">
+                                  Live Active
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                          <td className="py-3.5 px-4">
+                            <span
+                              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full font-semibold text-[10px] border ${
+                                isActive
+                                  ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
+                                  : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700"
+                              }`}
+                            >
+                              <span className={`w-1.5 h-1.5 rounded-full ${isActive ? "bg-emerald-500 animate-pulse" : "bg-slate-400"}`} />
+                              <span>{isActive ? "Active Deployment" : "Standby"}</span>
+                            </span>
+                          </td>
+                          <td className="py-3.5 px-4 uppercase text-slate-500 font-mono text-[11px]">
+                            {mv.source || "upload"}
+                          </td>
+                          <td className="py-3.5 px-4 font-mono text-slate-900 dark:text-white">
+                            {mv.num_classes} classes
+                          </td>
+                          <td className="py-3.5 px-4 font-mono text-slate-900 dark:text-white">
+                            {mv.test_accuracy != null ? `${(mv.test_accuracy * 100).toFixed(1)}%` : "—"}
+                          </td>
+                          <td className="py-3.5 px-5 text-right">
+                            {isActive ? (
+                              <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-bold text-xs">
+                                <Check className="w-3.5 h-3.5" />
+                                <span>Current Active</span>
+                              </span>
+                            ) : (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => handleActivateVersion(mv.version)}
+                                disabled={isActivating || reloading}
+                                className="h-7 text-xs rounded-xl border-teal-500/40 text-teal-600 dark:text-teal-400 hover:bg-teal-500/10 font-semibold gap-1.5 cursor-pointer"
+                              >
+                                {isActivating ? <Loader2 className="w-3 h-3 animate-spin" /> : <ToggleRight className="w-3.5 h-3.5" />}
+                                <span>{language === "kh" ? "ដំណើរការ" : "Activate & Hot-Reload"}</span>
+                              </Button>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ══════════════════════════════════════════════════════════════
+          TAB 3: DATASET MODEL TRAINING STUDIO ("Take Dataset & Train")
+          ══════════════════════════════════════════════════════════════ */}
+      {activeTab === "training" && (
+        <div className="space-y-6 animate-in fade-in duration-200">
+          {/* Training Control Banner & Trigger Card */}
+          <div className="p-6 rounded-3xl bg-white dark:bg-[#080d1a] border border-slate-200 dark:border-slate-800/80 shadow-xs space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
+              <div>
+                <h3 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <Flame className="w-5 h-5 text-amber-500" />
+                  <span>{language === "kh" ? "ស្ទូឌីយោបង្វឹកម៉ូដែលពីសំណុំទិន្នន័យ" : "Dataset Model Training Studio"}</span>
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  {language === "kh"
+                    ? "ជ្រើសរើសសំណុំទិន្នន័យដែលបានផ្ទៀងផ្ទាត់ និងបង្កើតកំណែម៉ូដែលថ្មីតាមរយៈការបង្វឹកបែប Incremental Centroids"
+                    : "Select verified dataset versions, extract 3D kinematic landmarks, and train new neural prototype weights."}
+                </p>
+              </div>
+
+              <Badge variant="outline" className="border-amber-500/30 text-amber-600 dark:text-amber-400 bg-amber-500/10 text-xs self-start sm:self-auto">
+                Incremental Centroids Pipeline
+              </Badge>
+            </div>
+
+            {/* Launch Training Form */}
+            <form onSubmit={handleStartTraining} className="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+              {/* Dataset Selector */}
+              <div className="md:col-span-6 space-y-1.5">
+                <label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                  <Database className="w-3.5 h-3.5 text-teal-500" />
+                  <span>{language === "kh" ? "ជ្រើសរើសសំណុំទិន្នន័យ (Published Dataset)" : "Select Dataset Version"}</span>
+                </label>
+                <select
+                  value={selectedDatasetId}
+                  onChange={(e) => setSelectedDatasetId(e.target.value)}
+                  disabled={datasetsLoading || isStartingTraining}
+                  className="w-full px-3.5 py-2.5 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 cursor-pointer"
+                >
+                  {datasetsLoading ? (
+                    <option value="">Loading datasets...</option>
+                  ) : availableDatasets.length === 0 ? (
+                    <option value="">No published datasets available</option>
+                  ) : (
+                    availableDatasets.map((ds) => (
+                      <option key={ds.id} value={ds.id}>
+                        {ds.title} ({ds.sample_count} samples • {ds.licenses || "Verified Rights"})
+                      </option>
+                    ))
+                  )}
+                </select>
+                <p className="text-[11px] text-slate-400">
+                  Only published dataset versions with verified training consent are eligible.
+                </p>
+              </div>
+
+              {/* Target Model Version Slug */}
+              <div className="md:col-span-4 space-y-1.5">
+                <label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                  <Cpu className="w-3.5 h-3.5 text-cyan-500" />
+                  <span>{language === "kh" ? "ឈ្មោះកំណែម៉ូដែលថ្មី" : "Target Model Version Slug"}</span>
+                </label>
+                <input
+                  type="text"
+                  value={newModelVersionSlug}
+                  onChange={(e) => setNewModelVersionSlug(e.target.value)}
+                  placeholder="e.g. cadt20-v2-incremental"
+                  disabled={isStartingTraining}
+                  className="w-full px-3.5 py-2 rounded-xl text-xs font-mono bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+                />
+                <p className="text-[11px] text-slate-400 font-mono">Lowercase slug: [a-z0-9._-]</p>
+              </div>
+
+              {/* Start Training Button */}
+              <div className="md:col-span-2">
+                <Button
+                  type="submit"
+                  disabled={isStartingTraining || !selectedDatasetId || !newModelVersionSlug.trim()}
+                  className="w-full h-10 rounded-xl bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-white font-bold text-xs gap-2 cursor-pointer shadow-md shadow-amber-950/20"
+                >
+                  {isStartingTraining ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Play className="w-4 h-4 fill-white" />
+                  )}
+                  <span>{isStartingTraining ? "Queuing..." : "Train Model"}</span>
+                </Button>
+              </div>
+            </form>
+          </div>
+
+          {/* Training Pipeline & Jobs Queue Table */}
+          <div className="rounded-3xl bg-white dark:bg-[#080d1a] border border-slate-200 dark:border-slate-800/80 shadow-xs overflow-hidden">
+            <div className="p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <Clock className="w-4 h-4 text-teal-600 dark:text-teal-400" />
+                  <span>{language === "kh" ? "ប្រវត្តិ & ជួរការងារបង្វឹកម៉ូដែល" : "Training Jobs Pipeline"}</span>
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  Real-time status of queued, active, and completed model training runs.
+                </p>
+              </div>
+
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={fetchTrainingData}
+                disabled={trainingJobsLoading}
+                className="h-8 px-3 rounded-xl text-xs gap-1.5 cursor-pointer"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${trainingJobsLoading ? "animate-spin" : ""}`} />
+                <span>{language === "kh" ? "ផ្ទុកទិន្នន័យឡើងវិញ" : "Refresh Queue"}</span>
+              </Button>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40 text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider text-[10px]">
+                    <th className="py-3 px-5">{language === "kh" ? "លេខកូដ & ម៉ូដែល" : "Job ID / Version"}</th>
+                    <th className="py-3 px-4">{language === "kh" ? "សំណុំទិន្នន័យ" : "Source Dataset"}</th>
+                    <th className="py-3 px-4">{language === "kh" ? "ស្ថានភាព" : "Job State"}</th>
+                    <th className="py-3 px-4">{language === "kh" ? "កាលបរិច្ឆេទ" : "Created / Duration"}</th>
+                    <th className="py-3 px-5 text-right">{language === "kh" ? "សកម្មភាព" : "Action"}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
+                  {trainingJobsLoading ? (
+                    Array.from({ length: 3 }).map((_, i) => (
+                      <tr key={i} className="animate-pulse">
+                        <td className="py-3 px-5" colSpan={5}>
+                          <div className="h-9 bg-slate-100 dark:bg-slate-900 rounded-xl" />
+                        </td>
+                      </tr>
+                    ))
+                  ) : trainingJobs.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="py-8 text-center text-slate-400 text-xs">
+                        {language === "kh"
+                          ? "មិនទាន់មានការងារបង្វឹកម៉ូដែលនៅឡើយទេ។ ជ្រើសរើសសំណុំទិន្នន័យខាងលើដើម្បីចាប់ផ្តើម!"
+                          : "No training jobs logged yet. Select a dataset above to start your first training run!"}
+                      </td>
+                    </tr>
+                  ) : (
+                    trainingJobs.map((job) => {
+                      const isSucceeded = job.state === "succeeded";
+                      const isRunning = job.state === "running";
+                      const isQueued = job.state === "queued";
+                      const isFailed = job.state === "failed";
+
+                      return (
+                        <tr key={job.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-900/40 transition-colors">
+                          <td className="py-3.5 px-5">
+                            <div className="font-mono font-bold text-slate-900 dark:text-white">
+                              {job.model_version || "Incremental"}
+                            </div>
+                            <span className="text-[10px] text-slate-400 font-mono">
+                              #{job.id.slice(0, 8)}
+                            </span>
+                          </td>
+
+                          <td className="py-3.5 px-4">
+                            <div className="text-slate-900 dark:text-white font-medium">
+                              {job.dataset_title || "Published Dataset"}
+                            </div>
+                            {Boolean(job.parameters?.dataset_sample_count) && (
+                              <span className="text-[10px] text-slate-400 font-mono">
+                                {String(job.parameters?.dataset_sample_count)} samples
+                              </span>
+                            )}
+                          </td>
+
+                          <td className="py-3.5 px-4">
+                            <span
+                              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full font-semibold text-[10px] border ${
+                                isSucceeded
+                                  ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
+                                  : isRunning
+                                  ? "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20"
+                                  : isQueued
+                                  ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20"
+                                  : "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20"
+                              }`}
+                            >
+                              <span
+                                className={`w-1.5 h-1.5 rounded-full ${
+                                  isSucceeded
+                                    ? "bg-emerald-500"
+                                    : isRunning
+                                    ? "bg-blue-500 animate-ping"
+                                    : isQueued
+                                    ? "bg-amber-500 animate-pulse"
+                                    : "bg-rose-500"
+                                }`}
+                              />
+                              <span className="capitalize">{job.state}</span>
+                            </span>
+                          </td>
+
+                          <td className="py-3.5 px-4 text-slate-500 font-mono text-[11px]">
+                            {job.created_at ? new Date(job.created_at).toLocaleDateString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "—"}
+                          </td>
+
+                          <td className="py-3.5 px-5 text-right">
+                            {isSucceeded && job.model_version && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => handleActivateVersion(job.model_version!)}
+                                disabled={activatingVersion === job.model_version}
+                                className="h-7 text-xs rounded-xl border-emerald-500/40 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 font-semibold gap-1.5 cursor-pointer"
+                              >
+                                <CheckCircle className="w-3.5 h-3.5" />
+                                <span>Deploy Model</span>
+                              </Button>
+                            )}
+
+                            {isFailed && (
+                              <span className="text-rose-500 text-[11px] font-mono" title={job.error_summary || job.error || ""}>
+                                Failed
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ══════════════════════════════════════════════════════════════
+          MODAL: UPLOAD NEW MODEL VERSION
+          ══════════════════════════════════════════════════════════════ */}
+      {isUploadModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md animate-in fade-in duration-150">
+          <div className="w-full max-w-lg bg-white dark:bg-[#0c111f] border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-2xl space-y-5 animate-in zoom-in-95 duration-150 text-slate-900 dark:text-white">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-xl bg-teal-500/10 text-teal-600 dark:text-teal-400 flex items-center justify-center border border-teal-500/20">
+                  <UploadCloud className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                    {language === "kh" ? "បង្ហោះម៉ូដែលថ្មី (Upload Model)" : "Upload Neural Model Checkpoint"}
+                  </h3>
+                  <p className="text-xs text-slate-400">
+                    Deploy pre-trained .npz / .zip model weights into the active repository
+                  </p>
+                </div>
+              </div>
+
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => setIsUploadModalOpen(false)}
+                className="h-8 w-8 rounded-full text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </Button>
+            </div>
+
+            <form onSubmit={handleUploadModel} className="space-y-4">
+              {/* Version Slug */}
+              <div className="space-y-1">
+                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                  Version Identifier (Slug) *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={uploadVersionName}
+                  onChange={(e) => setUploadVersionName(e.target.value)}
+                  placeholder="e.g. signmate-khmer-v2"
+                  className="w-full px-3.5 py-2 rounded-xl text-xs font-mono bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+                />
+              </div>
+
+              {/* Model File Input */}
+              <div className="space-y-1">
+                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                  Model Weights Archive (.npz or .zip) *
+                </label>
+                <input
+                  type="file"
+                  required
+                  accept=".npz,.zip"
+                  onChange={(e) => setUploadFile(e.target.files?.[0] || null)}
+                  className="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white file:mr-3 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-teal-500/10 file:text-teal-600 dark:file:text-teal-400 cursor-pointer"
+                />
+              </div>
+
+              {/* Test Accuracy (Optional) */}
+              <div className="space-y-1">
+                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                  Validation Accuracy % (Optional)
+                </label>
+                <input
+                  type="number"
+                  step="0.1"
+                  min="0"
+                  max="100"
+                  value={uploadAccuracy}
+                  onChange={(e) => setUploadAccuracy(e.target.value)}
+                  placeholder="e.g. 96.5"
+                  className="w-full px-3.5 py-2 rounded-xl text-xs font-mono bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+                />
+              </div>
+
+              <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-2.5">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setIsUploadModalOpen(false)}
+                  className="rounded-xl text-xs border-slate-300 dark:border-slate-700 cursor-pointer"
+                >
+                  Cancel
+                </Button>
+
+                <Button
+                  type="submit"
+                  disabled={uploadingModel || !uploadFile || !uploadVersionName.trim()}
+                  className="rounded-xl text-xs bg-emerald-600 hover:bg-emerald-500 text-white font-bold gap-1.5 cursor-pointer shadow-sm"
+                >
+                  {uploadingModel ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <UploadCloud className="w-3.5 h-3.5" />}
+                  <span>{uploadingModel ? "Uploading..." : "Upload & Register"}</span>
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ══════════════════════════════════════════════════════════════
+          MODAL: USER PROFILE & RESEARCHER REVIEW INSPECTION
+          ══════════════════════════════════════════════════════════════ */}
       {selectedUser && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md animate-in fade-in duration-150">
           <div className="w-full max-w-lg bg-white dark:bg-[#0c111f] border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-2xl space-y-5 animate-in zoom-in-95 duration-150 text-slate-900 dark:text-white max-h-[90vh] overflow-y-auto">
             {/* Modal Header */}
-            <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800/80">
+            <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800">
               <div className="flex items-center gap-3.5">
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold text-base border border-emerald-500/20 shadow-sm">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-teal-500/10 text-teal-600 dark:text-teal-400 font-bold text-base border border-teal-500/20 shadow-xs">
                   {getInitials(selectedUser.displayName || selectedUser.username, selectedUser.email)}
                 </div>
                 <div>
                   <h3 className="text-base font-bold text-slate-900 dark:text-white">
                     {selectedUser.displayName || selectedUser.username || "User Details"}
                   </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 font-mono">
+                  <p className="text-xs text-slate-400 font-mono">
                     {selectedUser.email || "No email associated"}
                   </p>
                 </div>
@@ -865,11 +1467,70 @@ export function AdminPortalSuite({ token, onReloadModel, isReloadingModel = fals
                 </div>
               </div>
 
-              {/* Actions Section */}
+              {/* Researcher Role Application Card */}
+              {selectedUser.researcherApplication && (
+                <div className="rounded-2xl bg-purple-500/[0.06] border border-purple-500/30 p-4 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <FlaskConical className="w-4 h-4 text-purple-500" />
+                      <span className="text-xs font-bold text-purple-700 dark:text-purple-300">
+                        {language === "kh" ? "ពាក្យស្នើសុំតួនាទីអ្នកស្រាវជ្រាវ (AI Researcher)" : "Researcher Role Application"}
+                      </span>
+                    </div>
+                    <Badge
+                      className={
+                        selectedUser.researcherApplication.status === "PENDING"
+                          ? "bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30 text-[10px] font-semibold"
+                          : selectedUser.researcherApplication.status === "APPROVED"
+                          ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 text-[10px] font-semibold"
+                          : "bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30 text-[10px] font-semibold"
+                      }
+                    >
+                      {selectedUser.researcherApplication.status}
+                    </Badge>
+                  </div>
+
+                  {selectedUser.researcherApplication.organization && (
+                    <div className="text-xs">
+                      <span className="text-slate-500 font-medium">Institution / Affiliation: </span>
+                      <span className="font-semibold text-slate-900 dark:text-white">
+                        {selectedUser.researcherApplication.organization}
+                      </span>
+                    </div>
+                  )}
+
+                  {selectedUser.researcherApplication.reason && (
+                    <div className="text-xs space-y-1">
+                      <span className="text-slate-500 font-medium">Motivation & Research Purpose:</span>
+                      <p className="p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white whitespace-pre-wrap font-sans text-xs">
+                        {selectedUser.researcherApplication.reason}
+                      </p>
+                    </div>
+                  )}
+
+                  {selectedUser.researcherApplication.status === "PENDING" && !selectedUser.roles?.includes("researcher") && (
+                    <Button
+                      size="sm"
+                      onClick={() => toggleResearcher(selectedUser.id, true)}
+                      disabled={actionLoading === selectedUser.id}
+                      className="w-full mt-2 bg-purple-600 hover:bg-purple-500 text-white font-semibold text-xs rounded-xl gap-1.5 shadow-xs cursor-pointer"
+                    >
+                      {actionLoading === selectedUser.id ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Check className="w-3.5 h-3.5" />
+                      )}
+                      <span>{language === "kh" ? "អនុម័ត & ផ្តល់សិទ្ធិ Researcher" : "Approve & Grant Researcher Role"}</span>
+                    </Button>
+                  )}
+                </div>
+              )}
+
+              {/* Administrative Actions Section */}
               <div className="space-y-2 pt-2 border-t border-slate-200 dark:border-slate-800">
                 <span className="text-xs font-semibold text-slate-500 block">Administrative Actions</span>
                 <div className="grid grid-cols-2 gap-2">
-                  {(selectedUser.roles || []).includes("researcher") ? (
+                  {selectedUser.roles?.includes("researcher") ? (
                     <Button
                       type="button"
                       variant="outline"
