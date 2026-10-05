@@ -290,7 +290,7 @@ export function CameraPredictor({
         />
         <canvas
           ref={canvasRef}
-          className="absolute inset-0 w-full h-full pointer-events-none object-cover"
+          className="absolute inset-0 w-full h-full pointer-events-none object-cover -scale-x-100"
         />
 
         {/* Unauthenticated guest barrier */}
