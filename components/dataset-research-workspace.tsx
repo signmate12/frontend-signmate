@@ -144,6 +144,7 @@ export function DatasetResearchWorkspace({
     if (!token) return;
     setSelectedCollection(collection);
     setSelectedVersion(null);
+    setStage("list");
     setLoading(true);
     const response = await run(() => listVersions(apiUrl, collection.id, token));
     if (response) setVersions(response.items);
@@ -246,6 +247,14 @@ export function DatasetResearchWorkspace({
   };
 
   const uploadArchive = async (file: File) => {
+    if (!file.name.toLowerCase().endsWith(".zip")) {
+      setError("Choose a ZIP archive with a .zip file extension.");
+      return;
+    }
+    if (file.size === 0) {
+      setError("The selected ZIP archive is empty.");
+      return;
+    }
     if (!token || !selectedVersion || !sourceId) return;
     setSaving(true);
     setError("");
@@ -395,6 +404,17 @@ export function DatasetResearchWorkspace({
     <button type="button" onClick={() => { setView(key); setError(""); if (key === "reviews") void loadAssignments(); }} className={"rounded-xl px-4 py-2 text-sm font-medium transition-colors " + (view === key ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:text-foreground")}>{label}</button>
   );
 
+  const activeUploadStep = !selectedCollection
+    ? 1
+    : stage === "source"
+      ? 2
+      : stage === "upload"
+        ? 3
+        : selectedVersion?.sample_count
+          ? 4
+          : 2;
+  const uploadSteps = [copy.newDataset, copy.sourceStep, copy.archive, copy.validation];
+
   return (
     <section className="space-y-5">
       <div className="flex flex-col gap-4 rounded-2xl border bg-card p-5 sm:flex-row sm:items-end sm:justify-between">
@@ -411,7 +431,31 @@ export function DatasetResearchWorkspace({
 
       {view === "mine" && (
         <>
-          <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(300px,0.7fr)]">
+          <div className="rounded-2xl border bg-card p-4 sm:p-5">
+            <div className="mb-4 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <h3 className="font-semibold">{copy.uploadWorkflowTitle}</h3>
+                <p className="mt-1 text-sm text-muted-foreground">{copy.uploadWorkflowHelp}</p>
+              </div>
+              <span className="text-xs font-medium text-muted-foreground">Step {activeUploadStep} of {uploadSteps.length}</span>
+            </div>
+            <ol className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {uploadSteps.map((label, index) => {
+                const step = index + 1;
+                const isComplete = step < activeUploadStep;
+                const isCurrent = step === activeUploadStep;
+                return (
+                  <li key={label} aria-current={isCurrent ? "step" : undefined} className="flex items-center gap-2 text-xs sm:text-sm">
+                    <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border font-semibold ${isComplete || isCurrent ? "border-primary bg-primary text-primary-foreground" : "text-muted-foreground"}`}>
+                      {step}
+                    </span>
+                    <span className={isCurrent ? "font-semibold text-foreground" : "text-muted-foreground"}>{label}</span>
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+          <div className={selectedCollection ? "grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(300px,0.7fr)]" : "grid gap-5"}>
             <Card className="rounded-2xl">
               <CardHeader className="flex flex-row items-center justify-between space-y-0">
                 <CardTitle className="flex items-center gap-2 text-base"><Database className="h-4 w-4 text-primary" />{copy.myDatasets}</CardTitle>
@@ -426,7 +470,7 @@ export function DatasetResearchWorkspace({
                   </button>
                 ))}
                 <form onSubmit={(event) => void startDataset(event)} className="mt-4 space-y-3 rounded-xl border border-dashed p-4">
-                  <h3 className="font-semibold">{copy.newDataset}</h3>
+                  <div><h3 className="font-semibold">{copy.newDataset}</h3><p className="mt-1 text-xs text-muted-foreground">{copy.createDatasetHelp}</p></div>
                   <Input required maxLength={255} value={newTitle} onChange={(event) => setNewTitle(event.target.value)} placeholder={copy.title} />
                   <textarea value={newDescription} onChange={(event) => setNewDescription(event.target.value)} maxLength={4000} rows={2} placeholder={copy.description} className="w-full rounded-xl border bg-background p-3 text-sm" />
                   <Button type="submit" disabled={saving || !token || !newTitle.trim()}>{saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}{copy.create}</Button>
@@ -434,11 +478,11 @@ export function DatasetResearchWorkspace({
               </CardContent>
             </Card>
 
-            <Card className="rounded-2xl">
-              <CardHeader><CardTitle className="flex items-center gap-2 text-base"><ClipboardCheck className="h-4 w-4 text-primary" />{copy.accessRequests}</CardTitle></CardHeader>
-              <CardContent className="space-y-3">
-                {!selectedCollection && <p className="text-sm text-muted-foreground">{copy.selectCollection}</p>}
-                {selectedCollection && accessRequests.length === 0 && <p className="text-sm text-muted-foreground">{copy.noAccessRequests}</p>}
+            {selectedCollection && (
+              <Card className="rounded-2xl">
+                <CardHeader><CardTitle className="flex items-center gap-2 text-base"><ClipboardCheck className="h-4 w-4 text-primary" />{copy.accessRequests}</CardTitle></CardHeader>
+                <CardContent className="space-y-3">
+                  {accessRequests.length === 0 && <p className="text-sm text-muted-foreground">{copy.noAccessRequests}</p>}
                 {accessRequests.map((request) => (
                   <div key={request.id} className="rounded-xl border p-3">
                     <div className="flex items-center justify-between gap-2"><Badge variant="outline">{statusLabel(request.status, copy)}</Badge><time className="text-xs text-muted-foreground">{new Date(request.requested_at).toLocaleDateString(language === "kh" ? "km-KH" : "en-US")}</time></div>
@@ -447,7 +491,8 @@ export function DatasetResearchWorkspace({
                   </div>
                 ))}
               </CardContent>
-            </Card>
+              </Card>
+            )}
           </div>
 
           {selectedCollection && (
@@ -472,6 +517,7 @@ export function DatasetResearchWorkspace({
               <CardContent>
                 {stage === "source" ? (
                   <form onSubmit={(event) => void saveSource(event)} className="grid gap-3 md:grid-cols-2">
+                    <p className="text-sm text-muted-foreground md:col-span-2">{copy.sourceEvidenceHelp}</p>
                     <Input required maxLength={255} value={sourceTitle} onChange={(event) => setSourceTitle(event.target.value)} placeholder={copy.sourceTitle} />
                     <Input required maxLength={255} value={license} onChange={(event) => setLicense(event.target.value)} placeholder={copy.sourceLicense} />
                     <textarea required maxLength={4000} value={allowedUse} onChange={(event) => setAllowedUse(event.target.value)} placeholder={copy.allowedUse} rows={3} className="rounded-xl border bg-background p-3 text-sm" />
@@ -483,13 +529,13 @@ export function DatasetResearchWorkspace({
                   </form>
                 ) : (
                   <div className="space-y-4">
-                    <p className="text-sm text-muted-foreground">{copy.uploadResume}</p>
+                    <p className="text-sm text-muted-foreground">{copy.archiveHelp} {copy.uploadResume}</p>
                     <label className="flex min-h-36 cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed bg-muted/30 p-5 text-center">
                       <UploadCloud className="mb-2 h-7 w-7 text-primary" />
                       <span className="font-medium">{copy.archive}</span>
-                      <input type="file" accept=".zip,application/zip" className="mt-3 max-w-full text-xs" onChange={(event) => { const file = event.target.files?.[0]; if (file) void uploadArchive(file); }} />
+                      <input type="file" accept=".zip,application/zip,application/x-zip-compressed" className="mt-3 max-w-full text-xs" onChange={(event) => { const file = event.target.files?.[0]; if (file) void uploadArchive(file); }} />
                     </label>
-                    {(saving || processing) && <div><div className="mb-1 flex justify-between text-xs"><span>{processing ? copy.processing : copy.uploadProgress}</span><span>{uploadPercent}%</span></div><progress value={uploadPercent} max={100} className="h-2 w-full accent-primary" /></div>}
+                    {(saving || processing) && <div><div className="mb-1 flex justify-between text-xs"><span>{processing ? copy.processing : copy.uploadProgress}</span><span>{uploadPercent}%</span></div><progress aria-label={copy.uploadProgress} value={uploadPercent} max={100} className="h-2 w-full accent-primary" /></div>}
                   </div>
                 )}
               </CardContent>
@@ -504,7 +550,7 @@ export function DatasetResearchWorkspace({
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="flex flex-wrap items-center gap-3 text-sm"><span>{selectedVersion.sample_count.toLocaleString()} {copy.samples}</span><span>{selectedVersion.source_count} {copy.sourceCount}</span><span>{copy.publication}: {statusLabel(selectedVersion.publication_status, copy)}</span></div>
-                {selectedVersion.state === "draft" && stage === "list" && <Button variant="outline" onClick={() => setStage("source")}>{copy.addSource}</Button>}
+                {selectedVersion.state === "draft" && stage === "list" && <Button variant="outline" onClick={() => setStage(sourceId ? "upload" : "source")}>{sourceId ? copy.continueUpload : copy.addSource}</Button>}
                 {selectedVersion.findings.length > 0 && <div className="space-y-3 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3"><h3 className="font-semibold">{copy.findings}</h3>{selectedVersion.findings.map((finding) => <div key={finding.id} className="rounded-lg border bg-background/70 p-3"><p className="text-sm">{finding.description} <span className="text-muted-foreground">({finding.finding_code})</span></p>{selectedVersion.state === "draft" && <div className="mt-2 flex flex-col gap-2 sm:flex-row"><Input value={resolutionNote} onChange={(event) => setResolutionNote(event.target.value)} placeholder={copy.resolutionPlaceholder} maxLength={4000} /><Button size="sm" variant="outline" disabled={saving || !resolutionNote.trim()} onClick={() => void resolveFinding(finding.id)}>{copy.resolving}</Button></div>}</div>)}</div>}
                 {selectedVersion.state === "draft" && selectedVersion.source_count > 0 && selectedVersion.sample_count > 0 && <Button variant="outline" disabled={saving} onClick={async () => { if (!token) return; setSaving(true); const result = await run(() => validateDatasetVersion(apiUrl, selectedVersion.id, token)); const detail = await run(() => getDatasetVersion(apiUrl, selectedVersion.id, token)); if (detail) setSelectedVersion(detail); if (result) setNotice(result.ready ? copy.ready : copy.blocked); setSaving(false); }}>{copy.validate}</Button>}
                 {selectedVersion.peer_review_feedback && <div className="rounded-xl border p-4"><div className="flex items-center justify-between"><h3 className="font-semibold">{copy.reviewComplete}</h3><Badge variant="outline">{selectedVersion.peer_review_feedback.recommendation}</Badge></div><p className="mt-2 text-sm">{selectedVersion.peer_review_feedback.feedback}</p><p className="mt-2 text-xs text-muted-foreground">{copy.anonymous}</p></div>}
