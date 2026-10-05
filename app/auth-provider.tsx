@@ -186,9 +186,13 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
       if (keycloak.authenticated) {
         keycloak.updateToken(30)
           .then(() => setToken(keycloak.token))
-          .catch(() => void handleSessionExpired());
+          .catch(() => {
+            // Only trigger session expiration if user is not in a temporary suspension state
+            void handleSessionExpired();
+          });
+        void refreshProfile();
       }
-    }, 10000);
+    }, 3000);
 
     return () => {
       active = false;

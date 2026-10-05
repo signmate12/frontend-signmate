@@ -426,6 +426,12 @@ export type AdminUser = {
   accountStatus: "ACTIVE" | "DISABLED" | "SUSPENDED";
   createdAt: string | null;
   researcherApplication?: ResearcherApplicationInfo | null;
+  publicUsername?: string | null;
+  phoneNumber?: string | null;
+  organization?: string | null;
+  preferredLanguage?: string | null;
+  profilePreferences?: Record<string, any> | null;
+  imageUrl?: string | null;
 };
 
 export type AdminUserPage = {
@@ -543,6 +549,40 @@ export async function toggleUserAccountStatus(
   }
 
   return payload.data ?? { user: { id: userId, enabled } as AdminUser, action: enabled ? "account_enabled" : "account_disabled" };
+}
+
+export async function suspendUserAccount(
+  baseUrl: string,
+  userId: string,
+  durationSeconds: number | null,
+  token: string,
+  fetcher: Fetcher = fetch,
+): Promise<{ user: AdminUser; action: string }> {
+  const response = await fetcher(
+    `${baseUrl.replace(/\/$/, "")}/api/v1/admin/users/${encodeURIComponent(userId)}/status`,
+    {
+      method: "PATCH",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(
+        durationSeconds ? { status: "SUSPENDED", duration_seconds: durationSeconds } : { status: "SUSPENDED" },
+      ),
+    },
+  );
+
+  const payload = (await response.json().catch(() => ({}))) as {
+    data?: { user: AdminUser; action: string };
+    detail?: string;
+    message?: string;
+  };
+
+  if (!response.ok) {
+    throw new Error(payload.message || payload.detail || "Failed to suspend account");
+  }
+
+  return payload.data ?? { user: { id: userId, enabled: false } as AdminUser, action: "account_suspended" };
 }
 
 export async function sendUserEmailAction(

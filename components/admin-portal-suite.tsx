@@ -36,6 +36,9 @@ import {
   Flame,
   ArrowUpRight,
   CheckCircle,
+  Phone,
+  Building2,
+  Globe,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useLanguage } from "@/components/language-provider";
@@ -63,6 +66,7 @@ import {
   reloadActiveModel,
   toggleUserResearcherRole,
   toggleUserAccountStatus,
+  suspendUserAccount,
   sendUserEmailAction,
   listModelVersions,
   uploadModelVersion,
@@ -124,6 +128,7 @@ export function AdminPortalSuite({
   const [roleFilter, setRoleFilter] = useState<string | null>(null);
   const [loadingUsers, setLoadingUsers] = useState(false);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
+  const [suspendDuration, setSuspendDuration] = useState("60");
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [selectedUser, setSelectedUser] = useState<AdminUser | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -297,6 +302,27 @@ export function AdminPortalSuite({
       }
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Failed to update account status");
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
+  const suspendStatus = async (userId: string, durationSeconds: number | null) => {
+    if (!token || actionLoading) return;
+    setActionLoading(userId);
+    try {
+      await suspendUserAccount(apiUrl, userId, durationSeconds, token);
+      toast.success(
+        durationSeconds
+          ? `Account suspended for ${durationSeconds >= 60 ? `${Math.round(durationSeconds / 60)} min` : `${durationSeconds} sec`}`
+          : "Account suspended until you unsuspend it",
+      );
+      await fetchUsers();
+      if (selectedUser?.id === userId) {
+        setSelectedUser((prev) => (prev ? { ...prev, enabled: false, accountStatus: "SUSPENDED" } : null));
+      }
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to suspend account");
     } finally {
       setActionLoading(null);
     }
@@ -606,21 +632,36 @@ export function AdminPortalSuite({
                           {/* User Column */}
                           <td className="py-3.5 px-5">
                             <div className="flex items-center gap-3">
-                              <div className="w-9 h-9 rounded-xl bg-teal-500/10 text-teal-700 dark:text-teal-300 font-bold text-xs flex items-center justify-center shrink-0 border border-teal-500/20">
-                                {getInitials(u.displayName || u.username, u.email)}
+                              <div className="w-9 h-9 rounded-xl bg-teal-500/10 text-teal-700 dark:text-teal-300 font-bold text-xs flex items-center justify-center shrink-0 border border-teal-500/20 overflow-hidden">
+                                {u.imageUrl ? (
+                                  <img src={u.imageUrl} alt={u.displayName || "User"} className="w-full h-full object-cover" />
+                                ) : (
+                                  getInitials(u.displayName || u.username, u.email)
+                                )}
                               </div>
                               <div className="min-w-0">
                                 <div className="font-bold text-slate-900 dark:text-white truncate flex items-center gap-1.5">
                                   <span>{u.displayName || u.username || "—"}</span>
+                                  {u.publicUsername && (
+                                    <span className="text-[11px] font-normal text-emerald-600 dark:text-emerald-400 font-mono">
+                                      @{u.publicUsername}
+                                    </span>
+                                  )}
                                   {isPendingResearcher && (
                                     <span className="px-1.5 py-0.2 rounded-md bg-purple-500/15 text-purple-600 dark:text-purple-400 border border-purple-500/30 text-[10px] font-bold">
                                       Applied
                                     </span>
                                   )}
                                 </div>
-                                <span className="text-[11px] text-slate-400 font-mono truncate block">
-                                  {u.email || u.username}
-                                </span>
+                                <div className="flex items-center gap-1.5 text-[11px] text-slate-400 truncate">
+                                  <span className="font-mono">{u.email || u.username}</span>
+                                  {(u.organization || u.phoneNumber) && (
+                                    <>
+                                      <span>·</span>
+                                      <span className="truncate">{u.organization || u.phoneNumber}</span>
+                                    </>
+                                  )}
+                                </div>
                               </div>
                             </div>
                           </td>
@@ -649,13 +690,29 @@ export function AdminPortalSuite({
                           <td className="py-3.5 px-4">
                             <span
                               className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full font-semibold text-[10px] border ${
-                                u.enabled
+                                u.accountStatus === "SUSPENDED"
+                                  ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20"
+                                  : u.enabled
                                   ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
                                   : "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20"
                               }`}
                             >
-                              <span className={`w-1.5 h-1.5 rounded-full ${u.enabled ? "bg-emerald-500" : "bg-rose-500"}`} />
-                              <span>{u.enabled ? "Active" : "Disabled"}</span>
+                              <span
+                                className={`w-1.5 h-1.5 rounded-full ${
+                                  u.accountStatus === "SUSPENDED"
+                                    ? "bg-amber-500 animate-pulse"
+                                    : u.enabled
+                                    ? "bg-emerald-500"
+                                    : "bg-rose-500"
+                                }`}
+                              />
+                              <span>
+                                {u.accountStatus === "SUSPENDED"
+                                  ? "Suspended"
+                                  : u.enabled
+                                  ? "Active"
+                                  : "Disabled"}
+                              </span>
                             </span>
                           </td>
 
@@ -1370,12 +1427,21 @@ export function AdminPortalSuite({
             {/* Modal Header */}
             <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800">
               <div className="flex items-center gap-3.5">
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-teal-500/10 text-teal-600 dark:text-teal-400 font-bold text-base border border-teal-500/20 shadow-xs">
-                  {getInitials(selectedUser.displayName || selectedUser.username, selectedUser.email)}
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-teal-500/10 text-teal-600 dark:text-teal-400 font-bold text-base border border-teal-500/20 shadow-xs overflow-hidden">
+                  {selectedUser.imageUrl ? (
+                    <img src={selectedUser.imageUrl} alt={selectedUser.displayName || "User"} className="w-full h-full object-cover" />
+                  ) : (
+                    getInitials(selectedUser.displayName || selectedUser.username, selectedUser.email)
+                  )}
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                    {selectedUser.displayName || selectedUser.username || "User Details"}
+                  <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                    <span>{selectedUser.displayName || selectedUser.username || "User Details"}</span>
+                    {selectedUser.publicUsername && (
+                      <span className="text-xs font-normal text-emerald-600 dark:text-emerald-400 font-mono">
+                        @{selectedUser.publicUsername}
+                      </span>
+                    )}
                   </h3>
                   <p className="text-xs text-slate-400 font-mono">
                     {selectedUser.email || "No email associated"}
@@ -1417,17 +1483,41 @@ export function AdminPortalSuite({
               </div>
 
               {/* Identity Details Grid */}
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                 <div className="rounded-xl bg-slate-50 dark:bg-slate-900/60 p-3 border border-slate-200 dark:border-slate-800">
                   <span className="text-[11px] font-medium text-slate-500 block">First Name</span>
-                  <p className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-white mt-0.5">
+                  <p className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-white mt-0.5 truncate">
                     {selectedUser.firstName || "—"}
                   </p>
                 </div>
                 <div className="rounded-xl bg-slate-50 dark:bg-slate-900/60 p-3 border border-slate-200 dark:border-slate-800">
                   <span className="text-[11px] font-medium text-slate-500 block">Last Name</span>
-                  <p className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-white mt-0.5">
+                  <p className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-white mt-0.5 truncate">
                     {selectedUser.lastName || "—"}
+                  </p>
+                </div>
+                <div className="rounded-xl bg-slate-50 dark:bg-slate-900/60 p-3 border border-slate-200 dark:border-slate-800">
+                  <span className="text-[11px] font-medium text-slate-500 block">Public Username</span>
+                  <p className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-white mt-0.5 truncate font-mono">
+                    {selectedUser.publicUsername ? `@${selectedUser.publicUsername}` : "—"}
+                  </p>
+                </div>
+                <div className="rounded-xl bg-slate-50 dark:bg-slate-900/60 p-3 border border-slate-200 dark:border-slate-800">
+                  <span className="text-[11px] font-medium text-slate-500 block">Phone Number</span>
+                  <p className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-white mt-0.5 truncate">
+                    {selectedUser.phoneNumber || (selectedUser.profilePreferences?.phoneNumber as string) || "—"}
+                  </p>
+                </div>
+                <div className="rounded-xl bg-slate-50 dark:bg-slate-900/60 p-3 border border-slate-200 dark:border-slate-800 sm:col-span-2">
+                  <span className="text-[11px] font-medium text-slate-500 block">Organization / Affiliation</span>
+                  <p className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-white mt-0.5 truncate">
+                    {selectedUser.organization || (selectedUser.profilePreferences?.organization as string) || "—"}
+                  </p>
+                </div>
+                <div className="rounded-xl bg-slate-50 dark:bg-slate-900/60 p-3 border border-slate-200 dark:border-slate-800">
+                  <span className="text-[11px] font-medium text-slate-500 block">Preferred Language</span>
+                  <p className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-white mt-0.5 uppercase">
+                    {selectedUser.preferredLanguage || (selectedUser.profilePreferences?.preferredLanguage as string) || "en"}
                   </p>
                 </div>
                 <div className="rounded-xl bg-slate-50 dark:bg-slate-900/60 p-3 border border-slate-200 dark:border-slate-800">
@@ -1439,8 +1529,16 @@ export function AdminPortalSuite({
                 </div>
                 <div className="rounded-xl bg-slate-50 dark:bg-slate-900/60 p-3 border border-slate-200 dark:border-slate-800">
                   <span className="text-[11px] font-medium text-slate-500 block">Account Status</span>
-                  <span className={`inline-flex items-center gap-1 text-xs font-medium mt-1 ${selectedUser.enabled ? "text-emerald-600 dark:text-emerald-400" : "text-rose-500"}`}>
-                    {selectedUser.accountStatus || (selectedUser.enabled ? "ACTIVE" : "DISABLED")}
+                  <span className={`inline-flex items-center gap-1 text-xs font-medium mt-1 ${
+                    selectedUser.accountStatus === "SUSPENDED"
+                      ? "text-amber-500 font-semibold"
+                      : selectedUser.enabled
+                      ? "text-emerald-600 dark:text-emerald-400"
+                      : "text-rose-500"
+                  }`}>
+                    {selectedUser.accountStatus === "SUSPENDED"
+                      ? "SUSPENDED (Temp)"
+                      : selectedUser.accountStatus || (selectedUser.enabled ? "ACTIVE" : "DISABLED")}
                   </span>
                 </div>
               </div>
@@ -1580,6 +1678,37 @@ export function AdminPortalSuite({
                       <UserCheck className="h-4 w-4 mr-2" />
                       Enable Account
                     </Button>
+                  )}
+
+                  {selectedUser.enabled && (
+                    <div className="flex items-center gap-2 sm:col-span-2">
+                      <select
+                        value={suspendDuration}
+                        onChange={(e) => setSuspendDuration(e.target.value)}
+                        disabled={actionLoading === selectedUser.id}
+                        aria-label="Suspension duration"
+                        className="h-9 flex-1 rounded-md border border-amber-500/30 bg-transparent px-2 text-xs text-amber-600 dark:text-amber-400 cursor-pointer"
+                      >
+                        <option value="5">5 seconds</option>
+                        <option value="60">1 minute</option>
+                        <option value="240">4 minutes</option>
+                        <option value="300">5 minutes</option>
+                        <option value="3600">1 hour</option>
+                        <option value="86400">1 day</option>
+                        <option value="0">Until I unsuspend</option>
+                      </select>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => void suspendStatus(selectedUser.id, Number(suspendDuration) || null)}
+                        disabled={actionLoading === selectedUser.id}
+                        className="text-xs h-9 text-amber-600 dark:text-amber-400 border-amber-500/30 hover:bg-amber-500/10 cursor-pointer"
+                      >
+                        <UserX className="h-4 w-4 mr-2" />
+                        Suspend
+                      </Button>
+                    </div>
                   )}
 
                   <Button

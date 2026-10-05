@@ -96,7 +96,6 @@ import { AuthRequiredSplitCard } from "@/components/auth-required-split-card";
 import { useLanguage } from "@/components/language-provider";
 import { useTheme } from "@/components/theme-provider";
 import { DatasetResearchWorkspace } from "@/components/dataset-research-workspace";
-import { ResearcherTelemetryView } from "@/components/researcher-telemetry-view";
 import { DatasetAdminReviews } from "@/components/dataset-admin-reviews";
 import { AdminPortalSuite } from "@/components/admin-portal-suite";
 import { RoleCapabilitiesModal } from "@/components/role-capabilities-modal";
@@ -247,6 +246,11 @@ export default function DashboardPage() {
   const labImageInputRef = useRef<HTMLInputElement>(null);
   const labVideoInputRef = useRef<HTMLInputElement>(null);
   const eventGateRef = useRef(new PredictionEventGate());
+  const liveSentenceVotesRef = useRef<{
+    recent: Prediction[];
+    lastPredictionAt: number;
+    lastEmittedText: string | null;
+  }>({ recent: [], lastPredictionAt: 0, lastEmittedText: null });
 
   // In-Dashboard Media Translate state
   const [mediaFile, setMediaFile] = useState<File | null>(null);
@@ -273,8 +277,8 @@ export default function DashboardPage() {
 
   // Role Capabilities Reference Modal state
   const [isRoleCapabilitiesModalOpen, setIsRoleCapabilitiesModalOpen] = useState(false);
-  // Researcher Workspace focused sub-view (mine, reviews, or telemetry)
-  const [researcherSubView, setResearcherSubView] = useState<"mine" | "reviews" | "telemetry">("mine");
+  // Researcher workspace focused sub-view (datasets or peer reviews)
+  const [researcherSubView, setResearcherSubView] = useState<"mine" | "reviews">("mine");
   const [researcherStage, setResearcherStage] = useState<"list" | "source" | "upload">("list");
 
   const formattedDate = new Date().toLocaleDateString(language === "kh" ? "km-KH" : "en-US", {
@@ -306,9 +310,6 @@ export default function DashboardPage() {
       }
       if (searchParams.get("sub") === "reviews") {
         setResearcherSubView("reviews");
-      }
-      if (searchParams.get("sub") === "telemetry") {
-        setResearcherSubView("telemetry");
       }
       if (searchParams.get("sub") === "upload") {
         setResearcherStage("source");
@@ -482,6 +483,44 @@ export default function DashboardPage() {
     return "user";
   }, [isAdmin, hasResearcherRole, profile?.primaryRole]);
   const accountStatus = profile?.accountStatus || "ACTIVE";
+  const prevAccountStatusRef = useRef(accountStatus);
+  const [isCheckingSuspension, setIsCheckingSuspension] = useState(false);
+
+  useEffect(() => {
+    if (prevAccountStatusRef.current === "SUSPENDED" && accountStatus === "ACTIVE") {
+      toast.success(
+        language === "kh"
+          ? "ការផ្អាកត្រូវបានបញ្ចប់! សូមស្វាគមន៍មកកាន់ SignMate វិញ។"
+          : "Suspension lifted! Welcome back to SignMate."
+      );
+    }
+    prevAccountStatusRef.current = accountStatus;
+  }, [accountStatus, language]);
+
+  const handleCheckSuspensionNow = async () => {
+    setIsCheckingSuspension(true);
+    try {
+      const p = await refreshProfile();
+      if (p?.accountStatus === "ACTIVE") {
+        toast.success(
+          language === "kh"
+            ? "គណនីរបស់អ្នកបានដំណើរការឡើងវិញហើយ!"
+            : "Your account is active again!"
+        );
+      } else {
+        toast.info(
+          language === "kh"
+            ? "គណនីនៅតែស្ថិតក្នុងស្ថានភាពផ្អាកនៅឡើយ។"
+            : "Your account is still suspended."
+        );
+      }
+    } catch {
+      toast.error("Unable to check status");
+    } finally {
+      setIsCheckingSuspension(false);
+    }
+  };
+
   const isEmailVerified = profile?.emailVerified ?? Boolean(user?.email_verified);
 
   const formattedJoinedDate = useMemo(() => {
@@ -567,12 +606,50 @@ export default function DashboardPage() {
     });
   };
 
+  // Join detected words into a proper sentence (capitalised, with end punctuation)
+  const buildEnglishSentence = (words: Prediction[]) => {
+    const joined = words.map((w) => w.text?.trim()).filter(Boolean).join(" ");
+    if (!joined) return "";
+    const capitalised = joined.charAt(0).toUpperCase() + joined.slice(1);
+    return /[.!?]$/.test(capitalised) ? capitalised : `${capitalised}.`;
+  };
+  const buildKhmerSentence = (words: Prediction[]) => {
+    const joined = words.map((w) => w.khmer_text?.trim()).filter(Boolean).join(" ");
+    return joined ? (/[។?!]$/.test(joined) ? joined : `${joined}។`) : "";
+  };
+
   // Detection Lab handlers
   const handleLabPrediction = (pred: Prediction) => {
     if (pred && pred.text) {
       setLabPrediction(pred);
     }
-    if (!eventGateRef.current.accept(pred, Date.now())) return;
+    const now = Date.now();
+    const sentenceVotes = liveSentenceVotesRef.current;
+    const validWord = pred.confidence >= 0.5 && Boolean(pred.text) && pred.text !== "waiting";
+
+    if (!validWord) {
+      sentenceVotes.recent = [];
+    } else {
+      if (sentenceVotes.lastPredictionAt && now - sentenceVotes.lastPredictionAt > 1000) {
+        sentenceVotes.recent = [];
+        sentenceVotes.lastEmittedText = null;
+      }
+      sentenceVotes.lastPredictionAt = now;
+      sentenceVotes.recent = [...sentenceVotes.recent, pred].slice(-3);
+
+      const confirmedWord = [...sentenceVotes.recent].reverse().find((candidate) =>
+        sentenceVotes.recent.filter((item) => item.text === candidate.text).length >= 2
+      );
+      if (confirmedWord && confirmedWord.text !== sentenceVotes.lastEmittedText) {
+        sentenceVotes.lastEmittedText = confirmedWord.text;
+        setLabSentence((prev) => {
+          if (prev.length > 0 && prev[prev.length - 1].text === confirmedWord.text) return prev;
+          return [...prev, confirmedWord].slice(-40);
+        });
+      }
+    }
+
+    if (!eventGateRef.current.accept(pred, now)) return;
 
     const detectedText = pred.khmer_text || pred.text;
     if (
@@ -591,12 +668,7 @@ export default function DashboardPage() {
       }
     }
 
-    if (pred.confidence >= 0.5 && pred.text && pred.text !== "waiting") {
-      setLabSentence((prev) => {
-        if (prev.length > 0 && prev[prev.length - 1].text === pred.text) return prev;
-        return [...prev, pred];
-      });
-
+    if (validWord) {
       setHistory((prev) => [
         {
           id: `lab-${Date.now()}`,
@@ -661,9 +733,19 @@ export default function DashboardPage() {
 
   const speakLabSentence = (mode: "khmer" | "english" = language === "kh" ? "khmer" : "english") => {
     if (labSentence.length === 0) return;
-    const khmerSentence = labSentence.map((w) => w.khmer_text || w.text).join(" ");
-    const engSentence = labSentence.map((w) => w.text || w.khmer_text).join(" ");
+    if (mode === "khmer" && labSentence.some((word) => !word.khmer_text?.trim())) {
+      toast.info(language === "kh" ? "មិនមានសំឡេងខ្មែរសម្រាប់សញ្ញាខ្លះទេ។" : "Khmer audio is unavailable because one or more signs have no Khmer label.");
+      return;
+    }
+    const khmerSentence = buildKhmerSentence(labSentence);
+    const engSentence = buildEnglishSentence(labSentence);
     void handleSpeak(khmerSentence, engSentence, mode);
+  };
+
+  const clearLabSentence = () => {
+    setLabSentence([]);
+    eventGateRef.current.reset();
+    liveSentenceVotesRef.current = { recent: [], lastPredictionAt: 0, lastEmittedText: null };
   };
 
   // Media Translate handlers
@@ -1099,28 +1181,7 @@ export default function DashboardPage() {
             <span>{language === "kh" ? "ជួរពិនិត្យផ្ទៀងផ្ទាត់" : "Peer Review Queue"}</span>
           </button>
 
-          {/* Sub-feature 4: AI Model Telemetry */}
-          <button
-            type="button"
-            onClick={() => {
-              setActiveNavTab("researcher");
-              setResearcherSubView("telemetry");
-              onSelect?.();
-            }}
-            className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-medium text-sm transition-all duration-150 cursor-pointer ${
-              activeNavTab === "researcher" && researcherSubView === "telemetry"
-                ? "bg-teal-500/10 text-teal-600 dark:text-teal-400 font-semibold"
-                : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/50"
-            }`}
-          >
-            <div className="flex items-center gap-3">
-              <Cpu className="w-4.5 h-4.5 text-teal-500 dark:text-teal-400" />
-              <span>{language === "kh" ? "គំរូ AI & Telemetry" : "AI Model Telemetry"}</span>
-            </div>
-            {activeNavTab === "researcher" && researcherSubView === "telemetry" && (
-              <span className="w-1.5 h-1.5 rounded-full bg-teal-500 dark:bg-teal-400 animate-pulse" />
-            )}
-          </button>
+
         </div>
       )}
 
@@ -1417,9 +1478,7 @@ export default function DashboardPage() {
                 : activeNavTab === "vocabulary"
                 ? language === "kh" ? "វាក្យសព្ទកាយវិការខ្មែរ" : "Sign Vocabulary"
                 : activeNavTab === "researcher"
-                ? (researcherSubView === "telemetry"
-                    ? (language === "kh" ? "គំរូ AI & Telemetry" : "AI Model Telemetry")
-                    : (language === "kh" ? "បន្ទប់ស្រាវជ្រាវ AI" : "Researcher Lab"))
+                ? "Researcher Lab"
                 : language === "kh" ? "ផ្ទាំងគ្រប់គ្រងប្រព័ន្ធ" : "Admin Console"}
             </span>
 
@@ -1722,7 +1781,7 @@ export default function DashboardPage() {
                   <div>
                     <div className="flex items-center gap-2">
                       <span className="font-bold text-slate-900 dark:text-white">
-                        {language === "kh" ? "សិទ្ធិស្រាវជ្រាវសកម្ម (Researcher Active)" : "Researcher Telemetry & Workspace"}
+                        {language === "kh" ? "សិទ្ធិស្រាវជ្រាវសកម្ម (Researcher Active)" : "Researcher Workspace"}
                       </span>
                       <Badge variant="outline" className="text-[9px] border-teal-500/40 text-teal-400 bg-teal-500/10">
                         Researcher Privileges
@@ -1731,7 +1790,7 @@ export default function DashboardPage() {
                     <p className="text-[11px] text-slate-500 dark:text-slate-400">
                       {language === "kh"
                         ? "ចូលដំណើរការបន្ទប់ពិសោធន៍ AI បង្កើត Version សំណុំទិន្នន័យ និងចូលរួមវាយតម្លៃ Peer-Review"
-                        : "Access 21-landmark neural telemetry, author dataset versions, and participate in peer reviews."}
+                        : "Create dataset versions and participate in peer reviews."}
                     </p>
                   </div>
                 </div>
@@ -2412,12 +2471,16 @@ export default function DashboardPage() {
                               </Badge>
                             </div>
                           )}
-                          <p className="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white text-center break-words w-full tracking-tight">
-                            {language === "kh" ? (labPrediction.khmer_text || labPrediction.text) : labPrediction.text}
+                          <p className={`${labSentence.length > 1 ? "text-2xl sm:text-3xl" : "text-3xl sm:text-4xl"} font-extrabold text-slate-900 dark:text-white text-center break-words w-full tracking-tight`}>
+                            {language === "kh"
+                              ? (buildKhmerSentence(labSentence) || labPrediction.khmer_text || labPrediction.text)
+                              : (buildEnglishSentence(labSentence) || labPrediction.text)}
                           </p>
                           {(labPrediction.khmer_text || labPrediction.text) && (
                             <p className="text-xs sm:text-sm font-semibold text-emerald-600 dark:text-emerald-400 mt-1.5 text-center">
-                              {language === "kh" ? labPrediction.text : labPrediction.khmer_text}
+                              {language === "kh"
+                                ? (buildEnglishSentence(labSentence) || labPrediction.text)
+                                : (buildKhmerSentence(labSentence) || labPrediction.khmer_text)}
                             </p>
                           )}
                         </div>
@@ -2480,7 +2543,7 @@ export default function DashboardPage() {
                             <Button
                               variant="ghost"
                               size="icon"
-                              onClick={() => setLabSentence([])}
+                              onClick={clearLabSentence}
                               className="h-6 w-6 text-slate-400 hover:text-rose-500 cursor-pointer"
                               title="Clear sentence"
                             >
@@ -2491,16 +2554,29 @@ export default function DashboardPage() {
                       </div>
 
                       {labSentence.length > 0 ? (
-                        <div className="flex flex-wrap gap-1.5 p-2 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 min-h-[44px]">
-                          {labSentence.map((word, i) => (
-                            <span
-                              key={i}
-                              className="px-2 py-0.5 rounded-lg bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-xs font-semibold border border-emerald-500/30 inline-flex items-center gap-1"
-                            >
-                              <span>{word.khmer_text || word.text}</span>
-                              {word.khmer_text && <span className="text-[9px] opacity-70">({word.text})</span>}
-                            </span>
-                          ))}
+                        <div className="space-y-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 p-3" aria-live="polite" aria-atomic="true">
+                          <div className="grid gap-3 sm:grid-cols-2">
+                            <div className="min-w-0 space-y-1">
+                              <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">English</p>
+                              <p lang="en" className="break-words text-sm font-semibold text-slate-900 dark:text-white">
+                                {buildEnglishSentence(labSentence)}
+                              </p>
+                            </div>
+                            <div className="min-w-0 space-y-1">
+                              <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">ខ្មែរ / Khmer</p>
+                              <p lang="km" className="break-words text-sm font-semibold text-slate-900 dark:text-white">
+                                {buildKhmerSentence(labSentence) || "មិនមានអក្សរខ្មែរសម្រាប់សញ្ញាខ្លះទេ / Khmer labels are unavailable for some detected signs."}
+                              </p>
+                            </div>
+                          </div>
+                          <div className="flex flex-wrap gap-1.5 border-t border-slate-100 pt-2 dark:border-slate-800" aria-label={language === "kh" ? "សញ្ញាដែលបានស្គាល់" : "Recognized signs"}>
+                            {labSentence.map((word, i) => (
+                              <span key={`${word.text}-${i}`} className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                                <span>{word.text}</span>
+                                {word.khmer_text && <span lang="km" className="text-[10px] opacity-80">{word.khmer_text}</span>}
+                              </span>
+                            ))}
+                          </div>
                         </div>
                       ) : (
                         <p className="text-[11px] text-slate-400 py-1">
@@ -2938,10 +3014,10 @@ export default function DashboardPage() {
                 <div>
                   <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white flex items-center gap-2.5">
                     <FlaskConical className="w-6 h-6 text-teal-600 dark:text-teal-400" />
-                    <span>{language === "kh" ? "បន្ទប់ស្រាវជ្រាវ & ទិន្នន័យ Telemetry" : "Researcher Laboratory & Telemetry"}</span>
+                    <span>Researcher Laboratory</span>
                   </h2>
                   <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-                    Deep neural architecture inspection, 21-landmark spatial stream, and dataset distribution
+                    Create versioned Khmer Sign datasets and review research submissions.
                   </p>
                 </div>
                 <Button
@@ -2987,39 +3063,18 @@ export default function DashboardPage() {
                     <ClipboardCheck className="w-4 h-4" />
                     <span>{language === "kh" ? "ជួរពិនិត្យផ្ទៀងផ្ទាត់" : "Peer Review Queue"}</span>
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => setResearcherSubView("telemetry")}
-                    className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
-                      researcherSubView === "telemetry"
-                        ? "bg-teal-600 text-white shadow-sm"
-                        : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-white/60 dark:hover:bg-slate-800/60"
-                    }`}
-                  >
-                    <Cpu className="w-4 h-4" />
-                    <span>{language === "kh" ? "គំរូ AI & Telemetry" : "AI Model Telemetry"}</span>
-                  </button>
+
                 </div>
               </div>
 
               {/* ── Sub-view Content ── */}
-              {researcherSubView === "telemetry" ? (
-                <ResearcherTelemetryView
-                  activeModel={activeModel}
-                  isReloadingModel={isReloadingModel}
-                  onReloadModel={handleReloadModel}
-                  onTestLive={() => setActiveNavTab("detection")}
-                  language={language}
+              <div className="space-y-6">
+                <DatasetResearchWorkspace
+                  token={token}
+                  initialView={researcherSubView}
+                  initialStage={researcherStage}
                 />
-              ) : (
-                <div className="space-y-6">
-                  <DatasetResearchWorkspace
-                    token={token}
-                    initialView={researcherSubView === "reviews" ? "reviews" : "mine"}
-                    initialStage={researcherStage}
-                  />
-                </div>
-              )}
+              </div>
             </div>
           ) : (
             <div className="space-y-6 animate-in fade-in duration-200 py-6">
@@ -3031,25 +3086,16 @@ export default function DashboardPage() {
                   <Badge variant="outline" className="border-teal-500/30 text-teal-600 dark:text-teal-400 bg-teal-500/10 text-xs">
                     {language === "kh" ? "សិទ្ធិកម្រិតខ្ពស់" : "Researcher Access Required"}
                   </Badge>
-                  <h3 className="text-xl font-bold text-slate-900 dark:text-white">
-                    {language === "kh" ? "បន្ទប់ស្រាវជ្រាវ & ទិន្នន័យ AI Telemetry" : "Researcher Laboratory & Telemetry"}
-                  </h3>
-                  <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 max-w-md mx-auto leading-relaxed">
-                    {language === "kh"
-                      ? "បន្ទប់ពិសោធន៍នេះ ត្រូវបានបម្រុងទុកសម្រាប់អ្នកស្រាវជ្រាវ ដើម្បីគ្រប់គ្រងសំណុំទិន្នន័យកាយវិការខ្មែរ ពិនិត្យ landmark telemetry 21 ចំណុច និងចូលរួមវាយតម្លៃ peer-review។"
-                      : "This laboratory is reserved for verified researchers to manage Khmer Sign datasets, inspect 21-point landmark telemetry, and conduct peer review workflows."}
-                  </p>
+                  <h3 className="text-xl font-bold text-slate-900 dark:text-white">Researcher Laboratory</h3>
+                  <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 max-w-md mx-auto leading-relaxed">This laboratory is reserved for verified researchers to manage Khmer Sign datasets and conduct peer review workflows.</p>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-left p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 text-xs">
                   <div className="space-y-1">
                     <p className="font-bold text-slate-900 dark:text-white">📊 Datasets</p>
                     <p className="text-slate-500 text-[11px]">Curate collections and upload chunked landmarks</p>
                   </div>
-                  <div className="space-y-1">
-                    <p className="font-bold text-slate-900 dark:text-white">🔍 Telemetry</p>
-                    <p className="text-slate-500 text-[11px]">Inspect 21-joint 3D spatial sequences</p>
-                  </div>
+
                   <div className="space-y-1">
                     <p className="font-bold text-slate-900 dark:text-white">🤝 Peer Review</p>
                     <p className="text-slate-500 text-[11px]">Audit and approve community submissions</p>
@@ -3699,6 +3745,82 @@ export default function DashboardPage() {
           setActiveNavTab(tab);
         }}
       />
+
+      {/* Account Suspended / Disabled Blocking Screen */}
+      {isAuthenticated && (accountStatus === "SUSPENDED" || accountStatus === "DISABLED") && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/85 backdrop-blur-md select-none animate-in fade-in duration-200">
+          <div className="w-full max-w-md rounded-3xl border border-amber-500/30 bg-white dark:bg-[#0c111f] p-6 text-center shadow-2xl shadow-amber-500/10 space-y-4">
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-500">
+              {accountStatus === "SUSPENDED" ? (
+                <Clock className="h-8 w-8 animate-pulse" />
+              ) : (
+                <UserX className="h-8 w-8 text-rose-500" />
+              )}
+            </div>
+
+            <div>
+              <h2 className="text-xl font-bold text-slate-900 dark:text-white">
+                {accountStatus === "SUSPENDED"
+                  ? language === "kh"
+                    ? "គណនីត្រូវបានផ្អាកបណ្តោះអាសន្ន"
+                    : "Account Temporarily Suspended"
+                  : language === "kh"
+                  ? "គណនីត្រូវបានបិទដំណើរការ"
+                  : "Account Disabled"}
+              </h2>
+              <p className="mt-2 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                {accountStatus === "SUSPENDED"
+                  ? language === "kh"
+                    ? "គណនីរបស់អ្នកត្រូវបានផ្អាកបណ្តោះអាសន្នដោយអ្នកគ្រប់គ្រងប្រព័ន្ធ។ អ្នកមិនអាចប្រើប្រាស់មុខងារនៃកម្មវិធីក្នុងកំឡុងពេលនេះទេ។"
+                    : "Your account has been temporarily suspended by an administrator. You cannot use application features during this period."
+                  : language === "kh"
+                  ? "គណនីរបស់អ្នកត្រូវបានបិទដំណើរការ។ សូមទាក់ទងអ្នកគ្រប់គ្រងដើម្បីសាកសួរព័ត៌មានបន្ថែម។"
+                  : "Your account has been disabled by an administrator. Please contact support for assistance."}
+              </p>
+            </div>
+
+            {accountStatus === "SUSPENDED" && (
+              <div className="rounded-2xl border border-amber-500/20 bg-amber-500/[0.07] p-3.5 text-left space-y-1.5">
+                <div className="flex items-center gap-2 text-xs font-semibold text-amber-600 dark:text-amber-400">
+                  <span className="h-2 w-2 rounded-full bg-amber-500 animate-ping" />
+                  <span>{language === "kh" ? "ការតភ្ជាប់បន្ត — នៅតែរក្សាការចូល" : "Live Session Preserved"}</span>
+                </div>
+                <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                  {language === "kh"
+                    ? "គណនីរបស់អ្នកនៅតែរក្សាការចូល។ នៅពេលផុតកំណត់ ឬអ្នកគ្រប់គ្រងបើកដំណើរការឡើងវិញ អ្នកនឹងអាចប្រើប្រាស់កម្មវិធីភ្លាមៗដោយមិនបាច់ Login ម្តងទៀតទេ។"
+                    : "Your login session is preserved. Once the suspension duration ends or is lifted by an admin, your access will restore automatically without having to log in again."}
+                </p>
+              </div>
+            )}
+
+            <div className="flex flex-col gap-2 pt-2">
+              <Button
+                type="button"
+                onClick={handleCheckSuspensionNow}
+                disabled={isCheckingSuspension}
+                className="w-full h-10 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs gap-2 shadow-md cursor-pointer"
+              >
+                {isCheckingSuspension ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <RefreshCw className="h-4 w-4" />
+                )}
+                <span>{language === "kh" ? "ពិនិត្យស្ថានភាពឥឡូវនេះ" : "Check Status Now"}</span>
+              </Button>
+
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => void logout()}
+                className="w-full h-10 rounded-xl border-slate-300 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-900 text-xs gap-2 cursor-pointer"
+              >
+                <LogOut className="h-4 w-4" />
+                <span>{language === "kh" ? "ចាកចេញពីគណនី" : "Sign Out"}</span>
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
