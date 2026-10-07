@@ -252,12 +252,23 @@ export async function getSignPhrases(
   return payload.data || [];
 }
 
+export type SignPlaylistItem = {
+  phrase_id: string;
+  text_en: string;
+  text_kh: string;
+  clip_url: string;
+  order: number;
+};
+
 export type SignRenderResult = {
   phrase_id: string | null;
   text: string;
   khmer_text: string;
   supported: boolean;
   clip_url: string | null;
+  playlist?: SignPlaylistItem[];
+  unmatched_tokens?: string[];
+  is_sentence?: boolean;
 };
 
 export async function renderSignPhrase(

@@ -188,6 +188,47 @@ describe("api helpers", () => {
     expect(result).toEqual(mockRender);
   });
 
+  it("renderSignPhrase queries sentence playlist rendering", async () => {
+    const mockPlaylistRender = {
+      phrase_id: "hello",
+      text: "Hello Thank You",
+      khmer_text: "សួស្តី អរគុណ",
+      supported: true,
+      clip_url: "/api/v1/signs/clips/hello",
+      playlist: [
+        {
+          phrase_id: "hello",
+          text_en: "Hello",
+          text_kh: "សួស្តី",
+          clip_url: "/api/v1/signs/clips/hello",
+          order: 0,
+        },
+        {
+          phrase_id: "thank_you",
+          text_en: "Thank You",
+          text_kh: "អរគុណ",
+          clip_url: "/api/v1/signs/clips/thank_you",
+          order: 1,
+        },
+      ],
+      unmatched_tokens: [],
+      is_sentence: true,
+    };
+    const fetcher = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          success: true,
+          data: mockPlaylistRender,
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      ),
+    );
+
+    const result = await renderSignPhrase("http://localhost:8000", "Hello thank you", "en", fetcher, "token123");
+    expect(result).toEqual(mockPlaylistRender);
+    expect(result.playlist).toHaveLength(2);
+  });
+
   it("getPredictionHistory retrieves history items with query parameters and bearer token", async () => {
     const mockHistory = {
       items: [
