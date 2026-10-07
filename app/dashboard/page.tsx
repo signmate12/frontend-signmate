@@ -67,6 +67,7 @@ import {
   UploadCloud,
   ClipboardCheck,
   Users,
+  Play,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/app/auth-provider";
@@ -79,6 +80,7 @@ import {
   predictSentenceVideo,
   getSignPhrases,
   getSignClipUrl,
+  renderSignPhrase,
   getPredictionHistory,
   savePredictionHistory,
   deletePredictionHistory,
@@ -88,8 +90,15 @@ import {
   type MediaPredictionResult,
   type SentencePredictionResult,
   type SignPhraseOption,
+  type SignRenderResult,
 } from "@/lib/api";
 import { PredictionEventGate } from "@/lib/recognition";
+import {
+  buildEnglishSentence,
+  buildKhmerSentence,
+  coalesceTokens,
+  deduplicateConsecutiveWords,
+} from "@/lib/grammar";
 import { CameraPredictor } from "@/components/camera-predictor";
 import { VolumetricHologramHand } from "@/components/volumetric-hologram-hand";
 import { AuthRequiredSplitCard } from "@/components/auth-required-split-card";
@@ -200,7 +209,7 @@ const KHMER_ESSENTIAL_SIGNS = [
   { khmer: "លាហើយ", english: "Goodbye", category: "Greetings", categoryKh: "ការសួរសុខទុក្ខ", phonetic: "Lea haeuy", difficulty: "Beginner" },
 ];
 
-type DashboardTab = "dashboard" | "detection" | "media" | "vocabulary" | "researcher" | "admin";
+type DashboardTab = "dashboard" | "detection" | "media" | "text-to-sign" | "vocabulary" | "researcher" | "admin";
 
 export default function DashboardPage() {
   const { isReady, isAuthenticated, user, profile, refreshProfile, handleSessionExpired, login, logout, token } = useAuth();
@@ -238,6 +247,8 @@ export default function DashboardPage() {
   const [labPrediction, setLabPrediction] = useState<Prediction | null>(null);
   const [labStatus, setLabStatus] = useState<string>("Ready");
   const [labSentence, setLabSentence] = useState<Prediction[]>([]);
+  const [sentenceDisplayMode, setSentenceDisplayMode] = useState<"smoothed" | "raw">("smoothed");
+  const [isSavingSentence, setIsSavingSentence] = useState(false);
   const [targetPracticeSign, setTargetPracticeSign] = useState<string>("ជំរាបសួរ");
   const [hasMatchedTarget, setHasMatchedTarget] = useState(false);
   const [labCopied, setLabCopied] = useState(false);
@@ -267,13 +278,20 @@ export default function DashboardPage() {
   const [apiSignPhrases, setApiSignPhrases] = useState<SignPhraseOption[]>([]);
   const [selectedPhraseClip, setSelectedPhraseClip] = useState<string | null>(null);
 
+  // In-Dashboard Text to Sign state
+  const [textToSignInput, setTextToSignInput] = useState("");
+  const [isRenderingSign, setIsRenderingSign] = useState(false);
+  const [renderedSignResult, setRenderedSignResult] = useState<SignRenderResult | null>(null);
+  const [textToSignFilter, setTextToSignFilter] = useState("");
+
   // Vocabulary search
   const [vocabSearch, setVocabSearch] = useState("");
   const [vocabCategory, setVocabCategory] = useState("all");
 
   // Admin state
   const [isReloadingModel, setIsReloadingModel] = useState(false);
-  const [adminSubView, setAdminSubView] = useState<"reviews" | "users">("users");
+  const [adminSubView, setAdminSubView] = useState<"reviews" | "users" | "models" | "training">("users");
+  const [selectedTrainingDatasetId, setSelectedTrainingDatasetId] = useState<string | null>(null);
 
   // Role Capabilities Reference Modal state
   const [isRoleCapabilitiesModalOpen, setIsRoleCapabilitiesModalOpen] = useState(false);
@@ -299,7 +317,7 @@ export default function DashboardPage() {
     if (typeof window !== "undefined") {
       const searchParams = new URLSearchParams(window.location.search);
       const tabParam = searchParams.get("tab");
-      if (tabParam === "detection" || tabParam === "media" || tabParam === "vocabulary" || tabParam === "researcher" || tabParam === "admin") {
+      if (tabParam === "detection" || tabParam === "media" || tabParam === "text-to-sign" || tabParam === "vocabulary" || tabParam === "researcher" || tabParam === "admin") {
         setActiveNavTab(tabParam as DashboardTab);
       }
       if (searchParams.get("view") === "profile" || window.location.hash === "#profile") {
@@ -379,9 +397,9 @@ export default function DashboardPage() {
 
 
 
-  // Load Reviewed Sign Phrases from backend when Vocabulary tab selected
+  // Load Reviewed Sign Phrases from backend when Vocabulary, Text-to-Sign, or Overview tab selected
   useEffect(() => {
-    if (activeNavTab !== "vocabulary" || !token) return;
+    if ((activeNavTab !== "vocabulary" && activeNavTab !== "text-to-sign" && activeNavTab !== "dashboard") || !token) return;
     let mounted = true;
     getSignPhrases(apiUrl, fetch, token)
       .then((data) => {
@@ -606,18 +624,6 @@ export default function DashboardPage() {
     });
   };
 
-  // Join detected words into a proper sentence (capitalised, with end punctuation)
-  const buildEnglishSentence = (words: Prediction[]) => {
-    const joined = words.map((w) => w.text?.trim()).filter(Boolean).join(" ");
-    if (!joined) return "";
-    const capitalised = joined.charAt(0).toUpperCase() + joined.slice(1);
-    return /[.!?]$/.test(capitalised) ? capitalised : `${capitalised}.`;
-  };
-  const buildKhmerSentence = (words: Prediction[]) => {
-    const joined = words.map((w) => w.khmer_text?.trim()).filter(Boolean).join(" ");
-    return joined ? (/[។?!]$/.test(joined) ? joined : `${joined}។`) : "";
-  };
-
   // Detection Lab handlers
   const handleLabPrediction = (pred: Prediction) => {
     if (pred && pred.text) {
@@ -748,6 +754,69 @@ export default function DashboardPage() {
     liveSentenceVotesRef.current = { recent: [], lastPredictionAt: 0, lastEmittedText: null };
   };
 
+  const removeSentenceToken = (indexToRemove: number) => {
+    setLabSentence((prev) => prev.filter((_, idx) => idx !== indexToRemove));
+  };
+
+  const popSentenceToken = () => {
+    if (labSentence.length === 0) return;
+    setLabSentence((prev) => prev.slice(0, -1));
+  };
+
+  const copyLabSentence = () => {
+    if (labSentence.length === 0) return;
+    const khmerSentence = buildKhmerSentence(labSentence);
+    const engSentence = buildEnglishSentence(labSentence);
+    const copyVal = language === "kh" && khmerSentence ? `${khmerSentence} (${engSentence})` : engSentence;
+    navigator.clipboard.writeText(copyVal);
+    toast.success(language === "kh" ? "បានចម្លងប្រយោគទៅក្ដារតម្បៀតខ្ទាស់" : "Sentence copied to clipboard");
+  };
+
+  const saveLabSentenceToHistory = async () => {
+    if (labSentence.length === 0) return;
+    if (!token) {
+      toast.error(language === "kh" ? "សូមចូលប្រើប្រាស់ដើម្បីរក្សាទុកក្នុងប្រវត្តិ" : "Please sign in to save sentence to history");
+      return;
+    }
+    const khmerSentence = buildKhmerSentence(labSentence);
+    const engSentence = buildEnglishSentence(labSentence);
+    const avgConfidence = labSentence.reduce((sum, w) => sum + (w.confidence || 0.8), 0) / labSentence.length;
+
+    setIsSavingSentence(true);
+    try {
+      await savePredictionHistory(
+        apiUrl,
+        {
+          kind: "sentence",
+          text: engSentence,
+          khmer_text: khmerSentence || null,
+          category: "camera",
+          confidence: avgConfidence,
+        },
+        token
+      );
+      setHistory((prev) => [
+        {
+          id: `sentence-${Date.now()}`,
+          khmer: khmerSentence || engSentence,
+          english: engSentence,
+          confidence: avgConfidence,
+          mode: "video",
+          time: language === "kh" ? "ទើបតែឥឡូវ" : "Just now",
+        },
+        ...prev.slice(0, 19),
+      ]);
+      playAudioChime();
+      toast.success(
+        language === "kh" ? "បានរក្សាទុកប្រយោគក្នុងប្រវត្តិដោយជោគជ័យ!" : "Sentence saved to history successfully!"
+      );
+    } catch {
+      toast.error(language === "kh" ? "មិនអាចរក្សាទុកប្រយោគបានទេ" : "Failed to save sentence to history");
+    } finally {
+      setIsSavingSentence(false);
+    }
+  };
+
   // Media Translate handlers
   const handleMediaFileSelect = (e: ChangeEvent<HTMLInputElement>, type: "image" | "video") => {
     const file = e.target.files?.[0];
@@ -848,7 +917,53 @@ export default function DashboardPage() {
     }
   };
 
-
+  // Text to Sign handler
+  const handleRenderTextToSign = async (queryText?: string) => {
+    const text = (queryText !== undefined ? queryText : textToSignInput).trim();
+    if (!text) {
+      toast.error(language === "kh" ? "សូមបញ្ចូលពាក្យ ឬឃ្លាដើម្បីបកប្រែ" : "Please enter a word or phrase to translate");
+      return;
+    }
+    if (queryText !== undefined) {
+      setTextToSignInput(queryText);
+    }
+    setIsRenderingSign(true);
+    try {
+      const isKhmer = /[\u1780-\u17FF]/.test(text);
+      const targetLang: "kh" | "en" = isKhmer ? "kh" : "en";
+      let result = await renderSignPhrase(apiUrl, text, targetLang, fetch, token);
+      if (!result.supported && !isKhmer) {
+        try {
+          const fallbackResult = await renderSignPhrase(apiUrl, text, "kh", fetch, token);
+          if (fallbackResult.supported) {
+            result = fallbackResult;
+          }
+        } catch {
+          // ignore fallback error
+        }
+      }
+      setRenderedSignResult(result);
+      if (result.supported) {
+        playAudioChime();
+        toast.success(
+          language === "kh"
+            ? `រកឃើញវីដេអូកាយវិការ "${result.khmer_text}"`
+            : `Found verified sign clip for "${result.text}"`
+        );
+      } else {
+        toast.info(
+          language === "kh"
+            ? `ពាក្យ "${text}" មិនទាន់មានវីដេអូកាយវិការនៅក្នុងប្រព័ន្ធនៅឡើយទេ`
+            : `No verified sign recording available for "${text}" yet.`
+        );
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Failed to render sign";
+      toast.error(message);
+    } finally {
+      setIsRenderingSign(false);
+    }
+  };
 
   // Admin Reload Active Model
   const handleReloadModel = async () => {
@@ -1090,6 +1205,28 @@ export default function DashboardPage() {
           <Video className="w-4.5 h-4.5 text-cyan-500 dark:text-cyan-400" />
           <span>{language === "kh" ? "បកប្រែរូបភាព & វីដេអូ" : "Media Translate"}</span>
         </button>
+
+        {/* Tab 3.5: Text to Sign */}
+        <button
+          type="button"
+          onClick={() => {
+            setActiveNavTab("text-to-sign");
+            onSelect?.();
+          }}
+          className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-medium text-sm transition-all duration-150 cursor-pointer ${
+            activeNavTab === "text-to-sign"
+              ? "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-semibold"
+              : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/50"
+          }`}
+        >
+          <div className="flex items-center gap-3">
+            <Languages className="w-4.5 h-4.5 text-indigo-500 dark:text-indigo-400" />
+            <span>{language === "kh" ? "អត្ថបទទៅជាកាយវិការ" : "Text to Sign"}</span>
+          </div>
+          <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-indigo-500/30 text-indigo-500 dark:text-indigo-400">
+            {language === "kh" ? "ទ្វេទិស" : "Dual"}
+          </Badge>
+        </button>
       </div>
 
       {/* Group 2: Learning & Reference */}
@@ -1192,25 +1329,7 @@ export default function DashboardPage() {
             {language === "kh" ? "ផ្ទាំងគ្រប់គ្រងប្រព័ន្ធ" : "Admin Console"}
           </p>
 
-          {/* Admin Feature 1: Dataset Reviews */}
-          <button
-            type="button"
-            onClick={() => {
-              setActiveNavTab("admin");
-              setAdminSubView("reviews");
-              onSelect?.();
-            }}
-            className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium text-sm transition-all duration-150 cursor-pointer ${
-              activeNavTab === "admin" && adminSubView === "reviews"
-                ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 font-semibold"
-                : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/50"
-            }`}
-          >
-            <ShieldCheck className="w-4.5 h-4.5 text-amber-500 dark:text-amber-400" />
-            <span>{language === "kh" ? "ការអនុម័តសំណុំទិន្នន័យ" : "Dataset Reviews"}</span>
-          </button>
-
-          {/* Admin Feature 2: User Access & Roles */}
+          {/* Admin Feature 1: User Access & Roles */}
           <button
             type="button"
             onClick={() => {
@@ -1233,7 +1352,76 @@ export default function DashboardPage() {
             )}
           </button>
 
-          {/* Admin Feature 3: Reload AI Model */}
+          {/* Admin Feature 2: Dataset Reviews */}
+          <button
+            type="button"
+            onClick={() => {
+              setActiveNavTab("admin");
+              setAdminSubView("reviews");
+              onSelect?.();
+            }}
+            className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-medium text-sm transition-all duration-150 cursor-pointer ${
+              activeNavTab === "admin" && adminSubView === "reviews"
+                ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 font-semibold"
+                : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/50"
+            }`}
+          >
+            <div className="flex items-center gap-3">
+              <ShieldCheck className="w-4.5 h-4.5 text-amber-500 dark:text-amber-400" />
+              <span>{language === "kh" ? "ការអនុម័តសំណុំទិន្នន័យ" : "Dataset Reviews"}</span>
+            </div>
+            {activeNavTab === "admin" && adminSubView === "reviews" && (
+              <span className="w-1.5 h-1.5 rounded-full bg-amber-500 dark:bg-amber-400 animate-pulse" />
+            )}
+          </button>
+
+          {/* Admin Feature 3: AI Models & Versions */}
+          <button
+            type="button"
+            onClick={() => {
+              setActiveNavTab("admin");
+              setAdminSubView("models");
+              onSelect?.();
+            }}
+            className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-medium text-sm transition-all duration-150 cursor-pointer ${
+              activeNavTab === "admin" && adminSubView === "models"
+                ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 font-semibold"
+                : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/50"
+            }`}
+          >
+            <div className="flex items-center gap-3">
+              <Cpu className="w-4.5 h-4.5 text-amber-500 dark:text-amber-400" />
+              <span>{language === "kh" ? "ម៉ូដែល AI & កំណែ" : "AI Models & Versions"}</span>
+            </div>
+            {activeNavTab === "admin" && adminSubView === "models" && (
+              <span className="w-1.5 h-1.5 rounded-full bg-amber-500 dark:bg-amber-400 animate-pulse" />
+            )}
+          </button>
+
+          {/* Admin Feature 4: Training Studio */}
+          <button
+            type="button"
+            onClick={() => {
+              setActiveNavTab("admin");
+              setAdminSubView("training");
+              onSelect?.();
+            }}
+            className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-medium text-sm transition-all duration-150 cursor-pointer ${
+              activeNavTab === "admin" && adminSubView === "training"
+                ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 font-semibold"
+                : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/50"
+            }`}
+          >
+            <div className="flex items-center gap-3">
+              <FlaskConical className="w-4.5 h-4.5 text-amber-500 dark:text-amber-400" />
+              <span>{language === "kh" ? "ស្ទូឌីយោបង្វឹកម៉ូដែល" : "Continuous Training"}</span>
+            </div>
+            {activeNavTab === "admin" && adminSubView === "training" && (
+              <span className="w-1.5 h-1.5 rounded-full bg-amber-500 dark:bg-amber-400 animate-pulse" />
+            )}
+          </button>
+
+          {/* Admin Feature 5: Reload AI Model */}
           <button
             type="button"
             onClick={() => {
@@ -1475,6 +1663,8 @@ export default function DashboardPage() {
                 ? language === "kh" ? "កាមេរ៉ា" : "Camera"
                 : activeNavTab === "media"
                 ? language === "kh" ? "បកប្រែរូបភាព & វីដេអូ" : "Media Translate"
+                : activeNavTab === "text-to-sign"
+                ? language === "kh" ? "អត្ថបទទៅជាកាយវិការ" : "Text to Sign"
                 : activeNavTab === "vocabulary"
                 ? language === "kh" ? "វាក្យសព្ទកាយវិការខ្មែរ" : "Sign Vocabulary"
                 : activeNavTab === "researcher"
@@ -1874,24 +2064,22 @@ export default function DashboardPage() {
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={() => setActiveNavTab("detection")}
-                className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-emerald-50/80 via-slate-50 to-slate-100/80 dark:from-emerald-950/40 dark:via-[#0a1120] dark:to-[#050811] border border-emerald-500/30 hover:border-emerald-500/60 transition-all group space-y-3 block text-left w-full shadow-xs cursor-pointer"
+              <div
+                onClick={() => setActiveNavTab("text-to-sign")}
+                className="p-4 rounded-2xl bg-white dark:bg-[#080c18] border border-slate-200 dark:border-slate-800 hover:border-indigo-500/40 hover:bg-slate-50 dark:hover:bg-slate-900/60 transition-all cursor-pointer group space-y-2.5 shadow-xs"
               >
-                <div className="w-12 h-12 rounded-xl bg-emerald-500/20 text-emerald-500 dark:text-emerald-400 border border-emerald-500/30 flex items-center justify-center group-hover:scale-105 transition-transform">
-                  <Sparkles className="w-6 h-6" />
+                <div className="w-10 h-10 rounded-xl bg-indigo-500/10 text-indigo-500 dark:text-indigo-400 border border-indigo-500/20 flex items-center justify-center group-hover:scale-105 transition-transform">
+                  <Languages className="w-5 h-5" />
                 </div>
                 <div>
-                  <h4 className="text-base sm:text-lg font-black text-slate-900 dark:text-white group-hover:text-emerald-500 dark:group-hover:text-emerald-400 transition-colors flex items-center gap-1.5">
-                    <span>{language === "kh" ? "ស្ទូឌីយោពេញលេញ" : "Full Live Studio"}</span>
-                    <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                  <h4 className="text-sm font-bold text-slate-900 dark:text-white group-hover:text-indigo-500 dark:group-hover:text-indigo-400 transition-colors">
+                    {language === "kh" ? "បកប្រែជាកាយវិការ" : "Text to Sign"}
                   </h4>
-                  <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
-                    {language === "kh" ? "ចូលប្រើស្ទូឌីយោបកប្រែពេញលេញ" : "Fullscreen translation & sentence builder"}
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
+                    {language === "kh" ? "វាយអត្ថបទដើម្បីទស្សនាវីដេអូកាយវិការ" : "Type words to watch verified sign clips"}
                   </p>
                 </div>
-              </button>
+              </div>
             </div>
 
             {/* ── 3D GESTURE SAMPLE PLAYGROUND (Side-by-Side: Info + VolumetricHologramHand) ── */}
@@ -2513,39 +2701,86 @@ export default function DashboardPage() {
                       </div>
                     )}
 
-                    {/* Sentence Builder Component */}
-                    <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40 p-3.5 space-y-2.5">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">
-                          <Sparkles className="h-3.5 w-3.5 text-emerald-500" />
-                          <span>{language === "kh" ? "ការផ្គុំប្រយោគ" : "Sentence Builder"}</span>
+                    {/* Enhanced Sentence Builder & Grammar Smoothing Component */}
+                    <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40 p-4 space-y-3">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <div className="w-6 h-6 rounded-lg bg-emerald-500/15 flex items-center justify-center text-emerald-500 dark:text-emerald-400">
+                            <Sparkles className="h-3.5 w-3.5" />
+                          </div>
+                          <span className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">
+                            {language === "kh" ? "ការផ្គុំប្រយោគ & វេយ្យាករណ៍" : "Sentence Builder & Grammar"}
+                          </span>
+                          {labSentence.length > 0 && (
+                            <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-emerald-500/30 text-emerald-600 dark:text-emerald-400">
+                              {labSentence.length} {language === "kh" ? "កាយវិការ" : "signs"}
+                            </Badge>
+                          )}
                         </div>
+
+                        {/* Top controls: Mode Switcher & Quick Actions */}
                         {labSentence.length > 0 && (
-                          <div className="flex items-center gap-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {/* Toggle Smoothed / Raw Gloss */}
+                            <button
+                              type="button"
+                              onClick={() => setSentenceDisplayMode(prev => prev === "smoothed" ? "raw" : "smoothed")}
+                              className={`px-2 py-0.5 rounded-lg text-[10px] font-semibold border transition-colors cursor-pointer ${
+                                sentenceDisplayMode === "smoothed"
+                                  ? "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/30"
+                                  : "bg-slate-200/60 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700"
+                              }`}
+                              title={sentenceDisplayMode === "smoothed" ? "Switch to raw sign gloss sequence" : "Switch to grammar-smoothed sentence"}
+                            >
+                              {sentenceDisplayMode === "smoothed"
+                                ? (language === "kh" ? "✨ វេយ្យាករណ៍សម្រួល" : "✨ Smoothed")
+                                : (language === "kh" ? "🔍 លំដាប់កាយវិការដើម" : "🔍 Raw Gloss")}
+                            </button>
+
+                            {/* Undo last sign button */}
                             <Button
                               variant="ghost"
                               size="sm"
-                              onClick={() => speakLabSentence("khmer")}
-                              className="h-6 px-1.5 text-[10px] font-semibold text-emerald-600 hover:bg-emerald-500/10 cursor-pointer"
-                              title="Speak Khmer"
+                              onClick={popSentenceToken}
+                              className="h-6 px-1.5 text-[10px] font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-slate-800 cursor-pointer gap-1"
+                              title={language === "kh" ? "លុបកាយវិការចុងក្រោយ" : "Undo last sign"}
                             >
-                              <Volume2 className="h-3 w-3 mr-0.5" /> ខ្មែរ
+                              <RotateCcw className="h-3 w-3" />
+                              <span className="hidden sm:inline">{language === "kh" ? "ថយក្រោយ" : "Undo"}</span>
                             </Button>
+
+                            {/* Copy Sentence */}
                             <Button
                               variant="ghost"
                               size="sm"
-                              onClick={() => speakLabSentence("english")}
-                              className="h-6 px-1.5 text-[10px] font-semibold text-cyan-600 hover:bg-cyan-500/10 cursor-pointer"
-                              title="Speak English"
+                              onClick={copyLabSentence}
+                              className="h-6 px-1.5 text-[10px] font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-slate-800 cursor-pointer gap-1"
+                              title={language === "kh" ? "ចម្លងប្រយោគ" : "Copy sentence"}
                             >
-                              <Volume2 className="h-3 w-3 mr-0.5" /> EN
+                              <Copy className="h-3 w-3" />
+                              <span className="hidden sm:inline">{language === "kh" ? "ចម្លង" : "Copy"}</span>
                             </Button>
+
+                            {/* Save to History */}
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              disabled={isSavingSentence}
+                              onClick={saveLabSentenceToHistory}
+                              className="h-6 px-1.5 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 cursor-pointer gap-1"
+                              title={language === "kh" ? "រក្សាទុកក្នុងប្រវត្តិ" : "Save sentence to history"}
+                            >
+                              {isSavingSentence ? <Loader2 className="h-3 w-3 animate-spin" /> : <Save className="h-3 w-3" />}
+                              <span>{language === "kh" ? "រក្សាទុក" : "Save"}</span>
+                            </Button>
+
+                            {/* Clear All */}
                             <Button
                               variant="ghost"
                               size="icon"
                               onClick={clearLabSentence}
                               className="h-6 w-6 text-slate-400 hover:text-rose-500 cursor-pointer"
-                              title="Clear sentence"
+                              title={language === "kh" ? "សម្អាតប្រយោគ" : "Clear all"}
                             >
                               <Trash2 className="h-3 w-3" />
                             </Button>
@@ -2554,35 +2789,88 @@ export default function DashboardPage() {
                       </div>
 
                       {labSentence.length > 0 ? (
-                        <div className="space-y-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 p-3" aria-live="polite" aria-atomic="true">
+                        <div className="space-y-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 p-3.5" aria-live="polite" aria-atomic="true">
+                          {/* Dual Language Smoothed Display */}
                           <div className="grid gap-3 sm:grid-cols-2">
-                            <div className="min-w-0 space-y-1">
-                              <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">English</p>
-                              <p lang="en" className="break-words text-sm font-semibold text-slate-900 dark:text-white">
-                                {buildEnglishSentence(labSentence)}
+                            {/* English Card */}
+                            <div className="min-w-0 p-3 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800/80 space-y-1 relative">
+                              <div className="flex items-center justify-between">
+                                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">English Sentence</p>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => speakLabSentence("english")}
+                                  className="h-5 px-1.5 text-[10px] font-semibold text-cyan-600 hover:bg-cyan-500/10 cursor-pointer"
+                                  title="Speak English sentence"
+                                >
+                                  <Volume2 className="h-3 w-3 mr-0.5" /> Listen
+                                </Button>
+                              </div>
+                              <p lang="en" className="break-words text-sm sm:text-base font-bold text-slate-900 dark:text-white leading-relaxed">
+                                {sentenceDisplayMode === "smoothed"
+                                  ? buildEnglishSentence(labSentence)
+                                  : labSentence.map((w) => w.text).join(" ")}
                               </p>
                             </div>
-                            <div className="min-w-0 space-y-1">
-                              <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">ខ្មែរ / Khmer</p>
-                              <p lang="km" className="break-words text-sm font-semibold text-slate-900 dark:text-white">
-                                {buildKhmerSentence(labSentence) || "មិនមានអក្សរខ្មែរសម្រាប់សញ្ញាខ្លះទេ / Khmer labels are unavailable for some detected signs."}
+
+                            {/* Khmer Card */}
+                            <div className="min-w-0 p-3 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800/80 space-y-1 relative">
+                              <div className="flex items-center justify-between">
+                                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Khmer Sentence (ខ្មែរ)</p>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => speakLabSentence("khmer")}
+                                  className="h-5 px-1.5 text-[10px] font-semibold text-emerald-600 hover:bg-emerald-500/10 cursor-pointer"
+                                  title="Speak Khmer sentence"
+                                >
+                                  <Volume2 className="h-3 w-3 mr-0.5" /> ស្តាប់
+                                </Button>
+                              </div>
+                              <p lang="km" className="break-words text-sm sm:text-base font-bold text-indigo-600 dark:text-indigo-400 leading-relaxed">
+                                {sentenceDisplayMode === "smoothed"
+                                  ? (buildKhmerSentence(labSentence) || "មិនមានអក្សរខ្មែរសម្រាប់សញ្ញាខ្លះទេ")
+                                  : labSentence.map((w) => w.khmer_text || w.text).join(" ")}
                               </p>
                             </div>
                           </div>
-                          <div className="flex flex-wrap gap-1.5 border-t border-slate-100 pt-2 dark:border-slate-800" aria-label={language === "kh" ? "សញ្ញាដែលបានស្គាល់" : "Recognized signs"}>
-                            {labSentence.map((word, i) => (
-                              <span key={`${word.text}-${i}`} className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
-                                <span>{word.text}</span>
-                                {word.khmer_text && <span lang="km" className="text-[10px] opacity-80">{word.khmer_text}</span>}
+
+                          {/* Interactive Token Chips sequence with individual removal */}
+                          <div className="space-y-1.5 pt-1 border-t border-slate-100 dark:border-slate-800/80">
+                            <div className="flex items-center justify-between text-[10px] text-slate-400">
+                              <span>{language === "kh" ? "លំដាប់កាយវិការដែលបានស្គាល់ (ចុច ✕ ដើម្បីលុប):" : "Signed tokens (click ✕ to remove):"}</span>
+                              <span className="font-mono">
+                                {Math.round((labSentence.reduce((s, w) => s + (w.confidence || 0.8), 0) / labSentence.length) * 100)}% avg
                               </span>
-                            ))}
+                            </div>
+
+                            <div className="flex flex-wrap gap-1.5" aria-label={language === "kh" ? "សញ្ញាដែលបានស្គាល់" : "Recognized signs"}>
+                              {labSentence.map((word, i) => (
+                                <span
+                                  key={`${word.text}-${i}`}
+                                  className="group inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 px-2 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300 transition-colors shadow-2xs"
+                                >
+                                  <span className="text-[10px] opacity-60 font-mono">#{i + 1}</span>
+                                  <span>{word.text}</span>
+                                  {word.khmer_text && <span lang="km" className="text-[10px] opacity-80">{word.khmer_text}</span>}
+                                  <button
+                                    type="button"
+                                    onClick={() => removeSentenceToken(i)}
+                                    className="ml-0.5 text-emerald-600 dark:text-emerald-400 hover:text-rose-500 hover:bg-rose-500/10 rounded p-0.5 transition-colors cursor-pointer"
+                                    title={language === "kh" ? `លុប "${word.text}"` : `Remove "${word.text}"`}
+                                  >
+                                    <X className="w-3 h-3" />
+                                  </button>
+                                </span>
+                              ))}
+                            </div>
                           </div>
                         </div>
                       ) : (
                         <p className="text-[11px] text-slate-400 py-1">
                           {language === "kh"
-                            ? "កាយវិការដែលរកឃើញជាប់ៗគ្នានឹងផ្គុំជាប្រយោគនៅទីនេះដោយស្វ័យប្រវត្តិ។"
-                            : "Detected signs will accumulate into a sentence here automatically."}
+                            ? "កាយវិការដែលរកឃើញជាប់ៗគ្នានឹងផ្គុំជាប្រយោគនៅទីនេះដោយស្វ័យប្រវត្តិ។ អ្នកអាចកែសម្រួល ឬលុបពាក្យតាមចិត្ត។"
+                            : "Detected signs will accumulate and smooth into grammatical sentences here automatically. You can edit, undo, or remove words as you sign."}
                         </p>
                       )}
                     </div>
@@ -2829,6 +3117,391 @@ export default function DashboardPage() {
                   </Button>
                 </div>
               )}
+            </div>
+          </div>
+        )}
+
+        {/* ══════════════════════════════════════════════════════════════
+            VIEW D: IN-DASHBOARD TEXT TO SIGN (activeNavTab === "text-to-sign")
+            ══════════════════════════════════════════════════════════════ */}
+        {activeNavTab === "text-to-sign" && (
+          <div className="space-y-6 animate-in fade-in duration-200">
+            {/* Header */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-1">
+              <div>
+                <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white flex items-center gap-2.5">
+                  <Languages className="w-6 h-6 text-indigo-500 dark:text-indigo-400" />
+                  <span>{language === "kh" ? "បកប្រែអត្ថបទទៅជាកាយវិការ" : "Text to Sign Translation"}</span>
+                  <Badge variant="outline" className="text-xs bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/30">
+                    {language === "kh" ? "ទ្វេទិស (Bidirectional)" : "Bidirectional"}
+                  </Badge>
+                </h2>
+                <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
+                  {language === "kh"
+                    ? "បញ្ចូលពាក្យជាភាសាខ្មែរ ឬអង់គ្លេស ដើម្បីទស្សនាវីដេអូបង្ហាញកាយវិការភាសាសញ្ញាខ្មែរ (KSL) ផ្លូវការ"
+                    : "Translate typed Khmer or English text into verified Cambodian Sign Language (KSL) video demonstrations"}
+                </p>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setActiveNavTab("dashboard")}
+                className="rounded-xl text-xs border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 self-start sm:self-auto cursor-pointer"
+              >
+                ← {language === "kh" ? "ត្រឡប់ទៅទិដ្ឋភាពទូទៅ" : "Back to Overview"}
+              </Button>
+            </div>
+
+            {/* Main Interactive Translation Panel */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              {/* Left Column (Input & Controls) */}
+              <div className="lg:col-span-5 space-y-4">
+                <Card className="rounded-3xl border-slate-200 dark:border-slate-800/80 bg-white dark:bg-[#080c18] shadow-sm">
+                  <CardHeader className="pb-3">
+                    <CardTitle className="text-base font-bold text-slate-900 dark:text-white flex items-center justify-between">
+                      <span className="flex items-center gap-2">
+                        <Sparkles className="w-4 h-4 text-indigo-500 dark:text-indigo-400" />
+                        <span>{language === "kh" ? "បញ្ចូលអត្ថបទ" : "Enter Text"}</span>
+                      </span>
+                      <span className="text-xs font-normal text-slate-500 dark:text-slate-400">
+                        {language === "kh" ? "ខ្មែរ / English" : "Khmer / English"}
+                      </span>
+                    </CardTitle>
+                    <CardDescription className="text-xs">
+                      {language === "kh"
+                        ? "វាយបញ្ចូលពាក្យ ឬចុចជ្រើសរើសពាក្យគំរូខាងក្រោម"
+                        : "Type a phrase or pick from the sample suggestions below"}
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        void handleRenderTextToSign();
+                      }}
+                      className="space-y-3"
+                    >
+                      <div className="relative">
+                        <Input
+                          value={textToSignInput}
+                          onChange={(e) => setTextToSignInput(e.target.value)}
+                          placeholder={language === "kh" ? "ឧ. សួស្តី, អរគុណ, ម្តាយ..." : "e.g. Hello, Thank you, Mother..."}
+                          className="h-12 pl-4 pr-10 rounded-2xl border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 text-slate-900 dark:text-white placeholder:text-slate-400 focus-visible:ring-indigo-500 text-sm font-medium"
+                        />
+                        {textToSignInput && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setTextToSignInput("");
+                              setRenderedSignResult(null);
+                            }}
+                            className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 rounded-md cursor-pointer"
+                          >
+                            <X className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <Button
+                          type="submit"
+                          disabled={isRenderingSign || !textToSignInput.trim()}
+                          className="flex-1 h-11 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs shadow-md shadow-indigo-600/20 cursor-pointer gap-2"
+                        >
+                          {isRenderingSign ? (
+                            <>
+                              <Loader2 className="w-4 h-4 animate-spin" />
+                              <span>{language === "kh" ? "កំពុងស្វែងរក..." : "Searching Clip..."}</span>
+                            </>
+                          ) : (
+                            <>
+                              <Play className="w-4 h-4 fill-current" />
+                              <span>{language === "kh" ? "បង្ហាញកាយវិការ" : "Demonstrate Sign"}</span>
+                            </>
+                          )}
+                        </Button>
+                        {textToSignInput && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => void handleSpeak(textToSignInput, textToSignInput, /[\u1780-\u17FF]/.test(textToSignInput) ? "khmer" : "english")}
+                            className="h-11 px-3 rounded-xl border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:text-indigo-500 hover:bg-indigo-500/10 cursor-pointer"
+                            title={language === "kh" ? "ស្តាប់សំឡេង" : "Listen to audio"}
+                          >
+                            <Volume2 className="w-4 h-4" />
+                          </Button>
+                        )}
+                      </div>
+                    </form>
+
+                    {/* Quick Suggestion Chips */}
+                    <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800/80">
+                      <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                        {language === "kh" ? "ពាក្យគំរូពេញនិយម (Quick Samples)" : "Popular Samples"}
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {[
+                          { kh: "សួស្តី", en: "Hello" },
+                          { kh: "អរគុណ", en: "Thank You" },
+                          { kh: "ម្តាយ", en: "Mother" },
+                          { kh: "ឪពុកម្តាយ", en: "Parents" },
+                          { kh: "គ្រួសារ", en: "Family" },
+                          { kh: "បាទ", en: "Yes" },
+                          { kh: "ទេ", en: "No" },
+                          { kh: "ល្អឥតខ្ចោះ", en: "Perfect" },
+                          { kh: "លាហើយ", en: "Goodbye" },
+                          { kh: "អារម្មណ៍", en: "Emotion" },
+                          { kh: "ឯកោ", en: "Lonely" },
+                          { kh: "អាណិត", en: "Pity" },
+                          { kh: "បងប្អូនជីដូនមួយ", en: "Cousin" },
+                        ].map((sample) => (
+                          <button
+                            key={sample.en}
+                            type="button"
+                            onClick={() => void handleRenderTextToSign(language === "kh" ? sample.kh : sample.en)}
+                            className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
+                              textToSignInput.trim().toLowerCase() === (language === "kh" ? sample.kh : sample.en).toLowerCase()
+                                ? "bg-indigo-500 text-white border-indigo-500 shadow-xs"
+                                : "bg-slate-100/80 dark:bg-slate-900/60 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:border-indigo-500/40 hover:text-indigo-600 dark:hover:text-indigo-400"
+                            }`}
+                          >
+                            {language === "kh" ? sample.kh : sample.en}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+
+                {/* Info Card */}
+                <div className="p-4 rounded-2xl bg-indigo-500/5 border border-indigo-500/20 text-xs text-slate-600 dark:text-slate-400 space-y-2">
+                  <div className="flex items-center gap-2 font-semibold text-indigo-600 dark:text-indigo-400">
+                    <Hand className="w-4 h-4" />
+                    <span>{language === "kh" ? "អំពីការបកប្រែជាកាយវិការ" : "About Text to Sign"}</span>
+                  </div>
+                  <p className="leading-relaxed">
+                    {language === "kh"
+                      ? "SignMate ប្រើប្រាស់ឃ្លីបវីដេអូកាយវិការដែលត្រូវបានផ្ទៀងផ្ទាត់ដោយអ្នកជំនាញភាសាសញ្ញាខ្មែរ ដើម្បីធានាបាននូវភាពត្រឹមត្រូវខ្ពស់បំផុត។ អ្នកអាចទស្សនាវីដេអូ និងអនុវត្តកាយវិការតាមកាមេរ៉ាផ្ទាល់។"
+                      : "SignMate utilizes expert-reviewed Cambodian Sign Language video recordings to guarantee morphological and semantic accuracy. You can watch the clip and immediately transition to the camera lab to practice."}
+                  </p>
+                </div>
+              </div>
+
+              {/* Right Column (Video Player & Sign Display) */}
+              <div className="lg:col-span-7 space-y-4">
+                <Card className="rounded-3xl border-slate-200 dark:border-slate-800/80 bg-white dark:bg-[#080c18] overflow-hidden shadow-sm">
+                  <CardHeader className="pb-3 border-b border-slate-100 dark:border-slate-800/60">
+                    <div className="flex items-center justify-between">
+                      <CardTitle className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                        <Video className="w-4 h-4 text-indigo-500 dark:text-indigo-400" />
+                        <span>{language === "kh" ? "វីដេអូកាយវិការបង្ហាញ" : "Demonstration Clip"}</span>
+                      </CardTitle>
+                      {renderedSignResult?.supported && (
+                        <Badge className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 text-[10px] font-semibold">
+                          <CheckCircle2 className="w-3 h-3 mr-1" />
+                          <span>{language === "kh" ? "ផ្ទៀងផ្ទាត់រួច" : "Verified KSL Clip"}</span>
+                        </Badge>
+                      )}
+                    </div>
+                  </CardHeader>
+                  <CardContent className="p-5 space-y-4">
+                    {renderedSignResult && renderedSignResult.supported && renderedSignResult.clip_url ? (
+                      <div className="space-y-4">
+                        <div className="relative aspect-video rounded-2xl overflow-hidden bg-black border border-slate-800 shadow-inner flex items-center justify-center">
+                          <video
+                            key={renderedSignResult.clip_url}
+                            src={
+                              renderedSignResult.clip_url.startsWith("http")
+                                ? renderedSignResult.clip_url
+                                : `${apiUrl}${renderedSignResult.clip_url}`
+                            }
+                            controls
+                            autoPlay
+                            loop
+                            playsInline
+                            className="w-full h-full object-contain"
+                          />
+                        </div>
+
+                        {/* Sign Details Banner */}
+                        <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                          <div>
+                            <div className="flex items-baseline gap-2.5">
+                              <span className="text-2xl font-black text-indigo-600 dark:text-indigo-400">
+                                {renderedSignResult.khmer_text}
+                              </span>
+                              <span className="text-sm font-semibold text-slate-600 dark:text-slate-300">
+                                {renderedSignResult.text}
+                              </span>
+                            </div>
+                            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                              {language === "kh" ? "លេខកូដកាយវិការ: " : "Phrase ID: "}
+                              <code className="text-xs bg-slate-200 dark:bg-slate-800 px-1 py-0.5 rounded text-indigo-500">
+                                {renderedSignResult.phrase_id}
+                              </code>
+                            </p>
+                          </div>
+
+                          <div className="flex items-center gap-2">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => void handleSpeak(renderedSignResult.khmer_text, renderedSignResult.text, "khmer")}
+                              className="rounded-xl text-xs h-9 border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer gap-1.5"
+                            >
+                              <Volume2 className="w-3.5 h-3.5 text-indigo-500" />
+                              <span>{language === "kh" ? "ស្តាប់សំឡេង" : "Voice"}</span>
+                            </Button>
+
+                            <Button
+                              size="sm"
+                              onClick={() => {
+                                setTargetPracticeSign(renderedSignResult.khmer_text);
+                                setHasMatchedTarget(false);
+                                setActiveNavTab("detection");
+                              }}
+                              className="rounded-xl text-xs h-9 bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer gap-1.5 font-semibold shadow-xs"
+                            >
+                              <Target className="w-3.5 h-3.5" />
+                              <span>{language === "kh" ? "អនុវត្តតាមកាមេរ៉ា" : "Practice Live"}</span>
+                            </Button>
+                          </div>
+                        </div>
+                      </div>
+                    ) : renderedSignResult && !renderedSignResult.supported ? (
+                      <div className="py-12 px-4 text-center space-y-3">
+                        <div className="w-12 h-12 rounded-2xl bg-amber-500/10 text-amber-500 border border-amber-500/20 mx-auto flex items-center justify-center">
+                          <AlertCircle className="w-6 h-6" />
+                        </div>
+                        <h4 className="text-base font-bold text-slate-900 dark:text-white">
+                          {language === "kh" ? "រកមិនឃើញវីដេអូកាយវិការ" : "No Matching Clip Found"}
+                        </h4>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+                          {language === "kh"
+                            ? `មិនទាន់មានវីដេអូសម្រាប់ពាក្យ "${textToSignInput}" នៅឡើយទេ។ អ្នកអាចជ្រើសរើសពាក្យផ្សេងទៀត ឬរួមចំណែកទិន្នន័យនៅក្នុងបន្ទប់ស្រាវជ្រាវ AI។`
+                            : `We don't have a verified sign video for "${textToSignInput}" yet. You can try another phrase or request it in the Researcher Lab.`}
+                        </p>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            if (apiSignPhrases.length > 0) {
+                              void handleRenderTextToSign(language === "kh" ? apiSignPhrases[0].text_kh : apiSignPhrases[0].text_en);
+                            }
+                          }}
+                          className="rounded-xl text-xs border-slate-200 dark:border-slate-800 cursor-pointer"
+                        >
+                          {language === "kh" ? "បង្ហាញពាក្យគំរូដំបូង" : "Show first available sign"}
+                        </Button>
+                      </div>
+                    ) : (
+                      <div className="py-16 px-4 text-center space-y-3">
+                        <div className="w-14 h-14 rounded-2xl bg-indigo-500/10 text-indigo-500 dark:text-indigo-400 border border-indigo-500/20 mx-auto flex items-center justify-center">
+                          <Play className="w-6 h-6 fill-current ml-0.5" />
+                        </div>
+                        <h4 className="text-base font-bold text-slate-900 dark:text-white">
+                          {language === "kh" ? "រង់ចាំការបញ្ចូលអត្ថបទ" : "Ready to Translate"}
+                        </h4>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
+                          {language === "kh"
+                            ? "វាយបញ្ចូលពាក្យខាងឆ្វេង ឬចុចលើកាយវិការខាងក្រោម ដើម្បីមើលវីដេអូបង្ហាញកាយវិការភាសាសញ្ញាភ្លាមៗ។"
+                            : "Enter text on the left or select any phrase from the verified catalog below to watch its gesture demonstration."}
+                        </p>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              </div>
+            </div>
+
+            {/* Verified Clips Catalog Grid */}
+            <div className="space-y-4 pt-2">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                    <BookOpen className="w-4 h-4 text-indigo-500" />
+                    <span>{language === "kh" ? "កម្រងវីដេអូកាយវិការដែលបានផ្ទៀងផ្ទាត់" : "Verified Sign Video Catalog"}</span>
+                  </h3>
+                  <Badge variant="outline" className="text-xs border-indigo-500/30 text-indigo-500">
+                    {apiSignPhrases.length} {language === "kh" ? "កាយវិការ" : "Signs"}
+                  </Badge>
+                </div>
+                {/* Search in catalog */}
+                <div className="relative w-full sm:w-64">
+                  <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <Input
+                    value={textToSignFilter}
+                    onChange={(e) => setTextToSignFilter(e.target.value)}
+                    placeholder={language === "kh" ? "ស្វែងរកក្នុងកម្រង..." : "Filter catalog..."}
+                    className="h-8 pl-8 pr-3 text-xs rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-[#080c18]"
+                  />
+                </div>
+              </div>
+
+              {/* Grid of Available Clips */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+                {apiSignPhrases
+                  .filter((item) => {
+                    if (!textToSignFilter.trim()) return true;
+                    const q = textToSignFilter.toLowerCase();
+                    return item.text_en.toLowerCase().includes(q) || item.text_kh.toLowerCase().includes(q);
+                  })
+                  .map((phrase) => {
+                    const isSelected = renderedSignResult?.phrase_id === phrase.phrase_id;
+                    return (
+                      <div
+                        key={phrase.phrase_id}
+                        className={`p-3.5 rounded-2xl border transition-all space-y-2.5 ${
+                          isSelected
+                            ? "bg-indigo-500/10 border-indigo-500 dark:border-indigo-400 shadow-sm ring-1 ring-indigo-500/30"
+                            : "bg-white dark:bg-[#080c18] border-slate-200 dark:border-slate-800/80 hover:border-indigo-500/40 hover:bg-slate-50 dark:hover:bg-slate-900/60"
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <p className="text-base font-bold text-slate-900 dark:text-white">
+                              {phrase.text_kh}
+                            </p>
+                            <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">
+                              {phrase.text_en}
+                            </p>
+                          </div>
+                          <Badge variant="outline" className="text-[10px] uppercase font-mono px-1.5 py-0 border-slate-200 dark:border-slate-800 text-slate-500">
+                            {phrase.phrase_id}
+                          </Badge>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 pt-1 border-t border-slate-100 dark:border-slate-800/60">
+                          <Button
+                            size="sm"
+                            variant={isSelected ? "default" : "outline"}
+                            onClick={() => {
+                              void handleRenderTextToSign(phrase.text_kh);
+                            }}
+                            className={`flex-1 h-7 text-xs rounded-lg cursor-pointer gap-1 ${
+                              isSelected
+                                ? "bg-indigo-600 hover:bg-indigo-500 text-white"
+                                : "border-slate-200 dark:border-slate-800 hover:bg-indigo-500/10 hover:text-indigo-600 dark:hover:text-indigo-400"
+                            }`}
+                          >
+                            <Play className="w-3 h-3 fill-current" />
+                            <span>{isSelected ? (language === "kh" ? "កំពុងមើល" : "Active") : (language === "kh" ? "មើលវីដេអូ" : "Watch")}</span>
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => void handleSpeak(phrase.text_kh, phrase.text_en, "khmer")}
+                            className="h-7 w-7 p-0 text-slate-400 hover:text-indigo-500 rounded-lg cursor-pointer"
+                            title={language === "kh" ? "ស្តាប់សំឡេង" : "Listen"}
+                          >
+                            <Volume2 className="w-3.5 h-3.5" />
+                          </Button>
+                        </div>
+                      </div>
+                    );
+                  })}
+              </div>
             </div>
           </div>
         )}
@@ -3157,7 +3830,7 @@ export default function DashboardPage() {
                 </div>
               </div>
 
-              {/* Segmented Admin Sub-views: Dataset Reviews vs Admin Portal Suite */}
+              {/* Segmented Admin Sub-views: User Access, Dataset Reviews, Models, Training */}
               <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
                 <button
                   type="button"
@@ -3183,15 +3856,53 @@ export default function DashboardPage() {
                   <ShieldCheck className="w-4 h-4" />
                   <span>{language === "kh" ? "ការអនុម័តសំណុំទិន្នន័យ" : "Dataset Reviews"}</span>
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setAdminSubView("models")}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+                    adminSubView === "models"
+                      ? "bg-amber-500 text-white shadow-md shadow-amber-500/20"
+                      : "bg-slate-100 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                  }`}
+                >
+                  <Cpu className="w-4 h-4" />
+                  <span>{language === "kh" ? "ម៉ូដែល AI & កំណែ" : "AI Models & Versions"}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAdminSubView("training")}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+                    adminSubView === "training"
+                      ? "bg-amber-500 text-white shadow-md shadow-amber-500/20"
+                      : "bg-slate-100 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                  }`}
+                >
+                  <FlaskConical className="w-4 h-4" />
+                  <span>{language === "kh" ? "ស្ទូឌីយោបង្វឹកម៉ូដែល" : "Continuous Training"}</span>
+                </button>
               </div>
 
               {adminSubView === "reviews" ? (
-                <DatasetAdminReviews token={token} />
+                <DatasetAdminReviews
+                  token={token}
+                  onApproved={(datasetId, title) => {
+                    setSelectedTrainingDatasetId(datasetId);
+                    setAdminSubView("training");
+                    toast.success(
+                      language === "kh"
+                        ? `សំណុំទិន្នន័យ "${title}" ត្រូវបានអនុម័ត! បានភ្ជាប់ទៅ Continuous Training Studio។`
+                        : `Dataset "${title}" approved! Switched to Continuous Training Studio.`
+                    );
+                  }}
+                />
               ) : (
                 <AdminPortalSuite
                   token={token}
                   onReloadModel={handleReloadModel}
                   isReloadingModel={isReloadingModel}
+                  initialTab={adminSubView}
+                  onTabChange={(tab) => setAdminSubView(tab)}
+                  targetDatasetId={selectedTrainingDatasetId}
                 />
               )}
             </div>
