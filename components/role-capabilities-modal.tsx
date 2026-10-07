@@ -49,7 +49,7 @@ interface RoleCapabilitiesModalProps {
   isOpen: boolean;
   onClose: () => void;
   currentRole: "admin" | "researcher" | "user" | string;
-  onNavigateTab?: (tab: "dashboard" | "detection" | "media" | "vocabulary" | "researcher" | "admin") => void;
+  onNavigateTab?: (tab: "dashboard" | "detection" | "media" | "text-to-sign" | "vocabulary" | "researcher" | "admin") => void;
 }
 
 export function RoleCapabilitiesModal({
