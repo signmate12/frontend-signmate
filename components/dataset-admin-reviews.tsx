@@ -12,7 +12,12 @@ import { decideAdminDatasetReview, getAdminDatasetReviews, getPeerReviewAudit } 
 const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 type QueueItem = { id: string; title: string; sample_count: number; owner_user_id: string };
 
-export function DatasetAdminReviews({ token }: { token: string | undefined }) {
+export interface DatasetAdminReviewsProps {
+  token: string | undefined;
+  onApproved?: (datasetId: string, title: string) => void;
+}
+
+export function DatasetAdminReviews({ token, onApproved }: DatasetAdminReviewsProps) {
   const { language } = useLanguage();
   const copy = datasetCopy[language];
   const [items, setItems] = useState<QueueItem[]>([]);
@@ -59,6 +64,9 @@ export function DatasetAdminReviews({ token }: { token: string | undefined }) {
     try {
       await decideAdminDatasetReview(apiUrl, item.id, { action, reason: reason || undefined }, token);
       setNotice(copy.decisionSaved);
+      if (action === "approve") {
+        onApproved?.(item.id, item.title);
+      }
       await load();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : copy.failedAccessRequest);

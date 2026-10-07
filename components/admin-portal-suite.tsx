@@ -99,11 +99,13 @@ export function getSpecificDisplayRoles(roles: string[] = []): string[] {
   return ["user"];
 }
 
-interface AdminPortalSuiteProps {
+export interface AdminPortalSuiteProps {
   token: string | null | undefined;
   onReloadModel?: () => void;
   isReloadingModel?: boolean;
   initialTab?: "users" | "models" | "training";
+  onTabChange?: (tab: "users" | "models" | "training") => void;
+  targetDatasetId?: string | null;
 }
 
 export function AdminPortalSuite({
@@ -111,11 +113,19 @@ export function AdminPortalSuite({
   onReloadModel,
   isReloadingModel = false,
   initialTab = "users",
+  onTabChange,
+  targetDatasetId,
 }: AdminPortalSuiteProps) {
   const { t, language } = useLanguage();
 
   // Navigation tab inside admin suite
   const [activeTab, setActiveTab] = useState<"users" | "models" | "training">(initialTab);
+
+  useEffect(() => {
+    if (initialTab) {
+      setActiveTab(initialTab);
+    }
+  }, [initialTab]);
 
   // ─────────────────────────────────────────────────────────────
   // 1. USERS STATE
@@ -154,9 +164,15 @@ export function AdminPortalSuite({
   const [trainingJobsLoading, setTrainingJobsLoading] = useState(false);
   const [availableDatasets, setAvailableDatasets] = useState<PublicDataset[]>([]);
   const [datasetsLoading, setDatasetsLoading] = useState(false);
-  const [selectedDatasetId, setSelectedDatasetId] = useState("");
+  const [selectedDatasetId, setSelectedDatasetId] = useState(targetDatasetId || "");
   const [newModelVersionSlug, setNewModelVersionSlug] = useState("");
   const [isStartingTraining, setIsStartingTraining] = useState(false);
+
+  useEffect(() => {
+    if (targetDatasetId) {
+      setSelectedDatasetId(targetDatasetId);
+    }
+  }, [targetDatasetId]);
 
   const reloading = isReloadingModel || internalReloading;
 
@@ -486,7 +502,10 @@ export function AdminPortalSuite({
         <div className="flex items-center gap-1.5 p-1 rounded-2xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800/80 self-start sm:self-auto">
           <button
             type="button"
-            onClick={() => setActiveTab("users")}
+            onClick={() => {
+              setActiveTab("users");
+              onTabChange?.("users");
+            }}
             className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
               activeTab === "users"
                 ? "bg-white dark:bg-slate-800 text-teal-700 dark:text-teal-300 shadow-xs border border-slate-200/60 dark:border-slate-700/60"
@@ -502,7 +521,10 @@ export function AdminPortalSuite({
 
           <button
             type="button"
-            onClick={() => setActiveTab("models")}
+            onClick={() => {
+              setActiveTab("models");
+              onTabChange?.("models");
+            }}
             className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
               activeTab === "models"
                 ? "bg-white dark:bg-slate-800 text-teal-700 dark:text-teal-300 shadow-xs border border-slate-200/60 dark:border-slate-700/60"
@@ -516,7 +538,10 @@ export function AdminPortalSuite({
 
           <button
             type="button"
-            onClick={() => setActiveTab("training")}
+            onClick={() => {
+              setActiveTab("training");
+              onTabChange?.("training");
+            }}
             className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
               activeTab === "training"
                 ? "bg-white dark:bg-slate-800 text-teal-700 dark:text-teal-300 shadow-xs border border-slate-200/60 dark:border-slate-700/60"
