@@ -8,6 +8,7 @@ import {
   predictLandmarks,
   predictMediaFile,
   predictSentenceVideo,
+  smoothSentenceTokens,
   reloadActiveModel,
   renderSignPhrase,
   savePredictionHistory,
@@ -120,6 +121,26 @@ describe("api helpers", () => {
 
     const result = await predictSentenceVideo("http://localhost:8000", fakeVideo, fetcher, "token123");
     expect(result).toEqual(mockSentence);
+  });
+
+  it("smoothSentenceTokens sends words and retrieves smoothed sentences", async () => {
+    const mockSmooth = {
+      english_sentence: "I want water.",
+      khmer_sentence: "ខ្ញុំ ចង់ ទឹក។",
+      token_count: 3,
+    };
+    const fetcher = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          success: true,
+          data: mockSmooth,
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      ),
+    );
+
+    const result = await smoothSentenceTokens("http://localhost:8000", ["i", "want", "water"], ["ខ្ញុំ", "ចង់", "ទឹក"], fetcher, "token123");
+    expect(result).toEqual(mockSmooth);
   });
 
   it("getSignPhrases retrieves available phrase list", async () => {

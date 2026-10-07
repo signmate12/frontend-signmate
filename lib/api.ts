@@ -184,6 +184,42 @@ export async function predictSentenceVideo(
   return payload.data;
 }
 
+export type SentenceSmoothResult = {
+  english_sentence: string;
+  khmer_sentence: string;
+  token_count: number;
+};
+
+export async function smoothSentenceTokens(
+  baseUrl: string,
+  words: string[],
+  khmerWords: string[] = [],
+  fetcher: Fetcher = fetch,
+  accessToken?: string,
+): Promise<SentenceSmoothResult> {
+  const headers: HeadersInit = { "Content-Type": "application/json" };
+  if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+
+  const response = await fetcher(`${baseUrl.replace(/\/$/, "")}/api/v1/predictions/sentence/smooth`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ words, khmer_words: khmerWords }),
+  });
+
+  const payload = (await response.json()) as {
+    success?: boolean;
+    data?: SentenceSmoothResult;
+    detail?: string;
+  };
+
+  if (!response.ok) {
+    throw new Error(payload.detail || "Sentence smoothing failed");
+  }
+  if (!payload.data) throw new Error("Sentence smoothing response is invalid");
+
+  return payload.data;
+}
+
 export type SignPhraseOption = {
   phrase_id: string;
   text_en: string;
