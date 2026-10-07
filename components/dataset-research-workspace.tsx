@@ -1,7 +1,19 @@
 "use client";
 
 import { ChangeEvent, useCallback, useEffect, useMemo, useState } from "react";
-import { CircleAlert, ClipboardCheck, Database, FileCheck2, FlaskConical, Loader2, RefreshCw, ShieldCheck, UploadCloud } from "lucide-react";
+import {
+  CheckCircle2,
+  CircleAlert,
+  ClipboardCheck,
+  Database,
+  FileCheck2,
+  FlaskConical,
+  Loader2,
+  Plus,
+  RefreshCw,
+  ShieldCheck,
+  UploadCloud,
+} from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -84,6 +96,7 @@ export function DatasetResearchWorkspace({
   const [selectedCollection, setSelectedCollection] = useState<DatasetCollection | null>(null);
   const [versions, setVersions] = useState<VersionSummary[]>([]);
   const [selectedVersion, setSelectedVersion] = useState<DatasetVersion | null>(null);
+  const [versionSources, setVersionSources] = useState<Array<{ id: string; title: string; license: string; allowed_use: string }>>([]);
   const [accessRequests, setAccessRequests] = useState<Array<{ id: string; dataset_version_id: string; status: string; request_reason: string; requested_at: string }>>([]);
   const [myRequests, setMyRequests] = useState<Array<{ id: string; dataset_version_id: string; dataset_title: string; status: string; request_reason: string; decision_reason: string | null }>>([]);
   const [downloads, setDownloads] = useState<Record<string, Array<{ filename: string; download_url: string; expires_in_seconds: number }>>>({});
@@ -96,6 +109,9 @@ export function DatasetResearchWorkspace({
   const [notice, setNotice] = useState("");
   const [stage, setStage] = useState<"list" | "source" | "upload">(initialStage);
 
+  const [showNewDatasetForm, setShowNewDatasetForm] = useState(false);
+  const [showAddSourceForm, setShowAddSourceForm] = useState(false);
+
   useEffect(() => {
     if (initialView) setView(initialView);
   }, [initialView]);
@@ -103,6 +119,7 @@ export function DatasetResearchWorkspace({
   useEffect(() => {
     if (initialStage) setStage(initialStage);
   }, [initialStage]);
+
   const [newTitle, setNewTitle] = useState("");
   const [newDescription, setNewDescription] = useState("");
   const [sourceTitle, setSourceTitle] = useState("");
@@ -132,26 +149,69 @@ export function DatasetResearchWorkspace({
     }
   }, []);
 
+  const openVersion = useCallback(async (versionId: string, preferredStage?: "list" | "source" | "upload") => {
+    if (!token) return;
+    setLoading(true);
+    const detail = await run(() => getDatasetVersion(apiUrl, versionId, token));
+    if (detail) {
+      setSelectedVersion(detail);
+      const sources = await run(() => listVersionSources(apiUrl, versionId, token));
+      const sourceList = sources?.items || [];
+      setVersionSources(sourceList);
+      const hasSources = sourceList.length > 0 || detail.source_count > 0;
+      const bookmarked = uploadBookmark?.versionId === versionId ? uploadBookmark : null;
+      setSourceId(bookmarked?.sourceId || sourceList.at(-1)?.id || "");
+
+      if (preferredStage) {
+        setStage(preferredStage);
+      } else if (bookmarked) {
+        setStage("upload");
+      } else if (!hasSources && detail.state === "draft") {
+        setStage("source");
+      } else if (detail.sample_count === 0 && detail.state === "draft") {
+        setStage("upload");
+      } else {
+        setStage("list");
+      }
+      setConfirmRights(false);
+      setPublishPublicly(detail.publication_opt_in);
+    }
+    setLoading(false);
+  }, [run, token, uploadBookmark]);
+
+  const loadVersions = useCallback(async (collection: DatasetCollection, autoSelectVersionId?: string, preferredStage?: "list" | "source" | "upload") => {
+    if (!token) return;
+    setSelectedCollection(collection);
+    setLoading(true);
+    const response = await run(() => listVersions(apiUrl, collection.id, token));
+    if (response) {
+      setVersions(response.items);
+      const targetVersionId = autoSelectVersionId || response.items[0]?.id;
+      if (targetVersionId) {
+        await openVersion(targetVersionId, preferredStage);
+      } else {
+        setSelectedVersion(null);
+        setVersionSources([]);
+        setStage("list");
+      }
+    }
+    const requests = await run(() => listAccessRequests(apiUrl, collection.id, token));
+    if (requests) setAccessRequests(requests.items);
+    setLoading(false);
+  }, [run, token, openVersion]);
+
   const loadCollections = useCallback(async () => {
     if (!token) return;
     setLoading(true);
     const response = await run(() => listCollections(apiUrl, token));
-    if (response) setCollections(response.items);
+    if (response) {
+      setCollections(response.items);
+      if (response.items.length > 0 && !selectedCollection) {
+        void loadVersions(response.items[0], undefined, initialStage);
+      }
+    }
     setLoading(false);
-  }, [run, token]);
-
-  const loadVersions = useCallback(async (collection: DatasetCollection) => {
-    if (!token) return;
-    setSelectedCollection(collection);
-    setSelectedVersion(null);
-    setStage("list");
-    setLoading(true);
-    const response = await run(() => listVersions(apiUrl, collection.id, token));
-    if (response) setVersions(response.items);
-    const requests = await run(() => listAccessRequests(apiUrl, collection.id, token));
-    if (requests) setAccessRequests(requests.items);
-    setLoading(false);
-  }, [run, token]);
+  }, [run, token, selectedCollection, loadVersions, initialStage]);
 
   const loadOwnerRequests = useCallback(async () => {
     if (!token) return;
@@ -182,22 +242,6 @@ export function DatasetResearchWorkspace({
     }
   }, [loadCollections, loadOwnerRequests]);
 
-  const openVersion = async (versionId: string) => {
-    if (!token) return;
-    setLoading(true);
-    const detail = await run(() => getDatasetVersion(apiUrl, versionId, token));
-    if (detail) {
-      setSelectedVersion(detail);
-      const sources = await run(() => listVersionSources(apiUrl, versionId, token));
-      const bookmarked = uploadBookmark?.versionId === versionId ? uploadBookmark : null;
-      setSourceId(bookmarked?.sourceId || sources?.items.at(-1)?.id || "");
-      setStage(bookmarked ? "upload" : "list");
-      setConfirmRights(false);
-      setPublishPublicly(detail.publication_opt_in);
-    }
-    setLoading(false);
-  };
-
   const startDataset = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!token || !newTitle.trim()) return;
@@ -207,17 +251,27 @@ export function DatasetResearchWorkspace({
       const fullCollection = { ...collection, title: newTitle.trim(), description: newDescription.trim() };
       setNewTitle("");
       setNewDescription("");
+      setShowNewDatasetForm(false);
       setSelectedCollection(fullCollection);
       await loadCollections();
       const version = await run(() => createVersion(apiUrl, collection.id, token));
       if (version) {
-        await loadVersions(fullCollection);
-        await openVersion(version.id);
-        setStage("source");
+        await loadVersions(fullCollection, version.id, "source");
         setNotice(copy.collectionCreated);
       } else {
         await loadVersions(fullCollection);
       }
+    }
+    setSaving(false);
+  };
+
+  const createNewVersion = async () => {
+    if (!token || !selectedCollection) return;
+    setSaving(true);
+    const version = await run(() => createVersion(apiUrl, selectedCollection.id, token));
+    if (version) {
+      await loadVersions(selectedCollection, version.id, "source");
+      setNotice(copy.collectionCreated);
     }
     setSaving(false);
   };
@@ -239,9 +293,12 @@ export function DatasetResearchWorkspace({
     if (result) {
       setSourceId(result.id);
       setStage("upload");
+      setShowAddSourceForm(false);
       setNotice(copy.sourceSaved);
       const refreshed = await run(() => getDatasetVersion(apiUrl, selectedVersion.id, token));
       if (refreshed) setSelectedVersion(refreshed);
+      const sources = await run(() => listVersionSources(apiUrl, selectedVersion.id, token));
+      if (sources) setVersionSources(sources.items);
     }
     setSaving(false);
   };
@@ -309,10 +366,10 @@ export function DatasetResearchWorkspace({
       setUploadBookmark(null);
       const validation = await validateDatasetVersion(apiUrl, selectedVersion.id, token);
       const detail = await getDatasetVersion(apiUrl, selectedVersion.id, token);
-      setSelectedVersion(detail);
+      if (detail) setSelectedVersion(detail);
       setStage("list");
       setNotice(validation.ready ? copy.ready : copy.blocked);
-      await loadVersions(selectedCollection || { id: selectedVersion.collection_id, title: "Dataset" });
+      if (selectedCollection) await loadVersions(selectedCollection, selectedVersion.id, "list");
     } catch (cause) {
       setError(errorMessage(cause));
     } finally {
@@ -329,7 +386,7 @@ export function DatasetResearchWorkspace({
       setNotice(response.next_step);
       await openVersion(selectedVersion.id);
       setStage("list");
-      if (selectedCollection) await loadVersions(selectedCollection);
+      if (selectedCollection) await loadVersions(selectedCollection, selectedVersion.id, "list");
     }
     setSaving(false);
   };
@@ -401,7 +458,17 @@ export function DatasetResearchWorkspace({
   };
 
   const navButton = (key: "mine" | "reviews", label: string) => (
-    <button type="button" onClick={() => { setView(key); setError(""); if (key === "reviews") void loadAssignments(); }} className={"rounded-xl px-4 py-2 text-sm font-medium transition-colors " + (view === key ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:text-foreground")}>{label}</button>
+    <button
+      type="button"
+      onClick={() => {
+        setView(key);
+        setError("");
+        if (key === "reviews") void loadAssignments();
+      }}
+      className={"rounded-xl px-4 py-2 text-sm font-medium transition-colors cursor-pointer " + (view === key ? "bg-primary text-primary-foreground shadow-xs" : "bg-muted text-muted-foreground hover:text-foreground")}
+    >
+      {label}
+    </button>
   );
 
   const activeUploadStep = !selectedCollection
@@ -410,31 +477,51 @@ export function DatasetResearchWorkspace({
       ? 2
       : stage === "upload"
         ? 3
-        : selectedVersion?.sample_count
+        : (selectedVersion?.sample_count ?? 0) > 0
           ? 4
-          : 2;
+          : (versionSources.length > 0 || (selectedVersion?.source_count ?? 0) > 0)
+            ? 3
+            : 2;
+
   const uploadSteps = [copy.newDataset, copy.sourceStep, copy.archive, copy.validation];
 
   return (
-    <section className="space-y-5">
-      <div className="flex flex-col gap-4 rounded-2xl border bg-card p-5 sm:flex-row sm:items-end sm:justify-between">
+    <section className="space-y-6">
+      {/* Header Bar */}
+      <div className="flex flex-col gap-4 rounded-2xl border bg-card p-5 sm:flex-row sm:items-end sm:justify-between shadow-xs">
         <div>
-          <div className="mb-2 flex items-center gap-2 text-primary"><FlaskConical className="h-5 w-5" /><span className="text-xs font-semibold uppercase tracking-wider">{copy.researcherArea}</span></div>
+          <div className="mb-2 flex items-center gap-2 text-primary">
+            <FlaskConical className="h-5 w-5" />
+            <span className="text-xs font-semibold uppercase tracking-wider">{copy.researcherArea}</span>
+          </div>
           <h2 className="text-2xl font-bold">{copy.labTitle}</h2>
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{copy.labIntro}</p>
         </div>
-        <div className="flex gap-2">{navButton("mine", copy.myDatasets)}{navButton("reviews", copy.reviewAssignments)}</div>
+        <div className="flex gap-2">
+          {navButton("mine", copy.myDatasets)}
+          {navButton("reviews", copy.reviewAssignments)}
+        </div>
       </div>
 
-      {error && <div role="alert" className="flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm"><CircleAlert className="mt-0.5 h-4 w-4 shrink-0 text-destructive" /><span>{error}</span></div>}
-      {notice && <div role="status" className="rounded-xl border border-primary/20 bg-primary/5 p-3 text-sm">{notice}</div>}
+      {error && (
+        <div role="alert" className="flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm">
+          <CircleAlert className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
+          <span>{error}</span>
+        </div>
+      )}
+      {notice && (
+        <div role="status" className="rounded-xl border border-primary/20 bg-primary/5 p-3 text-sm">
+          {notice}
+        </div>
+      )}
 
       {view === "mine" && (
         <>
-          <div className="rounded-2xl border bg-card p-4 sm:p-5">
+          {/* 4-Step Interactive Stepper */}
+          <div className="rounded-2xl border bg-card p-4 sm:p-5 shadow-xs">
             <div className="mb-4 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
               <div>
-                <h3 className="font-semibold">{copy.uploadWorkflowTitle}</h3>
+                <h3 className="font-semibold text-base">{copy.uploadWorkflowTitle}</h3>
                 <p className="mt-1 text-sm text-muted-foreground">{copy.uploadWorkflowHelp}</p>
               </div>
               <span className="text-xs font-medium text-muted-foreground">Step {activeUploadStep} of {uploadSteps.length}</span>
@@ -444,158 +531,812 @@ export function DatasetResearchWorkspace({
                 const step = index + 1;
                 const isComplete = step < activeUploadStep;
                 const isCurrent = step === activeUploadStep;
+                const canNavigate = step === 1 || !!(selectedCollection && selectedVersion);
                 return (
-                  <li key={label} aria-current={isCurrent ? "step" : undefined} className="flex items-center gap-2 text-xs sm:text-sm">
-                    <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border font-semibold ${isComplete || isCurrent ? "border-primary bg-primary text-primary-foreground" : "text-muted-foreground"}`}>
-                      {step}
-                    </span>
-                    <span className={isCurrent ? "font-semibold text-foreground" : "text-muted-foreground"}>{label}</span>
+                  <li key={label} aria-current={isCurrent ? "step" : undefined}>
+                    <button
+                      type="button"
+                      disabled={!canNavigate}
+                      onClick={() => {
+                        if (step === 1) {
+                          // collections view
+                        } else if (step === 2) {
+                          setStage("source");
+                        } else if (step === 3) {
+                          setStage("upload");
+                        } else if (step === 4) {
+                          setStage("list");
+                        }
+                      }}
+                      className={`flex w-full items-center gap-2 rounded-xl p-2 text-left text-xs sm:text-sm transition-all ${
+                        canNavigate ? "cursor-pointer hover:bg-muted/60" : "opacity-50 cursor-not-allowed"
+                      }`}
+                    >
+                      <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border font-semibold ${
+                        isComplete || isCurrent
+                          ? "border-primary bg-primary text-primary-foreground shadow-xs"
+                          : "text-muted-foreground border-muted-foreground/30"
+                      }`}>
+                        {step}
+                      </span>
+                      <span className={`line-clamp-1 ${isCurrent ? "font-semibold text-foreground" : "text-muted-foreground"}`}>{label}</span>
+                    </button>
                   </li>
                 );
               })}
             </ol>
           </div>
-          <div className={selectedCollection ? "grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(300px,0.7fr)]" : "grid gap-5"}>
-            <Card className="rounded-2xl">
-              <CardHeader className="flex flex-row items-center justify-between space-y-0">
-                <CardTitle className="flex items-center gap-2 text-base"><Database className="h-4 w-4 text-primary" />{copy.myDatasets}</CardTitle>
-                <Button variant="outline" size="sm" onClick={() => void loadCollections()} aria-label={copy.refreshing}><RefreshCw className="h-4 w-4" /></Button>
-              </CardHeader>
-              <CardContent className="space-y-2">
-                {collections.length === 0 && !loading && <p className="py-6 text-sm text-muted-foreground">{copy.noCollections}</p>}
-                {collections.map((collection) => (
-                  <button key={collection.id} type="button" onClick={() => void loadVersions(collection)} className={"w-full rounded-xl border p-3 text-left transition-colors " + (selectedCollection?.id === collection.id ? "border-primary bg-primary/5" : "hover:bg-muted/60")}>
-                    <span className="block font-medium">{collection.title}</span>
-                    {collection.description && <span className="mt-1 block line-clamp-2 text-xs text-muted-foreground">{collection.description}</span>}
-                  </button>
-                ))}
-                <form onSubmit={(event) => void startDataset(event)} className="mt-4 space-y-3 rounded-xl border border-dashed p-4">
-                  <div><h3 className="font-semibold">{copy.newDataset}</h3><p className="mt-1 text-xs text-muted-foreground">{copy.createDatasetHelp}</p></div>
-                  <Input required maxLength={255} value={newTitle} onChange={(event) => setNewTitle(event.target.value)} placeholder={copy.title} />
-                  <textarea value={newDescription} onChange={(event) => setNewDescription(event.target.value)} maxLength={4000} rows={2} placeholder={copy.description} className="w-full rounded-xl border bg-background p-3 text-sm" />
-                  <Button type="submit" disabled={saving || !token || !newTitle.trim()}>{saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}{copy.create}</Button>
-                </form>
-              </CardContent>
-            </Card>
 
-            {selectedCollection && (
-              <Card className="rounded-2xl">
-                <CardHeader><CardTitle className="flex items-center gap-2 text-base"><ClipboardCheck className="h-4 w-4 text-primary" />{copy.accessRequests}</CardTitle></CardHeader>
+          {/* Master-Detail Layout */}
+          <div className="grid gap-6 lg:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[330px_minmax(0,1fr)] items-start">
+            {/* Left Sidebar: My Datasets */}
+            <div className="space-y-4">
+              <Card className="rounded-2xl shadow-xs">
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
+                  <CardTitle className="flex items-center gap-2 text-base">
+                    <Database className="h-4 w-4 text-primary" />
+                    {copy.myDatasets}
+                  </CardTitle>
+                  <div className="flex items-center gap-1">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setShowNewDatasetForm((prev) => !prev)}
+                      className="h-8 text-xs font-medium cursor-pointer"
+                    >
+                      {showNewDatasetForm ? copy.cancel : `+ ${copy.createDatasetToggle}`}
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => void loadCollections()}
+                      aria-label={copy.refreshing}
+                      className="h-8 w-8 cursor-pointer"
+                    >
+                      <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin text-primary" : ""}`} />
+                    </Button>
+                  </div>
+                </CardHeader>
                 <CardContent className="space-y-3">
-                  {accessRequests.length === 0 && <p className="text-sm text-muted-foreground">{copy.noAccessRequests}</p>}
-                {accessRequests.map((request) => (
-                  <div key={request.id} className="rounded-xl border p-3">
-                    <div className="flex items-center justify-between gap-2"><Badge variant="outline">{statusLabel(request.status, copy)}</Badge><time className="text-xs text-muted-foreground">{new Date(request.requested_at).toLocaleDateString(language === "kh" ? "km-KH" : "en-US")}</time></div>
-                    <p className="mt-2 text-sm">{request.request_reason}</p>
-                    {request.status === "pending" && <div className="mt-3 flex gap-2"><Button size="sm" disabled={saving} onClick={() => void handleDecision(request.id, "approve")}>{copy.approve}</Button><Button size="sm" variant="outline" disabled={saving} onClick={() => void handleDecision(request.id, "reject")}>{copy.reject}</Button></div>}
+                  {/* Create New Dataset Form */}
+                  {(showNewDatasetForm || collections.length === 0) && (
+                    <form onSubmit={(event) => void startDataset(event)} className="space-y-3 rounded-xl border border-dashed p-3.5 bg-muted/20">
+                      <div>
+                        <h4 className="font-semibold text-sm">{copy.newDataset}</h4>
+                        <p className="mt-1 text-xs text-muted-foreground">{copy.createDatasetHelp}</p>
+                      </div>
+                      <Input
+                        required
+                        maxLength={255}
+                        value={newTitle}
+                        onChange={(event) => setNewTitle(event.target.value)}
+                        placeholder={copy.title}
+                        className="text-xs"
+                      />
+                      <textarea
+                        value={newDescription}
+                        onChange={(event) => setNewDescription(event.target.value)}
+                        maxLength={4000}
+                        rows={2}
+                        placeholder={copy.description}
+                        className="w-full rounded-xl border bg-background p-2.5 text-xs focus:ring-1 focus:ring-primary focus:outline-hidden"
+                      />
+                      <div className="flex gap-2">
+                        <Button type="submit" size="sm" disabled={saving || !token || !newTitle.trim()} className="text-xs">
+                          {saving ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
+                          {copy.create}
+                        </Button>
+                        {collections.length > 0 && (
+                          <Button type="button" variant="ghost" size="sm" onClick={() => setShowNewDatasetForm(false)} className="text-xs">
+                            {copy.cancel}
+                          </Button>
+                        )}
+                      </div>
+                    </form>
+                  )}
+
+                  {collections.length === 0 && !loading && !showNewDatasetForm && (
+                    <p className="py-4 text-center text-xs text-muted-foreground">{copy.noCollections}</p>
+                  )}
+
+                  {/* Collections List */}
+                  <div className="space-y-2">
+                    {collections.map((collection) => {
+                      const isSelected = selectedCollection?.id === collection.id;
+                      return (
+                        <button
+                          key={collection.id}
+                          type="button"
+                          onClick={() => void loadVersions(collection, undefined, stage === "source" || stage === "upload" ? stage : undefined)}
+                          className={`w-full rounded-xl border p-3 text-left transition-all cursor-pointer ${
+                            isSelected
+                              ? "border-primary bg-primary/10 shadow-xs ring-1 ring-primary/40 font-medium"
+                              : "hover:bg-muted/60 border-border"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-medium text-sm text-foreground line-clamp-1">{collection.title}</span>
+                            {isSelected && (
+                              <Badge variant="default" className="text-[10px] px-1.5 py-0 h-4 bg-primary text-primary-foreground shrink-0">
+                                {copy.active || "Active"}
+                              </Badge>
+                            )}
+                          </div>
+                          {collection.description && (
+                            <span className="mt-1 block line-clamp-2 text-xs text-muted-foreground font-normal">
+                              {collection.description}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
                   </div>
-                ))}
-              </CardContent>
+                </CardContent>
               </Card>
-            )}
+
+              {/* Access Requests for Selected Collection */}
+              {selectedCollection && (
+                <Card className="rounded-2xl shadow-xs">
+                  <CardHeader className="pb-3">
+                    <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+                      <ClipboardCheck className="h-4 w-4 text-primary" />
+                      {copy.accessRequests} ({accessRequests.length})
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-3">
+                    {accessRequests.length === 0 && (
+                      <p className="text-xs text-muted-foreground py-2">{copy.noAccessRequests}</p>
+                    )}
+                    {accessRequests.map((request) => (
+                      <div key={request.id} className="rounded-xl border p-3 space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <Badge variant="outline" className="text-[10px]">{statusLabel(request.status, copy)}</Badge>
+                          <time className="text-[11px] text-muted-foreground">
+                            {new Date(request.requested_at).toLocaleDateString(language === "kh" ? "km-KH" : "en-US")}
+                          </time>
+                        </div>
+                        <p className="text-xs text-muted-foreground">{request.request_reason}</p>
+                        {request.status === "pending" && (
+                          <div className="flex gap-2 pt-1">
+                            <Button size="sm" className="h-7 text-xs" disabled={saving} onClick={() => void handleDecision(request.id, "approve")}>
+                              {copy.approve}
+                            </Button>
+                            <Button size="sm" variant="outline" className="h-7 text-xs" disabled={saving} onClick={() => void handleDecision(request.id, "reject")}>
+                              {copy.reject}
+                            </Button>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </CardContent>
+                </Card>
+              )}
+            </div>
+
+            {/* Right Main Area: Selected Dataset & Workflow Stages */}
+            <div className="space-y-5 min-w-0">
+              {!selectedCollection ? (
+                <Card className="rounded-2xl p-10 text-center space-y-4 border-dashed bg-muted/10">
+                  <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+                    <Database className="h-7 w-7" />
+                  </div>
+                  <div className="space-y-1.5">
+                    <h3 className="text-lg font-bold">{copy.selectCollection}</h3>
+                    <p className="text-xs sm:text-sm text-muted-foreground max-w-md mx-auto leading-relaxed">
+                      {copy.selectDatasetPrompt || "Select a dataset from the list to view its versions and manage uploads."}
+                    </p>
+                  </div>
+                  {collections.length > 0 && (
+                    <Button variant="outline" size="sm" onClick={() => void loadVersions(collections[0])}>
+                      {copy.overviewTab}: {collections[0].title}
+                    </Button>
+                  )}
+                </Card>
+              ) : (
+                <>
+                  {/* Selected Collection Header Card */}
+                  <Card className="rounded-2xl shadow-xs">
+                    <CardHeader className="space-y-3 pb-4">
+                      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <CardTitle className="text-lg font-bold">{selectedCollection.title}</CardTitle>
+                            <Badge variant="outline" className="text-[11px]">cadt20-v1</Badge>
+                          </div>
+                          {selectedCollection.description && (
+                            <p className="mt-1 text-xs text-muted-foreground">{selectedCollection.description}</p>
+                          )}
+                        </div>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={saving || !token}
+                          onClick={() => void createNewVersion()}
+                          className="self-start sm:self-auto text-xs cursor-pointer"
+                        >
+                          {saving ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
+                          + {copy.createVersion}
+                        </Button>
+                      </div>
+
+                      {/* Versions Bar */}
+                      {versions.length > 0 && (
+                        <div className="pt-3 border-t">
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-semibold text-muted-foreground">{copy.versionsLabel || "Versions"}:</span>
+                            <div className="flex flex-wrap gap-1.5">
+                              {versions.map((ver, idx) => {
+                                const isVerSelected = selectedVersion?.id === ver.id;
+                                return (
+                                  <button
+                                    key={ver.id}
+                                    type="button"
+                                    onClick={() => void openVersion(ver.id)}
+                                    className={`inline-flex items-center gap-2 rounded-xl px-2.5 py-1 text-xs transition-all cursor-pointer ${
+                                      isVerSelected
+                                        ? "bg-primary text-primary-foreground font-semibold shadow-xs"
+                                        : "bg-muted text-muted-foreground hover:text-foreground hover:bg-muted/80"
+                                    }`}
+                                  >
+                                    <span className="font-mono">v{versions.length - idx} ({ver.id.slice(0, 8)})</span>
+                                    <span className="inline-block h-1.5 w-1.5 rounded-full bg-current opacity-70" />
+                                    <span className="text-[10px] uppercase font-medium">{ver.state}</span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Workflow Stage Tabs */}
+                      {selectedVersion && (
+                        <div className="pt-3 border-t flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setStage("source")}
+                            className={`px-3 py-1.5 rounded-xl text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5 ${
+                              stage === "source"
+                                ? "bg-primary/15 text-primary border border-primary/30 font-semibold"
+                                : "text-muted-foreground hover:bg-muted/60"
+                            }`}
+                          >
+                            <FileCheck2 className="h-3.5 w-3.5" />
+                            <span>Step 2: {copy.sourceStep}</span>
+                            {versionSources.length > 0 && (
+                              <span className="rounded-full bg-primary/20 px-1.5 py-0.2 text-[10px] font-bold">✓</span>
+                            )}
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => setStage("upload")}
+                            className={`px-3 py-1.5 rounded-xl text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5 ${
+                              stage === "upload"
+                                ? "bg-primary/15 text-primary border border-primary/30 font-semibold"
+                                : "text-muted-foreground hover:bg-muted/60"
+                            }`}
+                          >
+                            <UploadCloud className="h-3.5 w-3.5" />
+                            <span>Step 3: {copy.archive}</span>
+                            {selectedVersion.sample_count > 0 && (
+                              <span className="rounded-full bg-primary/20 px-1.5 py-0.2 text-[10px] font-bold">
+                                {selectedVersion.sample_count}
+                              </span>
+                            )}
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => setStage("list")}
+                            className={`px-3 py-1.5 rounded-xl text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5 ${
+                              stage === "list"
+                                ? "bg-primary/15 text-primary border border-primary/30 font-semibold"
+                                : "text-muted-foreground hover:bg-muted/60"
+                            }`}
+                          >
+                            <ShieldCheck className="h-3.5 w-3.5" />
+                            <span>Step 4: {copy.validation}</span>
+                            <Badge variant="outline" className="text-[10px] py-0 px-1.5 h-4">
+                              {selectedVersion.validation_status}
+                            </Badge>
+                          </button>
+                        </div>
+                      )}
+                    </CardHeader>
+                  </Card>
+
+                  {/* Empty Version Warning */}
+                  {versions.length === 0 && !loading && (
+                    <Card className="rounded-2xl p-6 text-center space-y-3 border-dashed">
+                      <p className="text-sm text-muted-foreground">{copy.noVersions}</p>
+                      <Button onClick={() => void createNewVersion()} className="cursor-pointer">
+                        + {copy.createFirstVersion || "Create Version 1 to Start Upload"}
+                      </Button>
+                    </Card>
+                  )}
+
+                  {/* ── STAGE 2: Source Rights & Consent Evidence ── */}
+                  {selectedVersion && stage === "source" && (
+                    <Card className="rounded-2xl shadow-xs">
+                      <CardHeader>
+                        <CardTitle className="flex items-center gap-2 text-base">
+                          <FileCheck2 className="h-4 w-4 text-primary" />
+                          {copy.sourceStep}
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent className="space-y-4">
+                        {/* Display existing sources if any */}
+                        {versionSources.length > 0 && (
+                          <div className="space-y-3 rounded-xl border border-primary/20 bg-primary/5 p-4">
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-2 text-sm font-semibold text-primary">
+                                <CheckCircle2 className="h-4 w-4" />
+                                <span>{copy.sourceAttached || "Source Evidence Attached"}</span>
+                              </div>
+                              <Button
+                                size="sm"
+                                onClick={() => setStage("upload")}
+                                className="h-8 text-xs font-semibold cursor-pointer"
+                              >
+                                {copy.proceedToUpload} →
+                              </Button>
+                            </div>
+                            <div className="space-y-2 pt-2 border-t border-primary/15">
+                              {versionSources.map((src) => (
+                                <div key={src.id} className="rounded-lg bg-background/80 p-3 text-xs space-y-1 border">
+                                  <div className="flex items-center justify-between font-medium">
+                                    <span>{src.title}</span>
+                                    <Badge variant="outline" className="text-[10px]">{src.license}</Badge>
+                                  </div>
+                                  <p className="text-muted-foreground"><strong className="text-foreground">{copy.allowedUse}:</strong> {src.allowed_use}</p>
+                                </div>
+                              ))}
+                            </div>
+                            <div className="pt-2 flex justify-end">
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setShowAddSourceForm((prev) => !prev)}
+                                className="h-7 text-xs cursor-pointer"
+                              >
+                                {showAddSourceForm ? copy.cancel : `+ ${copy.addAnotherSource || "Add Another Source"}`}
+                              </Button>
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Add Source Form */}
+                        {(versionSources.length === 0 || showAddSourceForm) && (
+                          <form onSubmit={(event) => void saveSource(event)} className="grid gap-4 md:grid-cols-2 pt-2">
+                            <p className="text-sm text-muted-foreground md:col-span-2">{copy.sourceEvidenceHelp}</p>
+                            <label className="text-sm font-medium">
+                              {copy.sourceTitle}
+                              <Input
+                                required
+                                maxLength={255}
+                                value={sourceTitle}
+                                onChange={(event) => setSourceTitle(event.target.value)}
+                                placeholder={copy.sourceTitle}
+                                className="mt-1 font-normal"
+                              />
+                            </label>
+                            <label className="text-sm font-medium">
+                              {copy.sourceLicense}
+                              <Input
+                                required
+                                maxLength={255}
+                                value={license}
+                                onChange={(event) => setLicense(event.target.value)}
+                                placeholder={copy.sourceLicense}
+                                className="mt-1 font-normal"
+                              />
+                            </label>
+                            <label className="text-sm font-medium">
+                              {copy.allowedUse}
+                              <textarea
+                                required
+                                maxLength={4000}
+                                value={allowedUse}
+                                onChange={(event) => setAllowedUse(event.target.value)}
+                                placeholder={copy.allowedUse}
+                                rows={3}
+                                className="mt-1 block w-full rounded-xl border bg-background p-3 text-sm font-normal focus:ring-1 focus:ring-primary focus:outline-hidden"
+                              />
+                            </label>
+                            <label className="text-sm font-medium">
+                              {copy.consentScope}
+                              <textarea
+                                required
+                                maxLength={4000}
+                                value={consentScope}
+                                onChange={(event) => setConsentScope(event.target.value)}
+                                placeholder={copy.consentScope}
+                                rows={3}
+                                className="mt-1 block w-full rounded-xl border bg-background p-3 text-sm font-normal focus:ring-1 focus:ring-primary focus:outline-hidden"
+                              />
+                            </label>
+                            <label className="text-sm font-medium">
+                              {copy.consentStatus}
+                              <select
+                                value={consentStatus}
+                                onChange={(event) => setConsentStatus(event.target.value as "granted" | "not_applicable")}
+                                className="mt-1 block h-10 w-full rounded-xl border bg-background px-3 font-normal"
+                              >
+                                <option value="granted">{copy.granted}</option>
+                                <option value="not_applicable">{copy.notApplicable}</option>
+                              </select>
+                            </label>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 md:col-span-1">
+                              <label className="text-sm font-medium">
+                                {copy.permissionEvidence}
+                                <input
+                                  required
+                                  type="file"
+                                  onChange={(event: ChangeEvent<HTMLInputElement>) => setPermissionFile(event.target.files?.[0] || null)}
+                                  className="mt-1 block w-full text-xs font-normal"
+                                />
+                              </label>
+                              <label className="text-sm font-medium">
+                                {copy.consentEvidence}
+                                <input
+                                  required
+                                  type="file"
+                                  onChange={(event: ChangeEvent<HTMLInputElement>) => setConsentFile(event.target.files?.[0] || null)}
+                                  className="mt-1 block w-full text-xs font-normal"
+                                />
+                              </label>
+                            </div>
+                            <div className="md:col-span-2 flex justify-end gap-2 pt-2">
+                              {versionSources.length > 0 && (
+                                <Button type="button" variant="outline" onClick={() => setShowAddSourceForm(false)}>
+                                  {copy.cancel}
+                                </Button>
+                              )}
+                              <Button type="submit" disabled={saving || !permissionFile || !consentFile} className="cursor-pointer">
+                                {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                                {copy.saveSource}
+                              </Button>
+                            </div>
+                          </form>
+                        )}
+                      </CardContent>
+                    </Card>
+                  )}
+
+                  {/* ── STAGE 3: Dataset ZIP Archive Upload ── */}
+                  {selectedVersion && stage === "upload" && (
+                    <Card className="rounded-2xl shadow-xs">
+                      <CardHeader>
+                        <CardTitle className="flex items-center gap-2 text-base">
+                          <UploadCloud className="h-4 w-4 text-primary" />
+                          {copy.archive}
+                        </CardTitle>
+                      </CardHeader>
+                      <CardContent className="space-y-4">
+                        <div className="space-y-4">
+                          <p className="text-sm text-muted-foreground">{copy.archiveHelp} {copy.uploadResume}</p>
+
+                          {selectedVersion.sample_count > 0 && (
+                            <div className="flex items-center justify-between rounded-xl border border-primary/20 bg-primary/5 p-4">
+                              <div className="space-y-0.5">
+                                <span className="font-semibold text-sm text-foreground">
+                                  {selectedVersion.sample_count.toLocaleString()} {copy.samples} uploaded
+                                </span>
+                                <p className="text-xs text-muted-foreground">This version already contains extracted sign landmarks and samples.</p>
+                              </div>
+                              <Button size="sm" onClick={() => setStage("list")} className="cursor-pointer">
+                                {copy.proceedToValidation || "Proceed to Validation"} →
+                              </Button>
+                            </div>
+                          )}
+
+                          <label className="flex min-h-40 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed bg-muted/20 hover:bg-muted/30 p-6 text-center transition-colors">
+                            <UploadCloud className="mb-2 h-8 w-8 text-primary" />
+                            <span className="font-semibold text-sm">{copy.archive}</span>
+                            <span className="text-xs text-muted-foreground mt-1">Select a .zip archive containing labeled sign gesture folders</span>
+                            <input
+                              type="file"
+                              accept=".zip,application/zip,application/x-zip-compressed"
+                              className="mt-4 max-w-full text-xs"
+                              onChange={(event) => {
+                                const file = event.target.files?.[0];
+                                if (file) void uploadArchive(file);
+                              }}
+                            />
+                          </label>
+
+                          {(saving || processing) && (
+                            <div className="space-y-1.5 rounded-xl border p-3 bg-muted/20">
+                              <div className="flex justify-between text-xs font-medium">
+                                <span>{processing ? copy.processing : copy.uploadProgress}</span>
+                                <span>{uploadPercent}%</span>
+                              </div>
+                              <progress aria-label={copy.uploadProgress} value={uploadPercent} max={100} className="h-2 w-full accent-primary rounded-full overflow-hidden" />
+                            </div>
+                          )}
+
+                          <div className="flex items-center justify-between pt-2">
+                            <Button variant="outline" size="sm" onClick={() => setStage("source")} className="cursor-pointer text-xs">
+                              ← {copy.backToSource || "Back to Source Rights"}
+                            </Button>
+                            {selectedVersion.sample_count > 0 && (
+                              <Button size="sm" onClick={() => setStage("list")} className="cursor-pointer text-xs">
+                                {copy.proceedToValidation || "Proceed to Validation"} →
+                              </Button>
+                            )}
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  )}
+
+                  {/* ── STAGE 4: Validation & Review ── */}
+                  {selectedVersion && stage === "list" && (
+                    <Card className="rounded-2xl shadow-xs">
+                      <CardHeader className="flex flex-row items-center justify-between space-y-0">
+                        <CardTitle className="flex items-center gap-2 text-base">
+                          <ShieldCheck className="h-4 w-4 text-primary" />
+                          {copy.validation}
+                        </CardTitle>
+                        <Badge variant="outline">{selectedVersion.validation_status}</Badge>
+                      </CardHeader>
+                      <CardContent className="space-y-4">
+                        <div className="flex flex-wrap items-center gap-3 text-sm">
+                          <span>{selectedVersion.sample_count.toLocaleString()} {copy.samples}</span>
+                          <span>·</span>
+                          <span>{selectedVersion.source_count} {copy.sourceCount}</span>
+                          <span>·</span>
+                          <span>{copy.publication}: {statusLabel(selectedVersion.publication_status, copy)}</span>
+                        </div>
+
+                        {selectedVersion.state === "draft" && (
+                          <div className="flex flex-wrap gap-2 pt-1">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setStage(sourceId ? "upload" : "source")}
+                              className="cursor-pointer text-xs"
+                            >
+                              {sourceId ? copy.continueUpload : copy.addSource}
+                            </Button>
+                            {selectedVersion.source_count > 0 && selectedVersion.sample_count > 0 && (
+                              <Button
+                                size="sm"
+                                disabled={saving}
+                                onClick={async () => {
+                                  if (!token) return;
+                                  setSaving(true);
+                                  const result = await run(() => validateDatasetVersion(apiUrl, selectedVersion.id, token));
+                                  const detail = await run(() => getDatasetVersion(apiUrl, selectedVersion.id, token));
+                                  if (detail) setSelectedVersion(detail);
+                                  if (result) setNotice(result.ready ? copy.ready : copy.blocked);
+                                  setSaving(false);
+                                }}
+                                className="cursor-pointer text-xs"
+                              >
+                                {saving ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
+                                {copy.validate}
+                              </Button>
+                            )}
+                          </div>
+                        )}
+
+                        {selectedVersion.findings.length > 0 && (
+                          <div className="space-y-3 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3">
+                            <h3 className="font-semibold text-sm">{copy.findings}</h3>
+                            {selectedVersion.findings.map((finding) => (
+                              <div key={finding.id} className="rounded-lg border bg-background/70 p-3">
+                                <p className="text-sm">
+                                  {finding.description} <span className="text-muted-foreground">({finding.finding_code})</span>
+                                </p>
+                                {selectedVersion.state === "draft" && (
+                                  <div className="mt-2 flex flex-col gap-2 sm:flex-row">
+                                    <Input
+                                      value={resolutionNote}
+                                      onChange={(event) => setResolutionNote(event.target.value)}
+                                      placeholder={copy.resolutionPlaceholder}
+                                      maxLength={4000}
+                                      className="text-xs"
+                                    />
+                                    <Button
+                                      size="sm"
+                                      variant="outline"
+                                      disabled={saving || !resolutionNote.trim()}
+                                      onClick={() => void resolveFinding(finding.id)}
+                                      className="text-xs cursor-pointer"
+                                    >
+                                      {copy.resolving}
+                                    </Button>
+                                  </div>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+
+                        {selectedVersion.peer_review_feedback && (
+                          <div className="rounded-xl border p-4 space-y-2">
+                            <div className="flex items-center justify-between">
+                              <h3 className="font-semibold text-sm">{copy.reviewComplete}</h3>
+                              <Badge variant="outline">{selectedVersion.peer_review_feedback.recommendation}</Badge>
+                            </div>
+                            <p className="text-sm text-muted-foreground">{selectedVersion.peer_review_feedback.feedback}</p>
+                            <p className="text-xs text-muted-foreground">{copy.anonymous}</p>
+                          </div>
+                        )}
+
+                        {selectedVersion.peer_review_status === "pending" && (
+                          <p className="rounded-xl bg-primary/5 p-3 text-sm">{copy.reviewPending}</p>
+                        )}
+
+                        {selectedVersion.state === "review_pending" && selectedVersion.validation_status === "ready" && selectedVersion.peer_review_status !== "pending" && (
+                          <div className="space-y-3 rounded-xl border p-4">
+                            <label className="flex items-center gap-2 text-sm cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={confirmRights}
+                                onChange={(event) => setConfirmRights(event.target.checked)}
+                                className="rounded"
+                              />
+                              <span>{copy.confirmRights}</span>
+                            </label>
+                            <label className="flex items-center gap-2 text-sm cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={publishPublicly}
+                                onChange={(event) => setPublishPublicly(event.target.checked)}
+                                className="rounded"
+                              />
+                              <span>{copy.publishOptIn}</span>
+                            </label>
+                            <Button disabled={!confirmRights || saving} onClick={() => void submitForReview()} className="cursor-pointer">
+                              {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                              {copy.submitReview}
+                            </Button>
+                          </div>
+                        )}
+
+                        {selectedVersion.publication_status === "published" && (
+                          <Button
+                            variant="destructive"
+                            size="sm"
+                            disabled={saving}
+                            onClick={async () => {
+                              if (!token) return;
+                              const result = await run(() => import("@/lib/datasets").then(({ withdrawDataset }) => withdrawDataset(apiUrl, selectedVersion.id, token)));
+                              if (result) {
+                                setNotice(result.message);
+                                await openVersion(selectedVersion.id);
+                              }
+                            }}
+                            className="cursor-pointer"
+                          >
+                            {copy.withdraw}
+                          </Button>
+                        )}
+
+                        <div className="pt-2 border-t flex justify-start">
+                          <Button variant="outline" size="sm" onClick={() => setStage("upload")} className="cursor-pointer text-xs">
+                            ← {copy.backToUpload || "Back to ZIP Upload"}
+                          </Button>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  )}
+                </>
+              )}
+            </div>
           </div>
-
-          {selectedCollection && (
-            <Card className="rounded-2xl">
-              <CardHeader><CardTitle className="text-base">{selectedCollection.title}</CardTitle></CardHeader>
-              <CardContent className="space-y-3">
-                {versions.length === 0 && !loading && <p className="text-sm text-muted-foreground">{copy.noVersions}</p>}
-                {versions.map((version) => (
-                  <button key={version.id} type="button" onClick={() => void openVersion(version.id)} className="flex w-full flex-wrap items-center justify-between gap-3 rounded-xl border p-3 text-left hover:bg-muted/50">
-                    <span className="font-mono text-xs">{version.id.slice(0, 8)}</span>
-                    <span className="flex flex-wrap gap-2"><Badge variant="outline">{statusLabel(version.state, copy)}</Badge><Badge variant="outline">{statusLabel(version.validation_status, copy)}</Badge><Badge variant="outline">{statusLabel(version.review_status, copy)}</Badge></span>
-                  </button>
-                ))}
-                <Button variant="outline" onClick={async () => { if (!token) return; const version = await run(() => createVersion(apiUrl, selectedCollection.id, token)); if (version) { await loadVersions(selectedCollection); await openVersion(version.id); setStage("source"); } }}>{copy.createVersion}</Button>
-              </CardContent>
-            </Card>
-          )}
-
-          {selectedVersion && stage !== "list" && (
-            <Card className="rounded-2xl">
-              <CardHeader><CardTitle className="flex items-center gap-2 text-base"><FileCheck2 className="h-4 w-4 text-primary" />{stage === "source" ? copy.sourceStep : copy.archive}</CardTitle></CardHeader>
-              <CardContent>
-                {stage === "source" ? (
-                  <form onSubmit={(event) => void saveSource(event)} className="grid gap-3 md:grid-cols-2">
-                    <p className="text-sm text-muted-foreground md:col-span-2">{copy.sourceEvidenceHelp}</p>
-                    <label className="text-sm font-medium">{copy.sourceTitle}<Input required maxLength={255} value={sourceTitle} onChange={(event) => setSourceTitle(event.target.value)} placeholder={copy.sourceTitle} className="mt-1 font-normal" /></label>
-                    <label className="text-sm font-medium">{copy.sourceLicense}<Input required maxLength={255} value={license} onChange={(event) => setLicense(event.target.value)} placeholder={copy.sourceLicense} className="mt-1 font-normal" /></label>
-                    <label className="text-sm font-medium">{copy.allowedUse}<textarea required maxLength={4000} value={allowedUse} onChange={(event) => setAllowedUse(event.target.value)} placeholder={copy.allowedUse} rows={3} className="mt-1 block w-full rounded-xl border bg-background p-3 text-sm font-normal" /></label>
-                    <label className="text-sm font-medium">{copy.consentScope}<textarea required maxLength={4000} value={consentScope} onChange={(event) => setConsentScope(event.target.value)} placeholder={copy.consentScope} rows={3} className="mt-1 block w-full rounded-xl border bg-background p-3 text-sm font-normal" /></label>
-                    <label className="text-sm">{copy.consentStatus}<select value={consentStatus} onChange={(event) => setConsentStatus(event.target.value as "granted" | "not_applicable")} className="mt-1 block h-10 w-full rounded-xl border bg-background px-3"><option value="granted">{copy.granted}</option><option value="not_applicable">{copy.notApplicable}</option></select></label>
-                    <label className="text-sm">{copy.permissionEvidence}<input required type="file" onChange={(event: ChangeEvent<HTMLInputElement>) => setPermissionFile(event.target.files?.[0] || null)} className="mt-1 block w-full text-xs" /></label>
-                    <label className="text-sm">{copy.consentEvidence}<input required type="file" onChange={(event: ChangeEvent<HTMLInputElement>) => setConsentFile(event.target.files?.[0] || null)} className="mt-1 block w-full text-xs" /></label>
-                    <div className="flex items-end"><Button type="submit" disabled={saving || !permissionFile || !consentFile}>{saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}{copy.saveSource}</Button></div>
-                  </form>
-                ) : (
-                  <div className="space-y-4">
-                    <p className="text-sm text-muted-foreground">{copy.archiveHelp} {copy.uploadResume}</p>
-                    <label className="flex min-h-36 cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed bg-muted/30 p-5 text-center">
-                      <UploadCloud className="mb-2 h-7 w-7 text-primary" />
-                      <span className="font-medium">{copy.archive}</span>
-                      <input type="file" accept=".zip,application/zip,application/x-zip-compressed" className="mt-3 max-w-full text-xs" onChange={(event) => { const file = event.target.files?.[0]; if (file) void uploadArchive(file); }} />
-                    </label>
-                    {(saving || processing) && <div><div className="mb-1 flex justify-between text-xs"><span>{processing ? copy.processing : copy.uploadProgress}</span><span>{uploadPercent}%</span></div><progress aria-label={copy.uploadProgress} value={uploadPercent} max={100} className="h-2 w-full accent-primary" /></div>}
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          )}
-
-          {selectedVersion && (
-            <Card className="rounded-2xl">
-              <CardHeader className="flex flex-row items-center justify-between space-y-0">
-                <CardTitle className="flex items-center gap-2 text-base"><ShieldCheck className="h-4 w-4 text-primary" />{copy.validation}</CardTitle>
-                <Badge variant="outline">{selectedVersion.validation_status}</Badge>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="flex flex-wrap items-center gap-3 text-sm"><span>{selectedVersion.sample_count.toLocaleString()} {copy.samples}</span><span>{selectedVersion.source_count} {copy.sourceCount}</span><span>{copy.publication}: {statusLabel(selectedVersion.publication_status, copy)}</span></div>
-                {selectedVersion.state === "draft" && stage === "list" && <Button variant="outline" onClick={() => setStage(sourceId ? "upload" : "source")}>{sourceId ? copy.continueUpload : copy.addSource}</Button>}
-                {selectedVersion.findings.length > 0 && <div className="space-y-3 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3"><h3 className="font-semibold">{copy.findings}</h3>{selectedVersion.findings.map((finding) => <div key={finding.id} className="rounded-lg border bg-background/70 p-3"><p className="text-sm">{finding.description} <span className="text-muted-foreground">({finding.finding_code})</span></p>{selectedVersion.state === "draft" && <div className="mt-2 flex flex-col gap-2 sm:flex-row"><Input value={resolutionNote} onChange={(event) => setResolutionNote(event.target.value)} placeholder={copy.resolutionPlaceholder} maxLength={4000} /><Button size="sm" variant="outline" disabled={saving || !resolutionNote.trim()} onClick={() => void resolveFinding(finding.id)}>{copy.resolving}</Button></div>}</div>)}</div>}
-                {selectedVersion.state === "draft" && selectedVersion.source_count > 0 && selectedVersion.sample_count > 0 && <Button variant="outline" disabled={saving} onClick={async () => { if (!token) return; setSaving(true); const result = await run(() => validateDatasetVersion(apiUrl, selectedVersion.id, token)); const detail = await run(() => getDatasetVersion(apiUrl, selectedVersion.id, token)); if (detail) setSelectedVersion(detail); if (result) setNotice(result.ready ? copy.ready : copy.blocked); setSaving(false); }}>{copy.validate}</Button>}
-                {selectedVersion.peer_review_feedback && <div className="rounded-xl border p-4"><div className="flex items-center justify-between"><h3 className="font-semibold">{copy.reviewComplete}</h3><Badge variant="outline">{selectedVersion.peer_review_feedback.recommendation}</Badge></div><p className="mt-2 text-sm">{selectedVersion.peer_review_feedback.feedback}</p><p className="mt-2 text-xs text-muted-foreground">{copy.anonymous}</p></div>}
-                {selectedVersion.peer_review_status === "pending" && <p className="rounded-xl bg-primary/5 p-3 text-sm">{copy.reviewPending}</p>}
-                {selectedVersion.state === "review_pending" && selectedVersion.validation_status === "ready" && selectedVersion.peer_review_status !== "pending" && (
-                  <div className="space-y-3 rounded-xl border p-4">
-                    <label className="flex gap-2 text-sm"><input type="checkbox" checked={confirmRights} onChange={(event) => setConfirmRights(event.target.checked)} />{copy.confirmRights}</label>
-                    <label className="flex gap-2 text-sm"><input type="checkbox" checked={publishPublicly} onChange={(event) => setPublishPublicly(event.target.checked)} />{copy.publishOptIn}</label>
-                    <Button disabled={!confirmRights || saving} onClick={() => void submitForReview()}>{copy.submitReview}</Button>
-                  </div>
-                )}
-                {selectedVersion.publication_status === "published" && <Button variant="destructive" disabled={saving} onClick={async () => { if (!token) return; const result = await run(() => import("@/lib/datasets").then(({ withdrawDataset }) => withdrawDataset(apiUrl, selectedVersion.id, token))); if (result) { setNotice(result.message); await openVersion(selectedVersion.id); } }}>{copy.withdraw}</Button>}
-              </CardContent>
-            </Card>
-          )}
         </>
       )}
 
+      {/* Peer Review View */}
       {view === "reviews" && (
         <div className="grid gap-5 lg:grid-cols-[minmax(260px,0.7fr)_minmax(0,1.3fr)]">
           <Card className="rounded-2xl">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0"><CardTitle className="text-base">{copy.reviewQueue}</CardTitle><Button variant="ghost" size="sm" onClick={() => void loadAssignments()}><RefreshCw className="h-4 w-4" /></Button></CardHeader>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0">
+              <CardTitle className="text-base">{copy.reviewQueue}</CardTitle>
+              <Button variant="ghost" size="sm" onClick={() => void loadAssignments()}>
+                <RefreshCw className="h-4 w-4" />
+              </Button>
+            </CardHeader>
             <CardContent className="space-y-2">
-              {assignments.length === 0 && !loading && <p className="py-5 text-sm text-muted-foreground">{copy.noReviews}</p>}
-              {assignments.map((assignment) => <div key={assignment.id} className="rounded-xl border p-3"><p className="font-medium">{assignment.title}</p><p className="mt-1 text-xs text-muted-foreground">{assignment.sample_count} {copy.samples} · {assignment.label_count} {copy.labelCount}</p><Button size="sm" className="mt-3" disabled={saving} onClick={() => void loadReview(assignment.id, true)}>{copy.claim}</Button></div>)}
+              {assignments.length === 0 && !loading && (
+                <p className="py-5 text-sm text-muted-foreground">{copy.noReviews}</p>
+              )}
+              {assignments.map((assignment) => (
+                <div key={assignment.id} className="rounded-xl border p-3">
+                  <p className="font-medium">{assignment.title}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {assignment.sample_count} {copy.samples} · {assignment.label_count} {copy.labelCount}
+                  </p>
+                  <Button size="sm" className="mt-3 cursor-pointer" disabled={saving} onClick={() => void loadReview(assignment.id, true)}>
+                    {copy.claim}
+                  </Button>
+                </div>
+              ))}
             </CardContent>
           </Card>
           <Card className="rounded-2xl">
-            <CardHeader><CardTitle className="text-base">{copy.reviewMaterials}</CardTitle></CardHeader>
+            <CardHeader>
+              <CardTitle className="text-base">{copy.reviewMaterials}</CardTitle>
+            </CardHeader>
             <CardContent>
-              {!materials ? <p className="text-sm text-muted-foreground">{copy.anonymous}</p> : (
+              {!materials ? (
+                <p className="text-sm text-muted-foreground">{copy.anonymous}</p>
+              ) : (
                 <div className="space-y-4">
                   <p className="rounded-xl bg-muted p-3 text-sm">{materials.message}</p>
                   <div className="grid gap-3 sm:grid-cols-2">
-                    {materials.samples.map((sample, index) => <div key={sample.preview_url} className="overflow-hidden rounded-xl border">
-                      {sample.content_type?.startsWith("image/") ? <img src={sample.preview_url} alt={sample.label} className="aspect-video w-full bg-muted object-contain" onError={() => setNotice(copy.expiredPreview)} /> : sample.content_type?.startsWith("video/") ? <video src={sample.preview_url} controls preload="metadata" className="aspect-video w-full bg-black" onError={() => setNotice(copy.expiredPreview)} /> : <a href={sample.preview_url} target="_blank" rel="noreferrer" className="flex aspect-video items-center justify-center bg-muted text-sm text-primary">{copy.preview}</a>}
-                      <div className="p-3 text-sm"><span className="font-medium">{sample.label}</span><span className="ml-2 text-xs text-muted-foreground">{sample.content_type} · {Math.round(sample.size_bytes / 1024)} {copy.kilobytes}</span></div>
-                    </div>)}
+                    {materials.samples.map((sample) => (
+                      <div key={sample.preview_url} className="overflow-hidden rounded-xl border">
+                        {sample.content_type?.startsWith("image/") ? (
+                          <img src={sample.preview_url} alt={sample.label} className="aspect-video w-full bg-muted object-contain" onError={() => setNotice(copy.expiredPreview)} />
+                        ) : sample.content_type?.startsWith("video/") ? (
+                          <video src={sample.preview_url} controls preload="metadata" className="aspect-video w-full bg-black" onError={() => setNotice(copy.expiredPreview)} />
+                        ) : (
+                          <a href={sample.preview_url} target="_blank" rel="noreferrer" className="flex aspect-video items-center justify-center bg-muted text-sm text-primary">
+                            {copy.preview}
+                          </a>
+                        )}
+                        <div className="p-3 text-sm">
+                          <span className="font-medium">{sample.label}</span>
+                          <span className="ml-2 text-xs text-muted-foreground">
+                            {sample.content_type} · {Math.round(sample.size_bytes / 1024)} {copy.kilobytes}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
                   </div>
-                  <div className="flex items-center justify-between gap-3"><Button variant="outline" disabled={materials.page <= 1} onClick={() => void changeReviewPage(materials.page - 1)}>←</Button><span className="text-xs text-muted-foreground">{materials.page} {copy.of} {Math.max(1, Math.ceil(materials.total / materials.limit))}</span><Button variant="outline" disabled={materials.page * materials.limit >= materials.total} onClick={() => void changeReviewPage(materials.page + 1)}>→</Button></div>
-                  <div className="space-y-2 rounded-xl border p-4"><h3 className="font-semibold">{copy.allowedUse}</h3>{materials.sources.map((source, index) => <p key={index} className="text-sm"><strong>{source.license}</strong> — {source.allowed_use}</p>)}</div>
+                  <div className="flex items-center justify-between gap-3">
+                    <Button variant="outline" disabled={materials.page <= 1} onClick={() => void changeReviewPage(materials.page - 1)}>
+                      ←
+                    </Button>
+                    <span className="text-xs text-muted-foreground">
+                      {materials.page} {copy.of} {Math.max(1, Math.ceil(materials.total / materials.limit))}
+                    </span>
+                    <Button variant="outline" disabled={materials.page * materials.limit >= materials.total} onClick={() => void changeReviewPage(materials.page + 1)}>
+                      →
+                    </Button>
+                  </div>
+                  <div className="space-y-2 rounded-xl border p-4">
+                    <h3 className="font-semibold">{copy.allowedUse}</h3>
+                    {materials.sources.map((source, index) => (
+                      <p key={index} className="text-sm">
+                        <strong>{source.license}</strong> — {source.allowed_use}
+                      </p>
+                    ))}
+                  </div>
                   <form onSubmit={(event) => void sendPeerFeedback(event)} className="space-y-3 rounded-xl border p-4">
-                    <label className="block text-sm font-medium">{copy.recommendation}<select value={recommendation} onChange={(event) => setRecommendation(event.target.value as "approve" | "request_changes" | "reject")} className="mt-1 block h-10 w-full rounded-xl border bg-background px-3"><option value="approve">{copy.approveRecommendation}</option><option value="request_changes">{copy.requestChanges}</option><option value="reject">{copy.rejectRecommendation}</option></select></label>
-                    <label className="block text-sm font-medium">{copy.feedback}<textarea required minLength={10} maxLength={4000} rows={4} value={feedback} onChange={(event) => setFeedback(event.target.value)} className="mt-1 w-full rounded-xl border bg-background p-3" /></label>
-                    <Button type="submit" disabled={saving || feedback.trim().length < 10}>{saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}{copy.submitFeedback}</Button>
+                    <label className="block text-sm font-medium">
+                      {copy.recommendation}
+                      <select
+                        value={recommendation}
+                        onChange={(event) => setRecommendation(event.target.value as "approve" | "request_changes" | "reject")}
+                        className="mt-1 block h-10 w-full rounded-xl border bg-background px-3"
+                      >
+                        <option value="approve">{copy.approveRecommendation}</option>
+                        <option value="request_changes">{copy.requestChanges}</option>
+                        <option value="reject">{copy.rejectRecommendation}</option>
+                      </select>
+                    </label>
+                    <label className="block text-sm font-medium">
+                      {copy.feedback}
+                      <textarea
+                        required
+                        minLength={10}
+                        maxLength={4000}
+                        rows={4}
+                        value={feedback}
+                        onChange={(event) => setFeedback(event.target.value)}
+                        className="mt-1 w-full rounded-xl border bg-background p-3"
+                      />
+                    </label>
+                    <Button type="submit" disabled={saving || feedback.trim().length < 10} className="cursor-pointer">
+                      {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                      {copy.submitFeedback}
+                    </Button>
                   </form>
                 </div>
               )}
@@ -604,10 +1345,42 @@ export function DatasetResearchWorkspace({
         </div>
       )}
 
+      {/* Access Requests granted to current researcher */}
       {view === "mine" && myRequests.length > 0 && (
-        <Card className="rounded-2xl"><CardHeader><CardTitle className="text-base">{copy.myRequests}</CardTitle></CardHeader><CardContent className="grid gap-3 md:grid-cols-2">
-          {myRequests.map((request) => <div key={request.id} className="rounded-xl border p-3"><div className="flex items-center justify-between"><p className="font-medium">{request.dataset_title}</p><Badge variant="outline">{statusLabel(request.status, copy)}</Badge></div><p className="mt-2 text-sm text-muted-foreground">{request.decision_reason || request.request_reason}</p>{request.status === "approved" && <div className="mt-3"><Button size="sm" variant="outline" onClick={() => void loadDownloads(request.dataset_version_id)}>{copy.download}</Button>{downloads[request.dataset_version_id]?.map((file) => <a key={file.download_url} href={file.download_url} className="mt-2 block text-sm text-primary underline" target="_blank" rel="noreferrer">{file.filename} · {file.expires_in_seconds / 60} min</a>)}</div>}</div>)}
-        </CardContent></Card>
+        <Card className="rounded-2xl shadow-xs">
+          <CardHeader>
+            <CardTitle className="text-base">{copy.myRequests}</CardTitle>
+          </CardHeader>
+          <CardContent className="grid gap-3 md:grid-cols-2">
+            {myRequests.map((request) => (
+              <div key={request.id} className="rounded-xl border p-3">
+                <div className="flex items-center justify-between">
+                  <p className="font-medium">{request.dataset_title}</p>
+                  <Badge variant="outline">{statusLabel(request.status, copy)}</Badge>
+                </div>
+                <p className="mt-2 text-sm text-muted-foreground">{request.decision_reason || request.request_reason}</p>
+                {request.status === "approved" && (
+                  <div className="mt-3">
+                    <Button size="sm" variant="outline" onClick={() => void loadDownloads(request.dataset_version_id)} className="cursor-pointer">
+                      {copy.download}
+                    </Button>
+                    {downloads[request.dataset_version_id]?.map((file) => (
+                      <a
+                        key={file.download_url}
+                        href={file.download_url}
+                        className="mt-2 block text-sm text-primary underline"
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        {file.filename} · {Math.round(file.expires_in_seconds / 60)} min
+                      </a>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ))}
+          </CardContent>
+        </Card>
       )}
     </section>
   );

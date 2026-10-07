@@ -77,4 +77,19 @@ describe("dataset API helpers", () => {
     expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer owner-token");
     expect(init?.body).toBe(JSON.stringify({ note: "Updated the invalid sample" }));
   });
+
+  it("lists collection versions with the authorization token", async () => {
+    const responseBody = { items: [{ id: "v-1", state: "draft", validation_status: "pending", review_status: "draft" }] };
+    const fetcher = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify(responseBody), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+    const { listVersions } = await import("./datasets");
+    await expect(listVersions("http://localhost:8000", "col-1", "researcher-token", fetcher)).resolves.toEqual(responseBody);
+    const [url, init] = fetcher.mock.calls[0];
+    expect(url).toBe("http://localhost:8000/api/v1/datasets/collections/col-1/versions");
+    expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer researcher-token");
+  });
 });
