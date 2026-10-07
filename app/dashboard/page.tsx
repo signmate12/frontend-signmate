@@ -72,6 +72,7 @@ import {
   SkipForward,
   Repeat,
   Film,
+  Plus,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/app/auth-provider";
@@ -112,6 +113,7 @@ import { DatasetResearchWorkspace } from "@/components/dataset-research-workspac
 import { DatasetAdminReviews } from "@/components/dataset-admin-reviews";
 import { AdminPortalSuite } from "@/components/admin-portal-suite";
 import { RoleCapabilitiesModal } from "@/components/role-capabilities-modal";
+import { AdminUploadSignModal } from "@/components/admin-upload-sign-modal";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -250,6 +252,8 @@ export default function DashboardPage() {
   // In-Dashboard Detection Lab state
   const [labPrediction, setLabPrediction] = useState<Prediction | null>(null);
   const [labStatus, setLabStatus] = useState<string>("Ready");
+  const [cameraHasHand, setCameraHasHand] = useState(false);
+  const [detectionInputTab, setDetectionInputTab] = useState<"camera" | "image" | "video">("camera");
   const [labSentence, setLabSentence] = useState<Prediction[]>([]);
   const [sentenceDisplayMode, setSentenceDisplayMode] = useState<"smoothed" | "raw">("smoothed");
   const [isSavingSentence, setIsSavingSentence] = useState(false);
@@ -292,6 +296,10 @@ export default function DashboardPage() {
   const [videoLoadError, setVideoLoadError] = useState(false);
   const [playlistIndex, setPlaylistIndex] = useState(0);
   const [isPlaylistLooping, setIsPlaylistLooping] = useState(true);
+
+  // Admin Sign Demonstration Clip Upload State
+  const [isUploadClipModalOpen, setIsUploadClipModalOpen] = useState(false);
+  const [uploadClipPrefillText, setUploadClipPrefillText] = useState("");
 
   // Active playlist clip computation
   const activePlaylistItem = useMemo(() => {
@@ -706,7 +714,19 @@ export default function DashboardPage() {
   };
 
   // Detection Lab handlers
+  const handleCameraHandPresence = (hasHand: boolean) => {
+    setCameraHasHand(hasHand);
+    if (!hasHand) {
+      setLabPrediction(null);
+      liveSentenceVotesRef.current.recent = [];
+      liveSentenceVotesRef.current.lastEmittedText = null;
+    }
+  };
+
   const handleLabPrediction = (pred: Prediction) => {
+    if (detectionInputTab === "camera" && !cameraHasHand) {
+      return;
+    }
     if (pred && pred.text) {
       setLabPrediction(pred);
     }
@@ -996,6 +1016,23 @@ export default function DashboardPage() {
         // Non-blocking
       }
     }
+  };
+
+  // Admin Demonstration Clip Upload handlers
+  const openUploadClipModal = (prefilledQuery?: string) => {
+    setUploadClipPrefillText(prefilledQuery || "");
+    setIsUploadClipModalOpen(true);
+  };
+
+  const handleUploadClipSuccess = async (created: SignPhraseOption) => {
+    try {
+      const phrases = await getSignPhrases(apiUrl, fetch, token);
+      setApiSignPhrases(phrases);
+    } catch {
+      // Non-blocking
+    }
+    setTextToSignInput(created.text_kh);
+    void handleRenderTextToSign(created.text_kh);
   };
 
   // Text to Sign handler
@@ -2538,7 +2575,7 @@ export default function DashboardPage() {
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 w-full">
               {/* Left Column (7 cols): Input Area (Camera / Image / Video Tabs) */}
               <div className="lg:col-span-7 space-y-4">
-                <Tabs defaultValue="camera" className="w-full">
+                <Tabs value={detectionInputTab} onValueChange={(v) => setDetectionInputTab(v as "camera" | "image" | "video")} className="w-full">
                   <TabsList className="grid w-full grid-cols-3 h-11 mb-3 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-1">
                     <TabsTrigger value="camera" className="h-full data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:text-emerald-600 dark:data-[state=active]:text-emerald-400 font-semibold text-xs sm:text-sm">
                       <Camera className="mr-2 h-4 w-4" /> {language === "kh" ? "កាមេរ៉ាផ្ទាល់" : "Live Camera"}
@@ -2560,6 +2597,7 @@ export default function DashboardPage() {
                         eventGate={eventGateRef.current}
                         onPrediction={handleLabPrediction}
                         onStatus={setLabStatus}
+                        onHandPresence={handleCameraHandPresence}
                       />
                     </div>
                   </TabsContent>
@@ -2677,14 +2715,14 @@ export default function DashboardPage() {
                       <Badge
                         variant="outline"
                         className={
-                          labPrediction
+                          (detectionInputTab === "camera" ? cameraHasHand && Boolean(labPrediction) : Boolean(labPrediction))
                             ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 text-xs font-semibold"
                             : "bg-slate-100 dark:bg-slate-800 text-slate-500 border-slate-200 dark:border-slate-700 text-xs"
                         }
                       >
-                        {labPrediction
+                        {(detectionInputTab === "camera" ? cameraHasHand && Boolean(labPrediction) : Boolean(labPrediction))
                           ? language === "kh" ? "សកម្ម" : "Active"
-                          : language === "kh" ? "រង់ចាំ" : "Idle"}
+                          : language === "kh" ? (detectionInputTab === "camera" ? "រង់ចាំ (គ្មានដៃ)" : "រង់ចាំ") : (detectionInputTab === "camera" ? "Idle (No hand)" : "Idle")}
                       </Badge>
                     </div>
                   </CardHeader>
@@ -2696,7 +2734,7 @@ export default function DashboardPage() {
                         <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
                           {language === "kh" ? "អត្ថបទដែលបានស្គាល់" : "Predicted Text"}
                         </span>
-                        {labPrediction && (
+                        {(detectionInputTab === "camera" ? cameraHasHand && Boolean(labPrediction) : Boolean(labPrediction)) && labPrediction && (
                           <div className="flex items-center gap-1">
                             {/* Khmer Sound Button */}
                             <Button
@@ -2740,7 +2778,7 @@ export default function DashboardPage() {
                         )}
                       </div>
 
-                      {labPrediction ? (
+                      {(detectionInputTab === "camera" ? cameraHasHand && Boolean(labPrediction) : Boolean(labPrediction)) && labPrediction ? (
                         <div className="rounded-2xl p-5 min-h-[130px] flex flex-col items-center justify-center border border-emerald-500/20 bg-emerald-50/40 dark:bg-emerald-950/10 relative overflow-hidden">
                           {labPrediction.category && (
                             <div className="absolute top-2.5 right-2.5">
@@ -2764,16 +2802,18 @@ export default function DashboardPage() {
                         </div>
                       ) : (
                         <div className="rounded-2xl p-6 min-h-[130px] flex flex-col items-center justify-center border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/20 text-slate-400 text-center">
-                          <Loader2 className="h-6 w-6 mb-2 animate-pulse opacity-40 text-emerald-500" />
+                          <Hand className="h-6 w-6 mb-2 opacity-40 text-slate-400" />
                           <p className="text-xs font-medium">
-                            {language === "kh" ? "កំពុងរង់ចាំកាយវិការដៃ..." : "Waiting for sign input..."}
+                            {detectionInputTab === "camera"
+                              ? (language === "kh" ? "មិនបានរកឃើញដៃ — សូមបង្ហាញដៃនៅមុខកាមេរ៉ា" : "No hand detected — show hands to camera")
+                              : (language === "kh" ? "កំពុងរង់ចាំកាយវិការដៃ..." : "Waiting for sign input...")}
                           </p>
                         </div>
                       )}
                     </div>
 
                     {/* Confidence Metric & Model */}
-                    {labPrediction && (
+                    {(detectionInputTab === "camera" ? cameraHasHand && Boolean(labPrediction) : Boolean(labPrediction)) && labPrediction && (
                       <div className="space-y-2 bg-slate-50 dark:bg-slate-900/60 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800">
                         <div className="flex justify-between text-xs">
                           <span className="text-slate-500 font-medium">{language === "kh" ? "ភាពជឿជាក់" : "Confidence"}</span>
@@ -2806,7 +2846,13 @@ export default function DashboardPage() {
                               {labSentence.length} {language === "kh" ? "កាយវិការ" : "signs"}
                             </Badge>
                           )}
+                          {detectionInputTab === "camera" && !cameraHasHand && labSentence.length > 0 && (
+                            <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-amber-500/30 text-amber-600 dark:text-amber-400 font-medium">
+                              {language === "kh" ? "គ្មានដៃក្នុងកាមេរ៉ា" : "No Hand in Frame"}
+                            </Badge>
+                          )}
                         </div>
+
 
                         {/* Top controls: Mode Switcher & Quick Actions */}
                         {labSentence.length > 0 && (
@@ -3252,14 +3298,27 @@ export default function DashboardPage() {
                     : "Translate typed Khmer or English text into verified Cambodian Sign Language (KSL) video demonstrations"}
                 </p>
               </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setActiveNavTab("dashboard")}
-                className="rounded-xl text-xs border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 self-start sm:self-auto cursor-pointer"
-              >
-                ← {language === "kh" ? "ត្រឡប់ទៅទិដ្ឋភាពទូទៅ" : "Back to Overview"}
-              </Button>
+              <div className="flex items-center gap-2 flex-wrap self-start sm:self-auto">
+                {(roles.includes("admin") || roles.includes("researcher")) && (
+                  <Button
+                    variant="default"
+                    size="sm"
+                    onClick={() => openUploadClipModal()}
+                    className="rounded-xl text-xs bg-indigo-600 hover:bg-indigo-500 text-white font-semibold cursor-pointer shadow-sm gap-1.5 h-8"
+                  >
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>{language === "kh" ? "ផ្ទុកឡើងវីដេអូកាយវិការ" : "Upload Sign Clip"}</span>
+                  </Button>
+                )}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setActiveNavTab("dashboard")}
+                  className="rounded-xl text-xs border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 h-8 cursor-pointer"
+                >
+                  ← {language === "kh" ? "ត្រឡប់ទៅទិដ្ឋភាពទូទៅ" : "Back to Overview"}
+                </Button>
+              </div>
             </div>
 
             {/* Main Interactive Translation Panel */}
@@ -3688,18 +3747,34 @@ export default function DashboardPage() {
                             ))}
                           </div>
                         )}
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => {
-                            if (apiSignPhrases.length > 0) {
-                              void handleRenderTextToSign(language === "kh" ? apiSignPhrases[0].text_kh : apiSignPhrases[0].text_en);
-                            }
-                          }}
-                          className="rounded-xl text-xs border-slate-200 dark:border-slate-800 cursor-pointer"
-                        >
-                          {language === "kh" ? "បង្ហាញពាក្យគំរូដំបូង" : "Show first available sign"}
-                        </Button>
+                        <div className="flex items-center justify-center gap-2 pt-1 flex-wrap">
+                          {(roles.includes("admin") || roles.includes("researcher")) && (
+                            <Button
+                              size="sm"
+                              onClick={() => openUploadClipModal(textToSignInput)}
+                              className="rounded-xl text-xs bg-indigo-600 hover:bg-indigo-500 text-white cursor-pointer gap-1.5 font-semibold h-8"
+                            >
+                              <Upload className="w-3.5 h-3.5" />
+                              <span>
+                                {language === "kh"
+                                  ? `ផ្ទុកឡើងវីដេអូសម្រាប់ "${textToSignInput}"`
+                                  : `Upload Demonstration Clip for "${textToSignInput}"`}
+                              </span>
+                            </Button>
+                          )}
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              if (apiSignPhrases.length > 0) {
+                                void handleRenderTextToSign(language === "kh" ? apiSignPhrases[0].text_kh : apiSignPhrases[0].text_en);
+                              }
+                            }}
+                            className="rounded-xl text-xs h-8 border-slate-200 dark:border-slate-800 cursor-pointer"
+                          >
+                            {language === "kh" ? "បង្ហាញពាក្យគំរូដំបូង" : "Show first available sign"}
+                          </Button>
+                        </div>
                       </div>
                     ) : (
                       <div className="py-16 px-4 text-center space-y-3">
@@ -3733,15 +3808,28 @@ export default function DashboardPage() {
                     {apiSignPhrases.length} {language === "kh" ? "កាយវិការ" : "Signs"}
                   </Badge>
                 </div>
-                {/* Search in catalog */}
-                <div className="relative w-full sm:w-64">
-                  <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                  <Input
-                    value={textToSignFilter}
-                    onChange={(e) => setTextToSignFilter(e.target.value)}
-                    placeholder={language === "kh" ? "ស្វែងរកក្នុងកម្រង..." : "Filter catalog..."}
-                    className="h-8 pl-8 pr-3 text-xs rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-[#080c18]"
-                  />
+                <div className="flex items-center gap-2 w-full sm:w-auto">
+                  {(roles.includes("admin") || roles.includes("researcher")) && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => openUploadClipModal()}
+                      className="rounded-xl text-xs h-8 border-indigo-500/30 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/10 cursor-pointer gap-1"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>{language === "kh" ? "បន្ថែមវីដេអូថ្មី" : "Add Clip"}</span>
+                    </Button>
+                  )}
+                  {/* Search in catalog */}
+                  <div className="relative w-full sm:w-64">
+                    <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <Input
+                      value={textToSignFilter}
+                      onChange={(e) => setTextToSignFilter(e.target.value)}
+                      placeholder={language === "kh" ? "ស្វែងរកក្នុងកម្រង..." : "Filter catalog..."}
+                      className="h-8 pl-8 pr-3 text-xs rounded-xl border-slate-200 dark:border-slate-800 bg-white dark:bg-[#080c18]"
+                    />
+                  </div>
                 </div>
               </div>
 
@@ -4761,6 +4849,16 @@ export default function DashboardPage() {
         onNavigateTab={(tab) => {
           setActiveNavTab(tab);
         }}
+      />
+
+      {/* Admin Sign Demonstration Clip Upload Modal */}
+      <AdminUploadSignModal
+        isOpen={isUploadClipModalOpen}
+        onClose={() => setIsUploadClipModalOpen(false)}
+        apiUrl={apiUrl}
+        token={token || ""}
+        prefilledText={uploadClipPrefillText}
+        onSuccess={handleUploadClipSuccess}
       />
 
       {/* Account Suspended / Disabled Blocking Screen */}

@@ -17,6 +17,7 @@ import {
   toggleUserResearcherRole,
   toggleUserAccountStatus,
   sendUserEmailAction,
+  uploadSignPhraseClip,
 } from "./api";
 
 describe("api helpers", () => {
@@ -475,6 +476,50 @@ describe("api helpers", () => {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({ actions: ["VERIFY_EMAIL"] }),
+      }),
+    );
+  });
+
+  it("uploadSignPhraseClip posts multipart form data to admin signs endpoint", async () => {
+    const fakeVideo = new Blob([new Uint8Array([1, 2, 3])], { type: "video/mp4" });
+    const fetcher = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          phrase_id: "good_morning",
+          text_en: "Good morning",
+          text_kh: "អរុណសួស្តី",
+          clip_url: "/api/v1/signs/clips/good_morning",
+        }),
+        { status: 201, headers: { "content-type": "application/json" } },
+      ),
+    );
+
+    const result = await uploadSignPhraseClip(
+      "http://localhost:8000",
+      {
+        file: fakeVideo,
+        fileName: "good_morning.mp4",
+        phrase_id: "good_morning",
+        text_en: "Good morning",
+        text_kh: "អរុណសួស្តី",
+      },
+      fetcher,
+      "admin-token",
+    );
+
+    expect(result).toEqual({
+      phrase_id: "good_morning",
+      text_en: "Good morning",
+      text_kh: "អរុណសួស្តី",
+      clip_url: "/api/v1/signs/clips/good_morning",
+    });
+
+    expect(fetcher).toHaveBeenCalledWith(
+      "http://localhost:8000/api/v1/admin/signs/clips",
+      expect.objectContaining({
+        method: "POST",
+        headers: { Authorization: "Bearer admin-token" },
+        body: expect.any(FormData),
       }),
     );
   });

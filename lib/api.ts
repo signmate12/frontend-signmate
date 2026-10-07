@@ -305,6 +305,44 @@ export function getSignClipUrl(baseUrl: string, phraseId: string): string {
   return `${baseUrl.replace(/\/$/, "")}/api/v1/signs/clips/${encodeURIComponent(phraseId)}`;
 }
 
+export async function uploadSignPhraseClip(
+  baseUrl: string,
+  data: {
+    file: File | Blob;
+    fileName?: string;
+    phrase_id: string;
+    text_en: string;
+    text_kh: string;
+  },
+  fetcher: Fetcher = fetch,
+  accessToken?: string,
+): Promise<SignPhraseOption> {
+  const formData = new FormData();
+  formData.append(
+    "file",
+    data.file,
+    data.fileName || (data.file instanceof File ? data.file.name : `${data.phrase_id}.mp4`),
+  );
+  formData.append("phrase_id", data.phrase_id.trim().toLowerCase());
+  formData.append("text_en", data.text_en.trim());
+  formData.append("text_kh", data.text_kh.trim());
+
+  const headers: HeadersInit = {};
+  if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+
+  const response = await fetcher(`${baseUrl.replace(/\/$/, "")}/api/v1/admin/signs/clips`, {
+    method: "POST",
+    headers,
+    body: formData,
+  });
+
+  const payload = (await response.json()) as SignPhraseOption & { detail?: string };
+  if (!response.ok) {
+    throw new Error(payload.detail || "Failed to upload sign demonstration clip");
+  }
+  return payload;
+}
+
 export type HistoryEntry = {
   id: string;
   kind: "sign_result" | "sentence";

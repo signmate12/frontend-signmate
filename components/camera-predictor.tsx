@@ -17,6 +17,7 @@ type Props = {
   eventGate: PredictionEventGate;
   onPrediction: (prediction: Prediction) => void;
   onStatus: (status: string) => void;
+  onHandPresence?: (hasHand: boolean) => void;
 };
 
 const MODEL_URL =
@@ -31,6 +32,7 @@ export function CameraPredictor({
   eventGate,
   onPrediction,
   onStatus,
+  onHandPresence,
 }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -42,6 +44,8 @@ export function CameraPredictor({
   const rulesRef = useRef<RecognitionRules | null>(null);
   const lastVideoTimeRef = useRef<number>(-1);
   const lastTimestampRef = useRef<number>(0);
+  const lastHandSeenMsRef = useRef<number>(0);
+  const handPresenceEmittedRef = useRef<boolean>(false);
 
   const [running, setRunning] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -66,6 +70,9 @@ export function CameraPredictor({
     rulesRef.current = null;
     lastVideoTimeRef.current = -1;
     lastTimestampRef.current = 0;
+    lastHandSeenMsRef.current = 0;
+    handPresenceEmittedRef.current = false;
+    onHandPresence?.(false);
     setHandsCount(0);
     setRunning(false);
     onStatus(language === "kh" ? "កាមេរ៉ាត្រូវបានបញ្ឈប់។" : "Camera stopped.");
@@ -180,6 +187,9 @@ export function CameraPredictor({
       onStatus(language === "kh" ? "កាមេរ៉ារួចរាល់ — សូមបង្ហាញកាយវិការដៃដើម្បីបកប្រែ។" : "Camera ready — show a hand sign to predict.");
       processFrame();
     } catch (error) {
+      handPresenceEmittedRef.current = false;
+      lastHandSeenMsRef.current = 0;
+      onHandPresence?.(false);
       streamRef.current?.getTracks().forEach((track) => track.stop());
       landmarkerRef.current?.close();
       const msg = error instanceof Error ? error.message : "Unable to start camera";
@@ -215,6 +225,19 @@ export function CameraPredictor({
         }));
 
         setHandsCount(hands.length);
+
+        if (hands.length > 0) {
+          lastHandSeenMsRef.current = nowMs;
+          if (!handPresenceEmittedRef.current) {
+            handPresenceEmittedRef.current = true;
+            onHandPresence?.(true);
+          }
+        } else {
+          if (handPresenceEmittedRef.current && nowMs - lastHandSeenMsRef.current > 350) {
+            handPresenceEmittedRef.current = false;
+            onHandPresence?.(false);
+          }
+        }
 
         // Render landmark points on overlay canvas
         if (canvasRef.current) {
