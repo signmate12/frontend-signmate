@@ -139,6 +139,7 @@ export function AdminPortalSuite({
   const [loadingUsers, setLoadingUsers] = useState(false);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [suspendDuration, setSuspendDuration] = useState("60");
+  const [suspendReason, setSuspendReason] = useState("");
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [selectedUser, setSelectedUser] = useState<AdminUser | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -323,19 +324,20 @@ export function AdminPortalSuite({
     }
   };
 
-  const suspendStatus = async (userId: string, durationSeconds: number | null) => {
+  const suspendStatus = async (userId: string, durationSeconds: number | null, reason?: string | null) => {
     if (!token || actionLoading) return;
     setActionLoading(userId);
     try {
-      await suspendUserAccount(apiUrl, userId, durationSeconds, token);
+      await suspendUserAccount(apiUrl, userId, durationSeconds, token, reason);
       toast.success(
         durationSeconds
           ? `Account suspended for ${durationSeconds >= 60 ? `${Math.round(durationSeconds / 60)} min` : `${durationSeconds} sec`}`
           : "Account suspended until you unsuspend it",
       );
+      setSuspendReason("");
       await fetchUsers();
       if (selectedUser?.id === userId) {
-        setSelectedUser((prev) => (prev ? { ...prev, enabled: false, accountStatus: "SUSPENDED" } : null));
+        setSelectedUser((prev) => (prev ? { ...prev, enabled: false, accountStatus: "SUSPENDED", suspensionReason: reason || null } : null));
       }
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Failed to suspend account");
@@ -714,6 +716,7 @@ export function AdminPortalSuite({
                           {/* Status Column */}
                           <td className="py-3.5 px-4">
                             <span
+                              title={u.accountStatus === "SUSPENDED" && u.suspensionReason ? `Reason: ${u.suspensionReason}` : undefined}
                               className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full font-semibold text-[10px] border ${
                                 u.accountStatus === "SUSPENDED"
                                   ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20"
@@ -1566,6 +1569,17 @@ export function AdminPortalSuite({
                       : selectedUser.accountStatus || (selectedUser.enabled ? "ACTIVE" : "DISABLED")}
                   </span>
                 </div>
+
+                {selectedUser.accountStatus === "SUSPENDED" && selectedUser.suspensionReason && (
+                  <div className="col-span-2 rounded-xl bg-amber-500/10 p-3 border border-amber-500/30">
+                    <span className="text-[11px] font-semibold text-amber-600 dark:text-amber-400 block">
+                      Suspension Reason
+                    </span>
+                    <p className="text-xs text-amber-700 dark:text-amber-300 mt-1 break-words">
+                      {selectedUser.suspensionReason}
+                    </p>
+                  </div>
+                )}
               </div>
 
               {/* Roles Section */}
@@ -1706,33 +1720,46 @@ export function AdminPortalSuite({
                   )}
 
                   {selectedUser.enabled && (
-                    <div className="flex items-center gap-2 sm:col-span-2">
-                      <select
-                        value={suspendDuration}
-                        onChange={(e) => setSuspendDuration(e.target.value)}
+                    <div className="flex flex-col gap-2 sm:col-span-2 rounded-xl border border-amber-500/20 bg-amber-500/[0.04] p-2.5">
+                      <span className="text-[11px] font-semibold text-amber-600 dark:text-amber-400">
+                        Temporary Account Suspension
+                      </span>
+                      <input
+                        type="text"
+                        value={suspendReason}
+                        onChange={(e) => setSuspendReason(e.target.value)}
                         disabled={actionLoading === selectedUser.id}
-                        aria-label="Suspension duration"
-                        className="h-9 flex-1 rounded-md border border-amber-500/30 bg-transparent px-2 text-xs text-amber-600 dark:text-amber-400 cursor-pointer"
-                      >
-                        <option value="5">5 seconds</option>
-                        <option value="60">1 minute</option>
-                        <option value="240">4 minutes</option>
-                        <option value="300">5 minutes</option>
-                        <option value="3600">1 hour</option>
-                        <option value="86400">1 day</option>
-                        <option value="0">Until I unsuspend</option>
-                      </select>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => void suspendStatus(selectedUser.id, Number(suspendDuration) || null)}
-                        disabled={actionLoading === selectedUser.id}
-                        className="text-xs h-9 text-amber-600 dark:text-amber-400 border-amber-500/30 hover:bg-amber-500/10 cursor-pointer"
-                      >
-                        <UserX className="h-4 w-4 mr-2" />
-                        Suspend
-                      </Button>
+                        placeholder="Reason for suspension (optional) / មូលហេតុនៃការផ្អាក"
+                        className="h-8 w-full rounded-md border border-amber-500/30 bg-white dark:bg-slate-900 px-2.5 text-xs text-slate-800 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                      />
+                      <div className="flex items-center gap-2">
+                        <select
+                          value={suspendDuration}
+                          onChange={(e) => setSuspendDuration(e.target.value)}
+                          disabled={actionLoading === selectedUser.id}
+                          aria-label="Suspension duration"
+                          className="h-8 flex-1 rounded-md border border-amber-500/30 bg-white dark:bg-slate-900 px-2 text-xs text-amber-600 dark:text-amber-400 cursor-pointer"
+                        >
+                          <option value="5">5 seconds</option>
+                          <option value="60">1 minute</option>
+                          <option value="240">4 minutes</option>
+                          <option value="300">5 minutes</option>
+                          <option value="3600">1 hour</option>
+                          <option value="86400">1 day</option>
+                          <option value="0">Until I unsuspend</option>
+                        </select>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => void suspendStatus(selectedUser.id, Number(suspendDuration) || null, suspendReason)}
+                          disabled={actionLoading === selectedUser.id}
+                          className="text-xs h-8 text-amber-600 dark:text-amber-400 border-amber-500/30 hover:bg-amber-500/10 cursor-pointer"
+                        >
+                          <UserX className="h-4 w-4 mr-2" />
+                          Suspend
+                        </Button>
+                      </div>
                     </div>
                   )}
 

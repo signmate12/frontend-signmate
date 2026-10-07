@@ -283,6 +283,59 @@ export default function DashboardPage() {
   const [isRenderingSign, setIsRenderingSign] = useState(false);
   const [renderedSignResult, setRenderedSignResult] = useState<SignRenderResult | null>(null);
   const [textToSignFilter, setTextToSignFilter] = useState("");
+  const [videoBlobUrl, setVideoBlobUrl] = useState<string | null>(null);
+  const [isVideoLoading, setIsVideoLoading] = useState(false);
+  const [videoLoadError, setVideoLoadError] = useState(false);
+
+  // Resolve and buffer sign video clip for seamless HTML5 playback
+  useEffect(() => {
+    let isSubscribed = true;
+    let localBlobUrl: string | null = null;
+
+    if (!renderedSignResult?.clip_url) {
+      setVideoBlobUrl(null);
+      setIsVideoLoading(false);
+      setVideoLoadError(false);
+      return;
+    }
+
+    const fullUrl = renderedSignResult.clip_url.startsWith("http")
+      ? renderedSignResult.clip_url
+      : `${apiUrl}${renderedSignResult.clip_url}`;
+
+    setIsVideoLoading(true);
+    setVideoLoadError(false);
+
+    const headers: HeadersInit = {};
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+
+    fetch(fullUrl, { headers })
+      .then(async (res) => {
+        if (!res.ok) {
+          throw new Error(`Video fetch returned status ${res.status}`);
+        }
+        const blob = await res.blob();
+        if (!isSubscribed) return;
+        localBlobUrl = URL.createObjectURL(blob);
+        setVideoBlobUrl(localBlobUrl);
+        setIsVideoLoading(false);
+      })
+      .catch(() => {
+        if (!isSubscribed) return;
+        // Fallback to direct URL if blob streaming fails
+        setVideoBlobUrl(fullUrl);
+        setIsVideoLoading(false);
+      });
+
+    return () => {
+      isSubscribed = false;
+      if (localBlobUrl) {
+        URL.revokeObjectURL(localBlobUrl);
+      }
+    };
+  }, [renderedSignResult?.clip_url, apiUrl, token]);
 
   // Vocabulary search
   const [vocabSearch, setVocabSearch] = useState("");
@@ -3309,19 +3362,45 @@ export default function DashboardPage() {
                     {renderedSignResult && renderedSignResult.supported && renderedSignResult.clip_url ? (
                       <div className="space-y-4">
                         <div className="relative aspect-video rounded-2xl overflow-hidden bg-black border border-slate-800 shadow-inner flex items-center justify-center">
-                          <video
-                            key={renderedSignResult.clip_url}
-                            src={
-                              renderedSignResult.clip_url.startsWith("http")
-                                ? renderedSignResult.clip_url
-                                : `${apiUrl}${renderedSignResult.clip_url}`
-                            }
-                            controls
-                            autoPlay
-                            loop
-                            playsInline
-                            className="w-full h-full object-contain"
-                          />
+                          {isVideoLoading ? (
+                            <div className="flex flex-col items-center justify-center gap-2 text-indigo-400">
+                              <Loader2 className="w-8 h-8 animate-spin" />
+                              <span className="text-xs text-slate-400 font-medium">
+                                {language === "kh" ? "កំពុងផ្ទុកវីដេអូ..." : "Loading video demonstration..."}
+                              </span>
+                            </div>
+                          ) : videoLoadError ? (
+                            <div className="flex flex-col items-center justify-center gap-2 p-4 text-center">
+                              <AlertCircle className="w-8 h-8 text-rose-500" />
+                              <span className="text-xs text-slate-400">
+                                {language === "kh" ? "មិនអាចផ្ទុកវីដេអូបានទេ" : "Could not load video clip"}
+                              </span>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => void handleRenderTextToSign(textToSignInput)}
+                                className="text-xs h-7 rounded-lg mt-1 cursor-pointer"
+                              >
+                                {language === "kh" ? "ព្យាយាមម្តងទៀត" : "Try Again"}
+                              </Button>
+                            </div>
+                          ) : (
+                            <video
+                              key={videoBlobUrl || renderedSignResult.clip_url}
+                              src={
+                                videoBlobUrl ||
+                                (renderedSignResult.clip_url.startsWith("http")
+                                  ? renderedSignResult.clip_url
+                                  : `${apiUrl}${renderedSignResult.clip_url}`)
+                              }
+                              controls
+                              autoPlay
+                              loop
+                              playsInline
+                              onError={() => setVideoLoadError(true)}
+                              className="w-full h-full object-contain"
+                            />
+                          )}
                         </div>
 
                         {/* Sign Details Banner */}
@@ -4489,6 +4568,17 @@ export default function DashboardPage() {
                   : "Your account has been disabled by an administrator. Please contact support for assistance."}
               </p>
             </div>
+
+            {accountStatus === "SUSPENDED" && profile?.suspensionReason && (
+              <div className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-3.5 text-left space-y-1">
+                <div className="text-xs font-bold text-rose-600 dark:text-rose-400">
+                  {language === "kh" ? "មូលហេតុនៃការផ្អាក៖" : "Reason for Suspension:"}
+                </div>
+                <p className="text-xs text-slate-700 dark:text-slate-200 font-medium break-words">
+                  {profile.suspensionReason}
+                </p>
+              </div>
+            )}
 
             {accountStatus === "SUSPENDED" && (
               <div className="rounded-2xl border border-amber-500/20 bg-amber-500/[0.07] p-3.5 text-left space-y-1.5">

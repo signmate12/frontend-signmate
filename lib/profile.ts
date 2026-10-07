@@ -10,6 +10,7 @@ export type Profile = {
   accountStatus?: string;
   createdAt?: string | null;
   profilePreferences?: Record<string, unknown>;
+  suspensionReason?: string | null;
 };
 
 type ProfilePayload = Partial<Profile> & {
@@ -19,6 +20,7 @@ type ProfilePayload = Partial<Profile> & {
   account_status?: string;
   created_at?: string | null;
   profile_preferences?: Record<string, unknown>;
+  suspension_reason?: string | null;
 };
 
 type ProfileResponsePayload = ProfilePayload | { data?: ProfilePayload; detail?: string; message?: string };
@@ -49,6 +51,11 @@ function normalizeProfile(payload: ProfilePayload): Profile {
     accountStatus: payload.accountStatus ?? payload.account_status ?? "ACTIVE",
     createdAt: payload.createdAt ?? payload.created_at ?? null,
     profilePreferences: payload.profilePreferences ?? payload.profile_preferences ?? {},
+    suspensionReason:
+      payload.suspensionReason ??
+      payload.suspension_reason ??
+      ((payload.profilePreferences ?? payload.profile_preferences)?.suspension_reason as string | undefined) ??
+      null,
   };
 }
 

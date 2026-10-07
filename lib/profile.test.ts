@@ -14,6 +14,7 @@ const profile: Profile = {
   accountStatus: "ACTIVE",
   createdAt: "2026-09-01T12:00:00Z",
   profilePreferences: {},
+  suspensionReason: null,
 };
 
 describe("profile API", () => {

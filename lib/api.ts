@@ -468,6 +468,7 @@ export type AdminUser = {
   preferredLanguage?: string | null;
   profilePreferences?: Record<string, any> | null;
   imageUrl?: string | null;
+  suspensionReason?: string | null;
 };
 
 export type AdminUserPage = {
@@ -592,8 +593,15 @@ export async function suspendUserAccount(
   userId: string,
   durationSeconds: number | null,
   token: string,
+  reason?: string | null,
   fetcher: Fetcher = fetch,
 ): Promise<{ user: AdminUser; action: string }> {
+  const bodyPayload: Record<string, unknown> = {
+    status: "SUSPENDED",
+  };
+  if (durationSeconds) bodyPayload.duration_seconds = durationSeconds;
+  if (reason && reason.trim()) bodyPayload.reason = reason.trim();
+
   const response = await fetcher(
     `${baseUrl.replace(/\/$/, "")}/api/v1/admin/users/${encodeURIComponent(userId)}/status`,
     {
@@ -602,9 +610,7 @@ export async function suspendUserAccount(
         Authorization: `Bearer ${token}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify(
-        durationSeconds ? { status: "SUSPENDED", duration_seconds: durationSeconds } : { status: "SUSPENDED" },
-      ),
+      body: JSON.stringify(bodyPayload),
     },
   );
 
