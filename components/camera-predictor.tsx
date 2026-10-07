@@ -47,6 +47,15 @@ export function CameraPredictor({
   const lastHandSeenMsRef = useRef<number>(0);
   const handPresenceEmittedRef = useRef<boolean>(false);
 
+  const onPredictionRef = useRef(onPrediction);
+  onPredictionRef.current = onPrediction;
+
+  const onStatusRef = useRef(onStatus);
+  onStatusRef.current = onStatus;
+
+  const onHandPresenceRef = useRef(onHandPresence);
+  onHandPresenceRef.current = onHandPresence;
+
   const [running, setRunning] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -72,16 +81,16 @@ export function CameraPredictor({
     lastTimestampRef.current = 0;
     lastHandSeenMsRef.current = 0;
     handPresenceEmittedRef.current = false;
-    onHandPresence?.(false);
+    onHandPresenceRef.current?.(false);
     setHandsCount(0);
     setRunning(false);
-    onStatus(language === "kh" ? "កាមេរ៉ាត្រូវបានបញ្ឈប់។" : "Camera stopped.");
+    onStatusRef.current(language === "kh" ? "កាមេរ៉ាត្រូវបានបញ្ឈប់។" : "Camera stopped.");
   }
 
   async function startCamera() {
     setLoading(true);
     setErrorMessage(null);
-    onStatus(language === "kh" ? "កំពុងស្នើសុំការអនុញ្ញាតកាមេរ៉ា…" : "Requesting camera permission…");
+    onStatusRef.current(language === "kh" ? "កំពុងស្នើសុំការអនុញ្ញាតកាមេរ៉ា…" : "Requesting camera permission…");
 
     try {
       const rules = await getRecognitionRules(apiUrl, fetch, accessToken);
@@ -230,12 +239,12 @@ export function CameraPredictor({
           lastHandSeenMsRef.current = nowMs;
           if (!handPresenceEmittedRef.current) {
             handPresenceEmittedRef.current = true;
-            onHandPresence?.(true);
+            onHandPresenceRef.current?.(true);
           }
         } else {
           if (handPresenceEmittedRef.current && nowMs - lastHandSeenMsRef.current > 350) {
             handPresenceEmittedRef.current = false;
-            onHandPresence?.(false);
+            onHandPresenceRef.current?.(false);
           }
         }
 
@@ -273,15 +282,15 @@ export function CameraPredictor({
           lastRequestRef.current = now;
           predictLandmarks(apiUrl, buildPredictionSequence(hands), fetch, accessToken)
             .then((res) => {
-              onPrediction(res);
-              onStatus(
+              onPredictionRef.current(res);
+              onStatusRef.current(
                 language === "kh"
                   ? `បានរកឃើញ: ${res.khmer_text || res.text} (${Math.round(res.confidence * 100)}%)`
                   : `Detected: ${res.text} (${Math.round(res.confidence * 100)}%)`
               );
             })
             .catch((error) => {
-              onStatus(
+              onStatusRef.current(
                 error instanceof Error ? error.message : "Prediction request failed"
               );
             })

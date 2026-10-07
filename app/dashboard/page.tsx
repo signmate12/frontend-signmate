@@ -253,7 +253,10 @@ export default function DashboardPage() {
   const [labPrediction, setLabPrediction] = useState<Prediction | null>(null);
   const [labStatus, setLabStatus] = useState<string>("Ready");
   const [cameraHasHand, setCameraHasHand] = useState(false);
+  const cameraHasHandRef = useRef(false);
   const [detectionInputTab, setDetectionInputTab] = useState<"camera" | "image" | "video">("camera");
+  const detectionInputTabRef = useRef<"camera" | "image" | "video">("camera");
+  detectionInputTabRef.current = detectionInputTab;
   const [labSentence, setLabSentence] = useState<Prediction[]>([]);
   const [sentenceDisplayMode, setSentenceDisplayMode] = useState<"smoothed" | "raw">("smoothed");
   const [isSavingSentence, setIsSavingSentence] = useState(false);
@@ -285,6 +288,10 @@ export default function DashboardPage() {
   // Dynamic Sign Phrases from backend catalog
   const [apiSignPhrases, setApiSignPhrases] = useState<SignPhraseOption[]>([]);
   const [selectedPhraseClip, setSelectedPhraseClip] = useState<string | null>(null);
+  const [selectedPhraseMeta, setSelectedPhraseMeta] = useState<{ textKh: string; textEn: string } | null>(null);
+  const [vocabVideoBlobUrl, setVocabVideoBlobUrl] = useState<string | null>(null);
+  const [isVocabVideoLoading, setIsVocabVideoLoading] = useState(false);
+  const [vocabVideoError, setVocabVideoError] = useState<string | null>(null);
 
   // In-Dashboard Text to Sign state
   const [textToSignInput, setTextToSignInput] = useState("");
@@ -361,6 +368,56 @@ export default function DashboardPage() {
       }
     };
   }, [activeClipUrl, apiUrl, token]);
+
+  // Resolve and buffer vocabulary sign clip for reliable HTML5 modal playback
+  useEffect(() => {
+    let isSubscribed = true;
+    let localBlob: string | null = null;
+
+    if (!selectedPhraseClip) {
+      setVocabVideoBlobUrl(null);
+      setIsVocabVideoLoading(false);
+      setVocabVideoError(null);
+      return;
+    }
+
+    const fullUrl = selectedPhraseClip.startsWith("http")
+      ? selectedPhraseClip
+      : `${apiUrl}${selectedPhraseClip}`;
+
+    setIsVocabVideoLoading(true);
+    setVocabVideoError(null);
+
+    const headers: HeadersInit = {};
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+
+    fetch(fullUrl, { headers })
+      .then(async (res) => {
+        if (!res.ok) {
+          throw new Error(`Video fetch returned status ${res.status}`);
+        }
+        const blob = await res.blob();
+        if (!isSubscribed) return;
+        localBlob = URL.createObjectURL(blob);
+        setVocabVideoBlobUrl(localBlob);
+        setIsVocabVideoLoading(false);
+      })
+      .catch(() => {
+        if (!isSubscribed) return;
+        // Fallback to direct URL if blob streaming fails
+        setVocabVideoBlobUrl(fullUrl);
+        setIsVocabVideoLoading(false);
+      });
+
+    return () => {
+      isSubscribed = false;
+      if (localBlob) {
+        URL.revokeObjectURL(localBlob);
+      }
+    };
+  }, [selectedPhraseClip, apiUrl, token]);
 
   const handleClipEnded = () => {
     if (!renderedSignResult?.playlist || renderedSignResult.playlist.length <= 1) {
@@ -715,6 +772,7 @@ export default function DashboardPage() {
 
   // Detection Lab handlers
   const handleCameraHandPresence = (hasHand: boolean) => {
+    cameraHasHandRef.current = hasHand;
     setCameraHasHand(hasHand);
     if (!hasHand) {
       setLabPrediction(null);
@@ -724,10 +782,10 @@ export default function DashboardPage() {
   };
 
   const handleLabPrediction = (pred: Prediction) => {
-    if (detectionInputTab === "camera" && !cameraHasHand) {
+    if (detectionInputTabRef.current === "camera" && !cameraHasHandRef.current) {
       return;
     }
-    if (pred && pred.text) {
+    if (pred && pred.text && pred.text !== "waiting") {
       setLabPrediction(pred);
     }
     const now = Date.now();
@@ -2715,14 +2773,26 @@ export default function DashboardPage() {
                       <Badge
                         variant="outline"
                         className={
-                          (detectionInputTab === "camera" ? cameraHasHand && Boolean(labPrediction) : Boolean(labPrediction))
-                            ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 text-xs font-semibold"
-                            : "bg-slate-100 dark:bg-slate-800 text-slate-500 border-slate-200 dark:border-slate-700 text-xs"
+                          detectionInputTab === "camera"
+                            ? cameraHasHand
+                              ? labPrediction
+                                ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 text-xs font-semibold"
+                                : "bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border-cyan-500/30 text-xs font-semibold animate-pulse"
+                              : "bg-slate-100 dark:bg-slate-800 text-slate-500 border-slate-200 dark:border-slate-700 text-xs"
+                            : Boolean(labPrediction)
+                              ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 text-xs font-semibold"
+                              : "bg-slate-100 dark:bg-slate-800 text-slate-500 border-slate-200 dark:border-slate-700 text-xs"
                         }
                       >
-                        {(detectionInputTab === "camera" ? cameraHasHand && Boolean(labPrediction) : Boolean(labPrediction))
-                          ? language === "kh" ? "សកម្ម" : "Active"
-                          : language === "kh" ? (detectionInputTab === "camera" ? "រង់ចាំ (គ្មានដៃ)" : "រង់ចាំ") : (detectionInputTab === "camera" ? "Idle (No hand)" : "Idle")}
+                        {detectionInputTab === "camera"
+                          ? cameraHasHand
+                            ? labPrediction
+                              ? (language === "kh" ? "សកម្ម (បានស្គាល់)" : "Active (Detected)")
+                              : (language === "kh" ? "សកម្ម (តាមដានដៃ)" : "Active (Tracking Hand)")
+                            : (language === "kh" ? "រង់ចាំ (គ្មានដៃ)" : "Idle (No hand)")
+                          : Boolean(labPrediction)
+                            ? (language === "kh" ? "សកម្ម" : "Active")
+                            : (language === "kh" ? "រង់ចាំ" : "Idle")}
                       </Badge>
                     </div>
                   </CardHeader>
@@ -2800,6 +2870,16 @@ export default function DashboardPage() {
                             </p>
                           )}
                         </div>
+                      ) : detectionInputTab === "camera" && cameraHasHand ? (
+                        <div className="rounded-2xl p-6 min-h-[130px] flex flex-col items-center justify-center border border-dashed border-cyan-500/30 bg-cyan-50/40 dark:bg-cyan-950/10 text-cyan-700 dark:text-cyan-300 text-center animate-in fade-in duration-150">
+                          <Hand className="h-6 w-6 mb-2 text-cyan-500 animate-pulse" />
+                          <p className="text-xs font-semibold text-cyan-700 dark:text-cyan-300">
+                            {language === "kh" ? "បានរកឃើញដៃ — សូមធ្វើកាយវិការដៃដើម្បីបកប្រែ" : "Hand detected — perform a sign gesture"}
+                          </p>
+                          <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1">
+                            {language === "kh" ? "កាមេរ៉ាកំពុងតាមដានកាយវិការដៃរបស់អ្នក" : "Camera is actively tracking your hand landmarks"}
+                          </p>
+                        </div>
                       ) : (
                         <div className="rounded-2xl p-6 min-h-[130px] flex flex-col items-center justify-center border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/20 text-slate-400 text-center">
                           <Hand className="h-6 w-6 mb-2 opacity-40 text-slate-400" />
@@ -2855,7 +2935,7 @@ export default function DashboardPage() {
 
 
                         {/* Top controls: Mode Switcher & Quick Actions */}
-                        {labSentence.length > 0 && (
+                        {labSentence.length > 0 && (detectionInputTab !== "camera" || cameraHasHand) && (
                           <div className="flex flex-wrap items-center gap-1.5">
                             {/* Toggle Smoothed / Raw Gloss */}
                             <button
@@ -2944,7 +3024,15 @@ export default function DashboardPage() {
                         )}
                       </div>
 
-                      {labSentence.length > 0 ? (
+                      {detectionInputTab === "camera" && !cameraHasHand ? (
+                        <div className="p-4 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-900/20 text-center">
+                          <p className="text-xs font-medium text-slate-400">
+                            {language === "kh"
+                              ? "មិនមានដៃក្នុងកាមេរ៉ា — សូមបង្ហាញដៃនៅមុខកាមេរ៉ាដើម្បីចាប់ផ្តើមផ្គុំប្រយោគ"
+                              : "No hand detected — show hands to camera to begin signing and building sentences"}
+                          </p>
+                        </div>
+                      ) : labSentence.length > 0 ? (
                         <div className="space-y-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 p-3.5" aria-live="polite" aria-atomic="true">
                           {/* Dual Language Smoothed Display */}
                           <div className="grid gap-3 sm:grid-cols-2">
@@ -3930,9 +4018,12 @@ export default function DashboardPage() {
             {/* Modal video player for reviewed clips */}
             {selectedPhraseClip && (
               <div
-                className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
+                className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs animate-in fade-in duration-150"
                 role="presentation"
-                onClick={() => setSelectedPhraseClip(null)}
+                onClick={() => {
+                  setSelectedPhraseClip(null);
+                  setSelectedPhraseMeta(null);
+                }}
               >
                 <div
                   className="w-full max-w-lg rounded-3xl bg-slate-950 border border-slate-800 p-5 space-y-4 shadow-2xl relative"
@@ -3941,23 +4032,73 @@ export default function DashboardPage() {
                   <div className="flex items-center justify-between border-b border-slate-800 pb-3">
                     <h3 className="text-sm font-bold text-white flex items-center gap-2">
                       <Video className="w-4 h-4 text-emerald-400" />
-                      <span>{language === "kh" ? "វីដេអូបង្ហាញកាយវិការភាសាសញ្ញា" : "Sign Demonstration Video"}</span>
+                      <span>
+                        {selectedPhraseMeta
+                          ? `${selectedPhraseMeta.textKh} (${selectedPhraseMeta.textEn}) — ${language === "kh" ? "វីដេអូបង្ហាញកាយវិការ" : "Sign Demonstration Video"}`
+                          : (language === "kh" ? "វីដេអូបង្ហាញកាយវិការភាសាសញ្ញា" : "Sign Demonstration Video")}
+                      </span>
                     </h3>
                     <button
                       type="button"
-                      onClick={() => setSelectedPhraseClip(null)}
+                      onClick={() => {
+                        setSelectedPhraseClip(null);
+                        setSelectedPhraseMeta(null);
+                      }}
                       className="text-slate-400 hover:text-white p-1 rounded-lg cursor-pointer"
                     >
                       <X className="w-4 h-4" />
                     </button>
                   </div>
-                  <video
-                    src={selectedPhraseClip.startsWith("http") ? selectedPhraseClip : `${apiUrl}${selectedPhraseClip}`}
-                    controls
-                    autoPlay
-                    playsInline
-                    className="w-full aspect-video rounded-2xl bg-black border border-slate-800"
-                  />
+
+                  <div className="relative w-full aspect-video rounded-2xl bg-black border border-slate-800 overflow-hidden flex items-center justify-center">
+                    {isVocabVideoLoading && (
+                      <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-slate-950/80 text-white">
+                        <Loader2 className="w-7 h-7 text-emerald-400 animate-spin" />
+                        <span className="text-xs text-slate-300">
+                          {language === "kh" ? "កំពុងទាញយកវីដេអូ…" : "Buffering demonstration clip…"}
+                        </span>
+                      </div>
+                    )}
+
+                    {vocabVideoError ? (
+                      <div className="p-6 text-center space-y-3">
+                        <AlertCircle className="w-8 h-8 text-amber-500 mx-auto" />
+                        <p className="text-xs text-slate-300">
+                          {language === "kh"
+                            ? "មិនអាចចាក់វីដេអូនេះបានទេ។ សូមព្យាយាមម្តងទៀត។"
+                            : "Unable to play video demonstration clip."}
+                        </p>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            const c = selectedPhraseClip;
+                            setSelectedPhraseClip(null);
+                            setTimeout(() => setSelectedPhraseClip(c), 50);
+                          }}
+                          className="h-8 text-xs border-slate-700 text-white hover:bg-slate-800"
+                        >
+                          <RefreshCw className="w-3 h-3 mr-1" />
+                          {language === "kh" ? "ព្យាយាមម្តងទៀត" : "Retry"}
+                        </Button>
+                      </div>
+                    ) : (
+                      <video
+                        key={vocabVideoBlobUrl || selectedPhraseClip}
+                        src={
+                          vocabVideoBlobUrl ||
+                          (selectedPhraseClip.startsWith("http")
+                            ? selectedPhraseClip
+                            : `${apiUrl}${selectedPhraseClip}`)
+                        }
+                        controls
+                        autoPlay
+                        playsInline
+                        onError={() => setVocabVideoError("Playback failed")}
+                        className="w-full h-full object-contain"
+                      />
+                    )}
+                  </div>
                 </div>
               </div>
             )}
@@ -3983,7 +4124,10 @@ export default function DashboardPage() {
                       </div>
                       <Button
                         size="sm"
-                        onClick={() => setSelectedPhraseClip(phrase.clip_url || getSignClipUrl(apiUrl, phrase.phrase_id))}
+                        onClick={() => {
+                          setSelectedPhraseClip(phrase.clip_url || getSignClipUrl(apiUrl, phrase.phrase_id));
+                          setSelectedPhraseMeta({ textKh: phrase.text_kh, textEn: phrase.text_en });
+                        }}
                         className="h-8 rounded-lg text-xs bg-emerald-600 hover:bg-emerald-500 text-white gap-1 cursor-pointer"
                       >
                         <Video className="w-3.5 h-3.5" />
@@ -4041,19 +4185,42 @@ export default function DashboardPage() {
                     </p>
                   </div>
                   <div className="flex items-center justify-between gap-1.5 pt-2 border-t border-slate-200 dark:border-slate-800/60">
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => {
-                        setTargetPracticeSign(sign.khmer);
-                        setHasMatchedTarget(false);
-                        setActiveNavTab("detection");
-                      }}
-                      className="h-8 text-xs text-slate-500 dark:text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-emerald-500/10 rounded-lg cursor-pointer gap-1"
-                    >
-                      <Target className="w-3.5 h-3.5" />
-                      <span>{language === "kh" ? "អនុវត្ត" : "Practice"}</span>
-                    </Button>
+                    <div className="flex items-center gap-1">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => {
+                          setTargetPracticeSign(sign.khmer);
+                          setHasMatchedTarget(false);
+                          setActiveNavTab("detection");
+                        }}
+                        className="h-8 text-xs text-slate-500 dark:text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-emerald-500/10 rounded-lg cursor-pointer gap-1"
+                      >
+                        <Target className="w-3.5 h-3.5" />
+                        <span>{language === "kh" ? "អនុវត្ត" : "Practice"}</span>
+                      </Button>
+                      {(() => {
+                        const matchingClip = apiSignPhrases.find(
+                          (p) => p.text_kh === sign.khmer || p.text_en.toLowerCase() === sign.english.toLowerCase()
+                        );
+                        if (!matchingClip) return null;
+                        return (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => {
+                              setSelectedPhraseClip(matchingClip.clip_url || getSignClipUrl(apiUrl, matchingClip.phrase_id));
+                              setSelectedPhraseMeta({ textKh: sign.khmer, textEn: sign.english });
+                            }}
+                            className="h-8 text-xs text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/10 rounded-lg cursor-pointer gap-1"
+                            title={language === "kh" ? "មើលវីដេអូកាយវិការ" : "Watch sign video"}
+                          >
+                            <Video className="w-3.5 h-3.5" />
+                            <span>{language === "kh" ? "វីដេអូ" : "Video"}</span>
+                          </Button>
+                        );
+                      })()}
+                    </div>
                     <Button
                       size="sm"
                       variant="ghost"
