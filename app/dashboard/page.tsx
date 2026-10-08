@@ -76,6 +76,7 @@ import {
   Bookmark,
   BookmarkCheck,
   Star,
+  Flag,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/app/auth-provider";
@@ -123,6 +124,7 @@ import { DatasetAdminReviews } from "@/components/dataset-admin-reviews";
 import { AdminPortalSuite } from "@/components/admin-portal-suite";
 import { RoleCapabilitiesModal } from "@/components/role-capabilities-modal";
 import { AdminUploadSignModal } from "@/components/admin-upload-sign-modal";
+import { PredictionFeedbackModal } from "@/components/prediction-feedback-modal";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -261,6 +263,29 @@ export default function DashboardPage() {
   // User Favorites state
   const [favoriteSigns, setFavoriteSigns] = useState<FavoriteSignItem[]>([]);
   const [isFavoritesLoading, setIsFavoritesLoading] = useState(false);
+
+  // Prediction Feedback Modal state
+  const [feedbackModalOpen, setFeedbackModalOpen] = useState(false);
+  const [feedbackMeta, setFeedbackMeta] = useState<{
+    predictedLabel: string;
+    khmerLabel?: string;
+    confidence?: number;
+    modelVersion?: string;
+    inputMode?: string;
+  }>({
+    predictedLabel: "",
+  });
+
+  const openFeedbackModal = (meta: {
+    predictedLabel: string;
+    khmerLabel?: string;
+    confidence?: number;
+    modelVersion?: string;
+    inputMode?: string;
+  }) => {
+    setFeedbackMeta(meta);
+    setFeedbackModalOpen(true);
+  };
 
   // In-Dashboard Detection Lab state
   const [labPrediction, setLabPrediction] = useState<Prediction | null>(null);
@@ -2958,6 +2983,40 @@ export default function DashboardPage() {
                             >
                               {labCopied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
                             </Button>
+
+                            {/* Bookmark button */}
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className={`h-7 w-7 cursor-pointer ${
+                                isFavorite(labPrediction.text)
+                                  ? "text-amber-500 hover:text-amber-600 bg-amber-500/10"
+                                  : "text-slate-500 hover:text-slate-900 dark:hover:text-white"
+                              }`}
+                              onClick={() => void handleToggleFavorite(labPrediction.text, { text_en: labPrediction.text, text_kh: labPrediction.khmer_text, notes: labPrediction.category })}
+                              title={isFavorite(labPrediction.text) ? "Remove from saved signs" : "Save sign to favorites"}
+                            >
+                              <Bookmark className={`h-3.5 w-3.5 ${isFavorite(labPrediction.text) ? "fill-amber-500" : ""}`} />
+                            </Button>
+
+                            {/* Report issue button */}
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-7 w-7 text-slate-500 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
+                              onClick={() => {
+                                openFeedbackModal({
+                                  predictedLabel: labPrediction.text,
+                                  khmerLabel: labPrediction.khmer_text,
+                                  confidence: labPrediction.confidence,
+                                  modelVersion: labPrediction.model,
+                                  inputMode: detectionInputTab,
+                                });
+                              }}
+                              title="Report incorrect translation or suggest correction"
+                            >
+                              <Flag className="h-3.5 w-3.5" />
+                            </Button>
                           </div>
                         )}
                       </div>
@@ -3441,12 +3500,45 @@ export default function DashboardPage() {
                       )}
                     </div>
                   </div>
-                  <Button
-                    onClick={() => void handleSpeak(mediaResult.khmer_text || mediaResult.text, mediaResult.text, "khmer")}
-                    className="rounded-xl text-xs bg-cyan-600 hover:bg-cyan-500 text-white gap-1.5 cursor-pointer font-semibold"
-                  >
-                    <Volume2 className="w-3.5 h-3.5" /> {language === "kh" ? "ចាក់សំឡេង" : "Speak"}
-                  </Button>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      onClick={() => void handleSpeak(mediaResult.khmer_text || mediaResult.text, mediaResult.text, "khmer")}
+                      className="rounded-xl text-xs bg-cyan-600 hover:bg-cyan-500 text-white gap-1.5 cursor-pointer font-semibold"
+                    >
+                      <Volume2 className="w-3.5 h-3.5" /> {language === "kh" ? "ចាក់សំឡេង" : "Speak"}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => void handleToggleFavorite(mediaResult.text, { text_en: mediaResult.text, text_kh: mediaResult.khmer_text, notes: "Media prediction" })}
+                      className={`rounded-xl text-xs gap-1.5 border cursor-pointer ${
+                        isFavorite(mediaResult.text)
+                          ? "border-amber-500/50 text-amber-500 bg-amber-500/10"
+                          : "border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                      }`}
+                      title={isFavorite(mediaResult.text) ? "Remove favorite" : "Bookmark sign"}
+                    >
+                      <Bookmark className={`w-3.5 h-3.5 ${isFavorite(mediaResult.text) ? "fill-amber-500" : ""}`} />
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        openFeedbackModal({
+                          predictedLabel: mediaResult.text,
+                          khmerLabel: mediaResult.khmer_text,
+                          confidence: mediaResult.confidence,
+                          modelVersion: mediaResult.model,
+                          inputMode: mediaFileType,
+                        });
+                      }}
+                      className="rounded-xl text-xs gap-1.5 border-rose-300 dark:border-rose-900/60 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer"
+                      title="Report issue or suggest correction"
+                    >
+                      <Flag className="w-3.5 h-3.5" />
+                      <span>{language === "kh" ? "រាយការណ៍" : "Report"}</span>
+                    </Button>
+                  </div>
                 </div>
               )}
 
@@ -3467,12 +3559,32 @@ export default function DashboardPage() {
                       </span>
                     </div>
                   </div>
-                  <Button
-                    onClick={() => void handleSpeak(sentenceResult.khmer_text || sentenceResult.text, sentenceResult.text, "khmer")}
-                    className="rounded-xl text-xs bg-purple-600 hover:bg-purple-500 text-white gap-1.5 cursor-pointer font-semibold"
-                  >
-                    <Volume2 className="w-3.5 h-3.5" /> {language === "kh" ? "ចាក់សំឡេង" : "Speak"}
-                  </Button>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      onClick={() => void handleSpeak(sentenceResult.khmer_text || sentenceResult.text, sentenceResult.text, "khmer")}
+                      className="rounded-xl text-xs bg-purple-600 hover:bg-purple-500 text-white gap-1.5 cursor-pointer font-semibold"
+                    >
+                      <Volume2 className="w-3.5 h-3.5" /> {language === "kh" ? "ចាក់សំឡេង" : "Speak"}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        openFeedbackModal({
+                          predictedLabel: sentenceResult.sentence || sentenceResult.text,
+                          khmerLabel: sentenceResult.khmer_sentence || sentenceResult.khmer_text,
+                          confidence: sentenceResult.confidence,
+                          modelVersion: "sentence-model",
+                          inputMode: "video",
+                        });
+                      }}
+                      className="rounded-xl text-xs gap-1.5 border-rose-300 dark:border-rose-900/60 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer"
+                      title="Report issue or suggest correction"
+                    >
+                      <Flag className="w-3.5 h-3.5" />
+                      <span>{language === "kh" ? "រាយការណ៍" : "Report"}</span>
+                    </Button>
+                  </div>
                 </div>
               )}
             </div>
@@ -5195,6 +5307,19 @@ export default function DashboardPage() {
         token={token || ""}
         prefilledText={uploadClipPrefillText}
         onSuccess={handleUploadClipSuccess}
+      />
+
+      {/* Prediction Feedback & Error Reporting Modal */}
+      <PredictionFeedbackModal
+        isOpen={feedbackModalOpen}
+        onClose={() => setFeedbackModalOpen(false)}
+        predictedLabel={feedbackMeta.predictedLabel}
+        khmerLabel={feedbackMeta.khmerLabel}
+        confidence={feedbackMeta.confidence}
+        modelVersion={feedbackMeta.modelVersion}
+        inputMode={feedbackMeta.inputMode}
+        apiUrl={apiUrl}
+        token={token || ""}
       />
 
       {/* Account Suspended / Disabled Blocking Screen */}

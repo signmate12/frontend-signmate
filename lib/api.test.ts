@@ -23,6 +23,7 @@ import {
   removeFavorite,
   getUserPreferences,
   updateUserPreferences,
+  submitPredictionFeedback,
 } from "./api";
 
 describe("api helpers", () => {
@@ -655,6 +656,53 @@ describe("api helpers", () => {
       fetcher,
     );
     expect(updated).toEqual({ ...prefs, audio_chime: true });
+  });
+
+  it("submitPredictionFeedback submits user error report and correction", async () => {
+    const feedbackResult = {
+      id: "fb-1",
+      predicted_label: "hello",
+      suggested_label: "goodbye",
+      model_version: "v1.0.0",
+      confidence: 0.8,
+      reason: "Hand wave moved horizontally",
+      rating: 3,
+      input_mode: "camera",
+      created_at: "2026-10-08T00:00:00Z",
+    };
+    const fetcher = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ success: true, data: feedbackResult }), {
+        status: 201,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+
+    const result = await submitPredictionFeedback(
+      "http://localhost:8000",
+      {
+        predicted_label: "hello",
+        suggested_label: "goodbye",
+        model_version: "v1.0.0",
+        confidence: 0.8,
+        reason: "Hand wave moved horizontally",
+        rating: 3,
+        input_mode: "camera",
+      },
+      "user-token",
+      fetcher,
+    );
+
+    expect(result).toEqual(feedbackResult);
+    expect(fetcher).toHaveBeenCalledWith(
+      "http://localhost:8000/api/v1/predictions/feedback",
+      expect.objectContaining({
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer user-token",
+        },
+      }),
+    );
   });
 });
 

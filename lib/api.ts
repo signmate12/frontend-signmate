@@ -1123,3 +1123,61 @@ export async function updateUserPreferences(
   return payload.data ?? {};
 }
 
+export type PredictionFeedbackPayload = {
+  predicted_label: string;
+  suggested_label: string;
+  model_version?: string | null;
+  confidence?: number | null;
+  reason?: string | null;
+  rating?: number | null;
+  input_mode?: string | null;
+};
+
+export type PredictionFeedbackResult = {
+  id: string;
+  user_id?: string | null;
+  predicted_label: string;
+  suggested_label: string;
+  model_version?: string | null;
+  confidence?: number | null;
+  reason?: string | null;
+  rating?: number | null;
+  input_mode?: string | null;
+  created_at: string;
+};
+
+export async function submitPredictionFeedback(
+  baseUrl: string,
+  payload: PredictionFeedbackPayload,
+  token?: string,
+  fetcher: Fetcher = fetch,
+): Promise<PredictionFeedbackResult> {
+  const headers: HeadersInit = {
+    "Content-Type": "application/json",
+  };
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  const response = await fetcher(`${baseUrl.replace(/\/$/, "")}/api/v1/predictions/feedback`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify(payload),
+  });
+
+  const resData = (await response.json().catch(() => ({}))) as {
+    data?: PredictionFeedbackResult;
+    detail?: string;
+    message?: string;
+  };
+
+  if (!response.ok) {
+    throw new Error(resData.message || resData.detail || "Failed to submit prediction feedback");
+  }
+
+  if (!resData.data) {
+    throw new Error("Invalid response submitting feedback");
+  }
+
+  return resData.data;
+}
+
+
