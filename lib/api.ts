@@ -147,6 +147,8 @@ export type SentencePredictionResult = {
   phrase_id: string | null;
   text: string;
   khmer_text: string;
+  sentence?: string;
+  khmer_sentence?: string;
   supported: boolean;
   confidence: number;
   model: string;

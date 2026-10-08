@@ -144,6 +144,35 @@ describe("api helpers", () => {
     expect(result).toEqual(mockSmooth);
   });
 
+  it("predictSentenceVideo sends video and returns sentence prediction with aliases", async () => {
+    const mockSentence = {
+      phrase_id: "water_request",
+      text: "I need water",
+      khmer_text: "ខ្ញុំត្រូវការទឹក",
+      sentence: "I need water",
+      khmer_sentence: "ខ្ញុំត្រូវការទឹក",
+      supported: true,
+      confidence: 0.95,
+      model: "sentence-v1",
+      processed_frames: 30,
+    };
+    const fetcher = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          success: true,
+          data: mockSentence,
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      ),
+    );
+
+    const file = new File(["video-bytes"], "sign.mp4", { type: "video/mp4" });
+    const result = await predictSentenceVideo("http://localhost:8000", file, fetcher, "token123");
+    expect(result).toEqual(mockSentence);
+    expect(result.sentence).toBe("I need water");
+    expect(result.khmer_sentence).toBe("ខ្ញុំត្រូវការទឹក");
+  });
+
   it("getSignPhrases retrieves available phrase list", async () => {
     const mockPhrases = [
       {
