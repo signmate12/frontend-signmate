@@ -55,6 +55,13 @@ import {
   DropdownMenuSeparator,
   DropdownMenuLabel,
 } from "@/components/ui/dropdown-menu";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   type AdminUser,
@@ -62,6 +69,7 @@ import {
   type ActiveModelInfo as ModelInfo,
   type ModelVersionItem,
   type TrainingJobItem,
+  type TrainingJobEvaluation,
   getAdminUsers,
   getActiveModel,
   reloadActiveModel,
@@ -76,6 +84,7 @@ import {
   listTrainingJobs,
   createTrainingJob,
   cancelTrainingJob,
+  getTrainingJobEvaluation,
 } from "@/lib/api";
 import { getPublicDatasets, type PublicDataset } from "@/lib/datasets";
 
@@ -173,6 +182,10 @@ export function AdminPortalSuite({
   const [newModelVersionSlug, setNewModelVersionSlug] = useState("");
   const [isStartingTraining, setIsStartingTraining] = useState(false);
   const [cancellingJobId, setCancellingJobId] = useState<string | null>(null);
+  const [evaluatingJobId, setEvaluatingJobId] = useState<string | null>(null);
+  const [evaluationData, setEvaluationData] = useState<TrainingJobEvaluation | null>(null);
+  const [isEvaluationLoading, setIsEvaluationLoading] = useState(false);
+  const [isEvaluationModalOpen, setIsEvaluationModalOpen] = useState(false);
 
   useEffect(() => {
     if (targetDatasetId) {
@@ -517,6 +530,24 @@ export function AdminPortalSuite({
       toast.error(err instanceof Error ? err.message : "Failed to cancel training job");
     } finally {
       setCancellingJobId(null);
+    }
+  };
+
+  const handleOpenEvaluation = async (jobId: string) => {
+    if (!token) return;
+    setEvaluatingJobId(jobId);
+    setIsEvaluationLoading(true);
+    setIsEvaluationModalOpen(true);
+    setEvaluationData(null);
+    try {
+      const data = await getTrainingJobEvaluation(apiUrl, token, jobId);
+      setEvaluationData(data);
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to load evaluation");
+      setIsEvaluationModalOpen(false);
+    } finally {
+      setIsEvaluationLoading(false);
+      setEvaluatingJobId(null);
     }
   };
 
@@ -1378,17 +1409,36 @@ export function AdminPortalSuite({
                           </td>
 
                           <td className="py-3.5 px-5 text-right">
-                            {isSucceeded && job.model_version && (
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => handleActivateVersion(job.model_version!)}
-                                disabled={activatingVersion === job.model_version}
-                                className="h-7 text-xs rounded-xl border-emerald-500/40 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 font-semibold gap-1.5 cursor-pointer"
-                              >
-                                <CheckCircle className="w-3.5 h-3.5" />
-                                <span>Deploy Model</span>
-                              </Button>
+                            {isSucceeded && (
+                              <div className="flex items-center justify-end gap-2">
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => handleOpenEvaluation(job.id)}
+                                  disabled={evaluatingJobId === job.id}
+                                  className="h-7 text-xs rounded-xl border-indigo-500/30 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/10 font-semibold gap-1.5 cursor-pointer"
+                                  title={language === "kh" ? "មើលការវាយតម្លៃគុណភាព" : "View Quality Gate & Metrics"}
+                                >
+                                  {evaluatingJobId === job.id ? (
+                                    <Loader2 className="w-3 h-3 animate-spin" />
+                                  ) : (
+                                    <Award className="w-3.5 h-3.5" />
+                                  )}
+                                  <span>{language === "kh" ? "ការវាយតម្លៃ" : "Evaluation"}</span>
+                                </Button>
+                                {job.model_version && (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => handleActivateVersion(job.model_version!)}
+                                    disabled={activatingVersion === job.model_version}
+                                    className="h-7 text-xs rounded-xl border-emerald-500/40 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 font-semibold gap-1.5 cursor-pointer"
+                                  >
+                                    <CheckCircle className="w-3.5 h-3.5" />
+                                    <span>{language === "kh" ? "ដាក់ឱ្យប្រើ" : "Deploy Model"}</span>
+                                  </Button>
+                                )}
+                              </div>
                             )}
 
                             {(isQueued || isRunning) && (
@@ -1893,6 +1943,184 @@ export function AdminPortalSuite({
           </div>
         </div>
       )}
+
+      {/* ─────────────────────────────────────────────────────────────
+          TRAINING EVALUATION & QUALITY GATE REPORT DIALOG
+          ───────────────────────────────────────────────────────────── */}
+      <Dialog open={isEvaluationModalOpen} onOpenChange={setIsEvaluationModalOpen}>
+        <DialogContent className="max-w-xl bg-white dark:bg-[#0c1324] border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-2xl">
+          <DialogHeader>
+            <DialogTitle className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+              <Award className="w-5 h-5 text-indigo-500" />
+              <span>{language === "kh" ? "របាយការណ៍វាយតម្លៃគុណភាពម៉ូដែល" : "Model Evaluation & Quality Gate Report"}</span>
+            </DialogTitle>
+            <DialogDescription className="text-xs text-slate-500 dark:text-slate-400">
+              {evaluationData?.dataset_title ? `${evaluationData.dataset_title} • ` : ""}
+              <span className="font-mono text-slate-700 dark:text-slate-300">
+                {evaluationData?.model_version || ""}
+              </span>
+            </DialogDescription>
+          </DialogHeader>
+
+          {isEvaluationLoading ? (
+            <div className="py-12 flex flex-col items-center justify-center gap-3">
+              <Loader2 className="w-6 h-6 animate-spin text-indigo-500" />
+              <p className="text-xs text-slate-500 font-mono">
+                {language === "kh" ? "កំពុងទាញយកទិន្នន័យវាយតម្លៃ..." : "Loading evaluation report..."}
+              </p>
+            </div>
+          ) : evaluationData ? (
+            <div className="space-y-5 py-2">
+              {/* Quality Gate Status Banner */}
+              <div
+                className={`p-4 rounded-2xl border flex items-center justify-between ${
+                  evaluationData.quality_gate.passed
+                    ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300"
+                    : "bg-rose-500/10 border-rose-500/30 text-rose-700 dark:text-rose-300"
+                }`}
+              >
+                <div className="flex items-center gap-3">
+                  {evaluationData.quality_gate.passed ? (
+                    <CheckCircle2 className="w-6 h-6 text-emerald-500 shrink-0" />
+                  ) : (
+                    <AlertCircle className="w-6 h-6 text-rose-500 shrink-0" />
+                  )}
+                  <div>
+                    <h4 className="font-bold text-sm">
+                      {evaluationData.quality_gate.passed
+                        ? language === "kh"
+                          ? "បានឆ្លងកាត់ការត្រួតពិនិត្យគុណភាព (Passed)"
+                          : "Quality Gate Passed"
+                        : language === "kh"
+                          ? "មិនបានឆ្លងកាត់ការត្រួតពិនិត្យគុណភាព (Failed)"
+                          : "Quality Gate Failed"}
+                    </h4>
+                    <p className="text-xs opacity-80">
+                      {evaluationData.quality_gate.passed
+                        ? language === "kh"
+                          ? "ម៉ូដែលនេះត្រៀមខ្លួនជាស្រេចដើម្បីដាក់ឱ្យដំណើរការលើ Production"
+                          : "This model checkpoint meets all production reliability criteria."
+                        : language === "kh"
+                          ? "ម៉ូដែលនេះមិនទាន់ឆ្លើយតបនឹងលក្ខណៈវិនិច្ឆ័យគុណភាពអប្បបរមាទេ"
+                          : "Model did not meet minimum production accuracy or artifact gates."}
+                    </p>
+                  </div>
+                </div>
+                <Badge
+                  variant={evaluationData.quality_gate.passed ? "default" : "destructive"}
+                  className="uppercase text-[10px] font-mono tracking-wider"
+                >
+                  {evaluationData.quality_gate.status}
+                </Badge>
+              </div>
+
+              {/* Quality Checks Breakdown */}
+              <div className="space-y-2">
+                <h5 className="text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+                  {language === "kh" ? "លក្ខខណ្ឌត្រួតពិនិត្យលម្អិត" : "Gate Criteria Evaluation"}
+                </h5>
+                <div className="divide-y divide-slate-100 dark:divide-slate-800 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+                  {evaluationData.quality_gate.checks.map((check, idx) => (
+                    <div key={idx} className="p-3 bg-white dark:bg-[#080d1a] flex items-center justify-between text-xs">
+                      <div className="flex items-center gap-2">
+                        {check.passed ? (
+                          <Check className="w-4 h-4 text-emerald-500" />
+                        ) : (
+                          <X className="w-4 h-4 text-rose-500" />
+                        )}
+                        <span className="font-mono text-slate-800 dark:text-slate-200">
+                          {check.name}
+                        </span>
+                        {check.threshold !== undefined && (
+                          <span className="text-[10px] text-slate-400">
+                            (Min: {typeof check.threshold === "number" && check.threshold <= 1 ? `${(check.threshold * 100).toFixed(0)}%` : check.threshold})
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-[11px] text-slate-600 dark:text-slate-400">
+                          {typeof check.observed === "number" && check.observed <= 1 && check.name.includes("accuracy")
+                            ? `${(check.observed * 100).toFixed(1)}%`
+                            : String(check.observed ?? "—")}
+                        </span>
+                        <Badge
+                          variant="outline"
+                          className={`text-[10px] py-0 h-5 ${
+                            check.passed
+                              ? "border-emerald-500/40 text-emerald-600 dark:text-emerald-400"
+                              : "border-rose-500/40 text-rose-600 dark:text-rose-400"
+                          }`}
+                        >
+                          {check.passed ? "PASS" : "FAIL"}
+                        </Badge>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Training Metrics Cards */}
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800">
+                  <div className="text-[10px] text-slate-400 uppercase font-mono">Accuracy</div>
+                  <div className="text-lg font-bold font-mono text-slate-900 dark:text-white">
+                    {typeof evaluationData.metrics.test_accuracy === "number"
+                      ? `${(evaluationData.metrics.test_accuracy * 100).toFixed(1)}%`
+                      : "—"}
+                  </div>
+                </div>
+                <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800">
+                  <div className="text-[10px] text-slate-400 uppercase font-mono">Classes</div>
+                  <div className="text-lg font-bold font-mono text-slate-900 dark:text-white">
+                    {String(evaluationData.metrics.num_classes || (Array.isArray(evaluationData.metrics.class_counts) ? evaluationData.metrics.class_counts.length : "—"))}
+                  </div>
+                </div>
+                <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 col-span-2 sm:col-span-1">
+                  <div className="text-[10px] text-slate-400 uppercase font-mono">Completed</div>
+                  <div className="text-xs font-mono text-slate-900 dark:text-white mt-1">
+                    {evaluationData.completed_at
+                      ? new Date(evaluationData.completed_at).toLocaleDateString(undefined, {
+                          month: "short",
+                          day: "numeric",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })
+                      : "—"}
+                  </div>
+                </div>
+              </div>
+
+              {/* Action Buttons */}
+              <div className="pt-2 flex items-center justify-end gap-3 border-t border-slate-100 dark:border-slate-800">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setIsEvaluationModalOpen(false)}
+                  className="rounded-xl text-xs cursor-pointer"
+                >
+                  {language === "kh" ? "បិទ" : "Close"}
+                </Button>
+                {evaluationData.model_version && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={activatingVersion === evaluationData.model_version}
+                    onClick={async () => {
+                      setIsEvaluationModalOpen(false);
+                      await handleActivateVersion(evaluationData.model_version);
+                    }}
+                    className="rounded-xl text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold gap-1.5 cursor-pointer"
+                  >
+                    <CheckCircle className="w-3.5 h-3.5" />
+                    <span>{language === "kh" ? "ដាក់ឱ្យដំណើរការឥឡូវនេះ" : "Deploy Model Now"}</span>
+                  </Button>
+                )}
+              </div>
+            </div>
+          ) : null}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

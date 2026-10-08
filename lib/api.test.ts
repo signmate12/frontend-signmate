@@ -26,6 +26,7 @@ import {
   submitPredictionFeedback,
   cancelTrainingJob,
   deleteModelVersion,
+  getTrainingJobEvaluation,
 } from "./api";
 
 describe("api helpers", () => {
@@ -768,7 +769,56 @@ describe("api helpers", () => {
       deleteModelVersion("http://localhost:8000", "admin-token", "signmate_v1", fetcher),
     ).rejects.toThrow("Cannot delete the currently active model");
   });
+
+  it("getTrainingJobEvaluation fetches evaluation report for a training job", async () => {
+    const mockEval = {
+      job_id: "job-123",
+      model_version: "signmate_v3",
+      dataset_title: "Core Dataset",
+      metrics: { test_accuracy: 0.91, num_classes: 15 },
+      quality_gate: {
+        passed: true,
+        status: "passed",
+        checks: [
+          { name: "test_accuracy", passed: true, threshold: 0.7, observed: 0.91 },
+        ],
+      },
+      completed_at: "2026-10-08T18:00:00Z",
+    };
+    const fetcher = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ data: mockEval }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+
+    const result = await getTrainingJobEvaluation("http://localhost:8000", "admin-token", "job-123", fetcher);
+    expect(result).toEqual(mockEval);
+    expect(fetcher).toHaveBeenCalledWith(
+      "http://localhost:8000/api/v1/training/admin/jobs/job-123/evaluation",
+      expect.objectContaining({
+        method: "GET",
+        headers: {
+          Authorization: "Bearer admin-token",
+        },
+      }),
+    );
+  });
+
+  it("getTrainingJobEvaluation throws error on non-ok response", async () => {
+    const fetcher = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ detail: "Training job not found" }), {
+        status: 404,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+
+    await expect(
+      getTrainingJobEvaluation("http://localhost:8000", "admin-token", "missing-job", fetcher),
+    ).rejects.toThrow("Training job not found");
+  });
 });
+
 
 
 

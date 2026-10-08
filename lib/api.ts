@@ -1018,6 +1018,60 @@ export async function cancelTrainingJob(
   return payload.data;
 }
 
+export type QualityGateCheck = {
+  name: string;
+  passed: boolean;
+  threshold?: number;
+  observed?: number | string | boolean | null;
+};
+
+export type TrainingJobEvaluation = {
+  job_id: string;
+  model_version: string;
+  dataset_title?: string;
+  metrics: Record<string, unknown>;
+  quality_gate: {
+    passed: boolean;
+    status: "passed" | "failed";
+    checks: QualityGateCheck[];
+  };
+  completed_at?: string;
+};
+
+export async function getTrainingJobEvaluation(
+  baseUrl: string,
+  token: string,
+  jobId: string,
+  fetcher: Fetcher = fetch,
+): Promise<TrainingJobEvaluation> {
+  const response = await fetcher(
+    `${baseUrl.replace(/\/$/, "")}/api/v1/training/admin/jobs/${encodeURIComponent(jobId)}/evaluation`,
+    {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    },
+  );
+
+  const payload = (await response.json().catch(() => ({}))) as {
+    data?: TrainingJobEvaluation;
+    detail?: string;
+    message?: string;
+  };
+
+  if (!response.ok) {
+    throw new Error(payload.message || payload.detail || "Failed to fetch training evaluation");
+  }
+
+  if (!payload.data) {
+    throw new Error("Invalid training evaluation response");
+  }
+
+  return payload.data;
+}
+
+
 export type FavoriteSignItem = {
   id: string;
   label: string;
