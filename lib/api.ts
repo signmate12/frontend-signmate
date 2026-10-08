@@ -266,8 +266,10 @@ export type SignRenderResult = {
   khmer_text: string;
   supported: boolean;
   clip_url: string | null;
+  segments?: SignPlaylistItem[];
   playlist?: SignPlaylistItem[];
   unmatched_tokens?: string[];
+  unsupported_text?: string | null;
   is_sentence?: boolean;
 };
 

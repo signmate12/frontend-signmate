@@ -310,12 +310,13 @@ export default function DashboardPage() {
 
   // Active playlist clip computation
   const activePlaylistItem = useMemo(() => {
-    if (!renderedSignResult?.playlist || renderedSignResult.playlist.length === 0) {
+    const list = renderedSignResult?.segments || renderedSignResult?.playlist;
+    if (!list || list.length === 0) {
       return null;
     }
-    const idx = Math.min(Math.max(0, playlistIndex), renderedSignResult.playlist.length - 1);
-    return renderedSignResult.playlist[idx] || renderedSignResult.playlist[0];
-  }, [renderedSignResult?.playlist, playlistIndex]);
+    const idx = Math.min(Math.max(0, playlistIndex), list.length - 1);
+    return list[idx] || list[0];
+  }, [renderedSignResult?.segments, renderedSignResult?.playlist, playlistIndex]);
 
   const activeClipUrl = activePlaylistItem?.clip_url || renderedSignResult?.clip_url || null;
 
@@ -420,10 +421,11 @@ export default function DashboardPage() {
   }, [selectedPhraseClip, apiUrl, token]);
 
   const handleClipEnded = () => {
-    if (!renderedSignResult?.playlist || renderedSignResult.playlist.length <= 1) {
+    const list = renderedSignResult?.segments || renderedSignResult?.playlist;
+    if (!list || list.length <= 1) {
       return;
     }
-    if (playlistIndex < renderedSignResult.playlist.length - 1) {
+    if (playlistIndex < list.length - 1) {
       setPlaylistIndex((prev) => prev + 1);
     } else if (isPlaylistLooping) {
       setPlaylistIndex(0);
@@ -1120,13 +1122,14 @@ export default function DashboardPage() {
       }
       setRenderedSignResult(result);
       setPlaylistIndex(0);
-      if (result.supported) {
+      const list = result.segments || result.playlist || [];
+      if (result.supported || list.length > 0) {
         playAudioChime();
-        if (result.playlist && result.playlist.length > 1) {
+        if (list.length > 1) {
           toast.success(
             language === "kh"
-              ? `បានបង្កើតបញ្ជីចាក់កាយវិការ ${result.playlist.length} ឈុត`
-              : `Generated sign playlist with ${result.playlist.length} clips`
+              ? `បានបង្កើតបញ្ជីចាក់កាយវិការ ${list.length} ឈុត`
+              : `Generated sign playlist with ${list.length} clips`
           );
         } else {
           toast.success(
@@ -1138,8 +1141,8 @@ export default function DashboardPage() {
       } else {
         toast.info(
           language === "kh"
-            ? `ពាក្យ "${text}" មិនទាន់មានវីដេអូកាយវិការនៅក្នុងប្រព័ន្ធនៅឡើយទេ`
-            : `No verified sign recording available for "${text}" yet.`
+            ? `ពាក្យ "${result.unsupported_text || text}" មិនទាន់មានវីដេអូកាយវិការនៅក្នុងប្រព័ន្ធនៅឡើយទេ`
+            : `No verified sign recording available for "${result.unsupported_text || text}" yet.`
         );
       }
     } catch (err) {
@@ -3554,14 +3557,14 @@ export default function DashboardPage() {
                         <Video className="w-4 h-4 text-indigo-500 dark:text-indigo-400" />
                         <span>{language === "kh" ? "វីដេអូកាយវិការបង្ហាញ" : "Demonstration Clip"}</span>
                       </CardTitle>
-                      {renderedSignResult?.supported && (
-                        renderedSignResult.playlist && renderedSignResult.playlist.length > 1 ? (
+                      {renderedSignResult && (renderedSignResult.supported || (renderedSignResult.segments?.length || renderedSignResult.playlist?.length || 0) > 0) && (
+                        (renderedSignResult.segments?.length || renderedSignResult.playlist?.length || 0) > 1 ? (
                           <Badge className="bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/30 text-[10px] font-semibold flex items-center gap-1">
                             <Film className="w-3 h-3" />
                             <span>
                               {language === "kh"
-                                ? `បញ្ជីចាក់ប្រយោគ (${renderedSignResult.playlist.length} កាយវិការ)`
-                                : `Sentence Playlist (${renderedSignResult.playlist.length} Signs)`}
+                                ? `បញ្ជីចាក់ប្រយោគ (${renderedSignResult.segments?.length || renderedSignResult.playlist?.length || 0} កាយវិការ)`
+                                : `Sentence Playlist (${renderedSignResult.segments?.length || renderedSignResult.playlist?.length || 0} Signs)`}
                             </span>
                           </Badge>
                         ) : (
@@ -3574,188 +3577,202 @@ export default function DashboardPage() {
                     </div>
                   </CardHeader>
                   <CardContent className="p-5 space-y-4">
-                    {renderedSignResult && renderedSignResult.supported && activeClipUrl ? (
-                      <div className="space-y-4">
-                        <div className="relative aspect-video rounded-2xl overflow-hidden bg-black border border-slate-800 shadow-inner flex items-center justify-center">
-                          {isVideoLoading ? (
-                            <div className="flex flex-col items-center justify-center gap-2 text-indigo-400">
-                              <Loader2 className="w-8 h-8 animate-spin" />
-                              <span className="text-xs text-slate-400 font-medium">
-                                {language === "kh" ? "កំពុងផ្ទុកវីដេអូ..." : "Loading video demonstration..."}
-                              </span>
-                            </div>
-                          ) : videoLoadError ? (
-                            <div className="flex flex-col items-center justify-center gap-2 p-4 text-center">
-                              <AlertCircle className="w-8 h-8 text-rose-500" />
-                              <span className="text-xs text-slate-400">
-                                {language === "kh" ? "មិនអាចផ្ទុកវីដេអូបានទេ" : "Could not load video clip"}
-                              </span>
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => void handleRenderTextToSign(textToSignInput)}
-                                className="text-xs h-7 rounded-lg mt-1 cursor-pointer"
-                              >
-                                {language === "kh" ? "ព្យាយាមម្តងទៀត" : "Try Again"}
-                              </Button>
-                            </div>
-                          ) : (
-                            <video
-                              key={videoBlobUrl || activeClipUrl}
-                              src={
-                                videoBlobUrl ||
-                                (activeClipUrl.startsWith("http")
-                                  ? activeClipUrl
-                                  : `${apiUrl}${activeClipUrl}`)
-                              }
-                              controls
-                              autoPlay
-                              loop={!renderedSignResult.playlist || renderedSignResult.playlist.length <= 1 ? isPlaylistLooping : false}
-                              playsInline
-                              onEnded={handleClipEnded}
-                              onError={() => setVideoLoadError(true)}
-                              className="w-full h-full object-contain"
-                            />
-                          )}
-                        </div>
+                    {(() => {
+                      const playlistClips = renderedSignResult?.segments || renderedSignResult?.playlist || [];
+                      const hasClips = playlistClips.length > 0;
+                      const hasUnmatched = !!(
+                        renderedSignResult?.unsupported_text ||
+                        (renderedSignResult?.unmatched_tokens && renderedSignResult.unmatched_tokens.length > 0)
+                      );
+                      const unmatchedWords =
+                        renderedSignResult?.unmatched_tokens && renderedSignResult.unmatched_tokens.length > 0
+                          ? renderedSignResult.unmatched_tokens
+                          : renderedSignResult?.unsupported_text
+                          ? renderedSignResult.unsupported_text.split(" ").filter(Boolean)
+                          : [];
 
-                        {/* Sequential Playlist Controls (when playlist has multiple clips) */}
-                        {renderedSignResult.playlist && renderedSignResult.playlist.length > 1 && (
-                          <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 flex items-center justify-between flex-wrap gap-2">
-                            <div className="flex items-center gap-2">
-                              <span className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                                {language === "kh" ? "កាយវិការ" : "Clip"}
-                              </span>
-                              <Badge variant="outline" className="font-mono text-xs font-bold bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/30">
-                                {playlistIndex + 1} / {renderedSignResult.playlist.length}
-                              </Badge>
-                            </div>
-
-                            <div className="flex items-center gap-1.5">
-                              {/* Previous */}
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                disabled={playlistIndex <= 0}
-                                onClick={() => setPlaylistIndex((prev) => Math.max(0, prev - 1))}
-                                className="h-8 px-2.5 text-xs rounded-xl cursor-pointer"
-                                title={language === "kh" ? "កាយវិការមុន" : "Previous sign"}
-                              >
-                                <SkipBack className="w-3.5 h-3.5 mr-1" />
-                                <span className="hidden sm:inline">{language === "kh" ? "មុន" : "Prev"}</span>
-                              </Button>
-
-                              {/* Replay */}
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                onClick={() => setPlaylistIndex(0)}
-                                className="h-8 px-2.5 text-xs rounded-xl cursor-pointer"
-                                title={language === "kh" ? "លេងឡើងវិញពីដើម" : "Replay sentence from start"}
-                              >
-                                <RotateCcw className="w-3.5 h-3.5 mr-1" />
-                                <span className="hidden sm:inline">{language === "kh" ? "ឡើងវិញ" : "Restart"}</span>
-                              </Button>
-
-                              {/* Next */}
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                disabled={playlistIndex >= renderedSignResult.playlist.length - 1}
-                                onClick={() => setPlaylistIndex((prev) => Math.min((renderedSignResult.playlist?.length ?? 1) - 1, prev + 1))}
-                                className="h-8 px-2.5 text-xs rounded-xl cursor-pointer"
-                                title={language === "kh" ? "កាយវិការបន្ទាប់" : "Next sign"}
-                              >
-                                <span className="hidden sm:inline">{language === "kh" ? "បន្ទាប់" : "Next"}</span>
-                                <SkipForward className="w-3.5 h-3.5 ml-1" />
-                              </Button>
-
-                              {/* Loop Toggle */}
-                              <Button
-                                size="sm"
-                                variant={isPlaylistLooping ? "secondary" : "ghost"}
-                                onClick={() => setIsPlaylistLooping((prev) => !prev)}
-                                className={`h-8 px-2.5 text-xs rounded-xl cursor-pointer gap-1 ${
-                                  isPlaylistLooping ? "bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 font-bold border border-indigo-500/30" : "text-slate-400"
-                                }`}
-                                title={
-                                  isPlaylistLooping
-                                    ? (language === "kh" ? "កំពុងចាក់វិលជុំ" : "Loop enabled")
-                                    : (language === "kh" ? "មិនចាក់វិលជុំ" : "Loop disabled")
-                                }
-                              >
-                                <Repeat className="w-3.5 h-3.5" />
-                                <span className="hidden sm:inline">{language === "kh" ? "វិលជុំ" : "Loop"}</span>
-                              </Button>
-                            </div>
-                          </div>
-                        )}
-
-                        {/* Sentence Word Sequence Timeline Chips */}
-                        {renderedSignResult.playlist && renderedSignResult.playlist.length > 1 && (
-                          <div className="space-y-1.5 p-3 rounded-2xl bg-slate-50/70 dark:bg-slate-900/40 border border-slate-200/80 dark:border-slate-800/80">
-                            <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                              <span className="flex items-center gap-1.5">
-                                <Film className="w-3.5 h-3.5 text-indigo-500" />
-                                <span>{language === "kh" ? "លំដាប់ពាក្យក្នុងប្រយោគ (ចុចដើម្បីផ្លោះ):" : "Sentence Signs Sequence (click to jump):"}</span>
-                              </span>
-                              <span className="text-[10px] text-slate-400">
-                                {isPlaylistLooping ? (language === "kh" ? "ចាក់បន្តបន្ទាប់" : "Auto-advance") : ""}
-                              </span>
-                            </div>
-                            <div className="flex flex-wrap gap-2 pt-1">
-                              {renderedSignResult.playlist.map((item, idx) => {
-                                const isActive = playlistIndex === idx;
-                                return (
-                                  <button
-                                    key={`${item.phrase_id}-${idx}`}
-                                    type="button"
-                                    onClick={() => setPlaylistIndex(idx)}
-                                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer border ${
-                                      isActive
-                                        ? "bg-indigo-600 text-white border-indigo-500 shadow-md shadow-indigo-500/25 scale-[1.03] ring-2 ring-indigo-400/40"
-                                        : "bg-white dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-indigo-50 dark:hover:bg-slate-800"
-                                    }`}
-                                  >
-                                    <span className={`text-[10px] px-1 py-0.2 rounded font-mono ${isActive ? "bg-white/20 text-white" : "bg-slate-100 dark:bg-slate-700 text-slate-500"}`}>
-                                      #{idx + 1}
-                                    </span>
-                                    <span lang="km">{item.text_kh}</span>
-                                    <span className={`text-[11px] font-normal ${isActive ? "text-indigo-100" : "text-slate-400"}`}>
-                                      {item.text_en}
-                                    </span>
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          </div>
-                        )}
-
-                        {/* Uncataloged Words Warning Banner */}
-                        {renderedSignResult.unmatched_tokens && renderedSignResult.unmatched_tokens.length > 0 && (
-                          <div className="flex items-start sm:items-center gap-2 p-3 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-700 dark:text-amber-400 text-xs">
-                            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 sm:mt-0 text-amber-500" />
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="font-semibold">
-                                {language === "kh"
-                                  ? "ពាក្យដែលមិនទាន់មានវីដេអូកាយវិការ:"
-                                  : "Words without recorded sign clip:"}
-                              </span>
-                              {renderedSignResult.unmatched_tokens.map((tok, idx) => (
-                                <Badge
-                                  key={idx}
+                      return renderedSignResult && (renderedSignResult.supported || hasClips) && activeClipUrl ? (
+                        <div className="space-y-4">
+                          <div className="relative aspect-video rounded-2xl overflow-hidden bg-black border border-slate-800 shadow-inner flex items-center justify-center">
+                            {isVideoLoading ? (
+                              <div className="flex flex-col items-center justify-center gap-2 text-indigo-400">
+                                <Loader2 className="w-8 h-8 animate-spin" />
+                                <span className="text-xs text-slate-400 font-medium">
+                                  {language === "kh" ? "កំពុងផ្ទុកវីដេអូ..." : "Loading video demonstration..."}
+                                </span>
+                              </div>
+                            ) : videoLoadError ? (
+                              <div className="flex flex-col items-center justify-center gap-2 p-4 text-center">
+                                <AlertCircle className="w-8 h-8 text-rose-500" />
+                                <span className="text-xs text-slate-400">
+                                  {language === "kh" ? "មិនអាចផ្ទុកវីដេអូបានទេ" : "Could not load video clip"}
+                                </span>
+                                <Button
+                                  size="sm"
                                   variant="outline"
-                                  className="bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/30 text-[10px] font-mono px-2 py-0.5"
+                                  onClick={() => void handleRenderTextToSign(textToSignInput)}
+                                  className="text-xs h-7 rounded-lg mt-1 cursor-pointer"
                                 >
-                                  {tok}
-                                </Badge>
-                              ))}
-                              <span className="text-[11px] opacity-75">
-                                {language === "kh" ? "(ប្រព័ន្ធចាក់កាយវិការដែលមាន)" : "(playing available signs)"}
-                              </span>
-                            </div>
+                                  {language === "kh" ? "ព្យាយាមម្តងទៀត" : "Try Again"}
+                                </Button>
+                              </div>
+                            ) : (
+                              <video
+                                key={videoBlobUrl || activeClipUrl}
+                                src={
+                                  videoBlobUrl ||
+                                  (activeClipUrl.startsWith("http")
+                                    ? activeClipUrl
+                                    : `${apiUrl}${activeClipUrl}`)
+                                }
+                                controls
+                                autoPlay
+                                loop={playlistClips.length <= 1 ? isPlaylistLooping : false}
+                                playsInline
+                                onEnded={handleClipEnded}
+                                onError={() => setVideoLoadError(true)}
+                                className="w-full h-full object-contain"
+                              />
+                            )}
                           </div>
-                        )}
+
+                          {/* Sequential Playlist Controls (when playlist has multiple clips) */}
+                          {playlistClips.length > 1 && (
+                            <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 flex items-center justify-between flex-wrap gap-2">
+                              <div className="flex items-center gap-2">
+                                <span className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                                  {language === "kh" ? "កាយវិការ" : "Clip"}
+                                </span>
+                                <Badge variant="outline" className="font-mono text-xs font-bold bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/30">
+                                  {playlistIndex + 1} / {playlistClips.length}
+                                </Badge>
+                              </div>
+
+                              <div className="flex items-center gap-1.5">
+                                {/* Previous */}
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  disabled={playlistIndex <= 0}
+                                  onClick={() => setPlaylistIndex((prev) => Math.max(0, prev - 1))}
+                                  className="h-8 px-2.5 text-xs rounded-xl cursor-pointer"
+                                  title={language === "kh" ? "កាយវិការមុន" : "Previous sign"}
+                                >
+                                  <SkipBack className="w-3.5 h-3.5 mr-1" />
+                                  <span className="hidden sm:inline">{language === "kh" ? "មុន" : "Prev"}</span>
+                                </Button>
+
+                                {/* Replay */}
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={() => setPlaylistIndex(0)}
+                                  className="h-8 px-2.5 text-xs rounded-xl cursor-pointer"
+                                  title={language === "kh" ? "លេងឡើងវិញពីដើម" : "Replay sentence from start"}
+                                >
+                                  <RotateCcw className="w-3.5 h-3.5 mr-1" />
+                                  <span className="hidden sm:inline">{language === "kh" ? "ឡើងវិញ" : "Restart"}</span>
+                                </Button>
+
+                                {/* Next */}
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  disabled={playlistIndex >= playlistClips.length - 1}
+                                  onClick={() => setPlaylistIndex((prev) => Math.min(playlistClips.length - 1, prev + 1))}
+                                  className="h-8 px-2.5 text-xs rounded-xl cursor-pointer"
+                                  title={language === "kh" ? "កាយវិការបន្ទាប់" : "Next sign"}
+                                >
+                                  <span className="hidden sm:inline">{language === "kh" ? "បន្ទាប់" : "Next"}</span>
+                                  <SkipForward className="w-3.5 h-3.5 ml-1" />
+                                </Button>
+
+                                {/* Loop Toggle */}
+                                <Button
+                                  size="sm"
+                                  variant={isPlaylistLooping ? "secondary" : "ghost"}
+                                  onClick={() => setIsPlaylistLooping((prev) => !prev)}
+                                  className={`h-8 px-2.5 text-xs rounded-xl cursor-pointer gap-1 ${
+                                    isPlaylistLooping ? "bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 font-bold border border-indigo-500/30" : "text-slate-400"
+                                  }`}
+                                  title={
+                                    isPlaylistLooping
+                                      ? (language === "kh" ? "កំពុងចាក់វិលជុំ" : "Loop enabled")
+                                      : (language === "kh" ? "មិនចាក់វិលជុំ" : "Loop disabled")
+                                  }
+                                >
+                                  <Repeat className="w-3.5 h-3.5" />
+                                  <span className="hidden sm:inline">{language === "kh" ? "វិលជុំ" : "Loop"}</span>
+                                </Button>
+                              </div>
+                            </div>
+                          )}
+
+                          {/* Sentence Word Sequence Timeline Chips */}
+                          {playlistClips.length > 1 && (
+                            <div className="space-y-1.5 p-3 rounded-2xl bg-slate-50/70 dark:bg-slate-900/40 border border-slate-200/80 dark:border-slate-800/80">
+                              <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                                <span className="flex items-center gap-1.5">
+                                  <Film className="w-3.5 h-3.5 text-indigo-500" />
+                                  <span>{language === "kh" ? "លំដាប់ពាក្យក្នុងប្រយោគ (ចុចដើម្បីផ្លោះ):" : "Sentence Signs Sequence (click to jump):"}</span>
+                                </span>
+                                <span className="text-[10px] text-slate-400">
+                                  {isPlaylistLooping ? (language === "kh" ? "ចាក់បន្តបន្ទាប់" : "Auto-advance") : ""}
+                                </span>
+                              </div>
+                              <div className="flex flex-wrap gap-2 pt-1">
+                                {playlistClips.map((item, idx) => {
+                                  const isActive = playlistIndex === idx;
+                                  return (
+                                    <button
+                                      key={`${item.phrase_id}-${idx}`}
+                                      type="button"
+                                      onClick={() => setPlaylistIndex(idx)}
+                                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer border ${
+                                        isActive
+                                          ? "bg-indigo-600 text-white border-indigo-500 shadow-md shadow-indigo-500/25 scale-[1.03] ring-2 ring-indigo-400/40"
+                                          : "bg-white dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-indigo-50 dark:hover:bg-slate-800"
+                                      }`}
+                                    >
+                                      <span className={`text-[10px] px-1 py-0.2 rounded font-mono ${isActive ? "bg-white/20 text-white" : "bg-slate-100 dark:bg-slate-700 text-slate-500"}`}>
+                                        #{idx + 1}
+                                      </span>
+                                      <span lang="km">{item.text_kh}</span>
+                                      <span className={`text-[11px] font-normal ${isActive ? "text-indigo-100" : "text-slate-400"}`}>
+                                        {item.text_en}
+                                      </span>
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          )}
+
+                          {/* Uncataloged Words Warning Banner */}
+                          {hasUnmatched && (
+                            <div className="flex items-start sm:items-center gap-2 p-3 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-700 dark:text-amber-400 text-xs">
+                              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 sm:mt-0 text-amber-500" />
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="font-semibold">
+                                  {language === "kh"
+                                    ? "ពាក្យដែលមិនទាន់មានវីដេអូកាយវិការ:"
+                                    : "Words without recorded sign clip:"}
+                                </span>
+                                {unmatchedWords.map((tok, idx) => (
+                                  <Badge
+                                    key={idx}
+                                    variant="outline"
+                                    className="bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/30 text-[10px] font-mono px-2 py-0.5"
+                                  >
+                                    {tok}
+                                  </Badge>
+                                ))}
+                                <span className="text-[11px] opacity-75">
+                                  {language === "kh" ? "(ប្រព័ន្ធចាក់កាយវិការដែលមាន)" : "(playing available signs)"}
+                                </span>
+                              </div>
+                            </div>
+                          )}
 
                         {/* Sign Details Banner */}
                         <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -3878,7 +3895,8 @@ export default function DashboardPage() {
                             : "Enter text on the left or select any phrase from the verified catalog below to watch its gesture demonstration."}
                         </p>
                       </div>
-                    )}
+                    )
+                  })()}
                   </CardContent>
                 </Card>
               </div>

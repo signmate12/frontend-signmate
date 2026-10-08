@@ -196,6 +196,22 @@ describe("api helpers", () => {
       khmer_text: "សួស្តី អរគុណ",
       supported: true,
       clip_url: "/api/v1/signs/clips/hello",
+      segments: [
+        {
+          phrase_id: "hello",
+          text_en: "Hello",
+          text_kh: "សួស្តី",
+          clip_url: "/api/v1/signs/clips/hello",
+          order: 0,
+        },
+        {
+          phrase_id: "thank_you",
+          text_en: "Thank You",
+          text_kh: "អរគុណ",
+          clip_url: "/api/v1/signs/clips/thank_you",
+          order: 1,
+        },
+      ],
       playlist: [
         {
           phrase_id: "hello",
@@ -213,6 +229,7 @@ describe("api helpers", () => {
         },
       ],
       unmatched_tokens: [],
+      unsupported_text: null,
       is_sentence: true,
     };
     const fetcher = vi.fn().mockResolvedValue(
@@ -227,6 +244,7 @@ describe("api helpers", () => {
 
     const result = await renderSignPhrase("http://localhost:8000", "Hello thank you", "en", fetcher, "token123");
     expect(result).toEqual(mockPlaylistRender);
+    expect(result.segments).toHaveLength(2);
     expect(result.playlist).toHaveLength(2);
   });
 
