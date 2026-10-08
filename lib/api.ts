@@ -822,6 +822,39 @@ export async function setActiveModelVersion(
   return payload.data;
 }
 
+export async function deleteModelVersion(
+  baseUrl: string,
+  token: string,
+  version: string,
+  fetcher: Fetcher = fetch,
+): Promise<{ version: string; deleted: boolean }> {
+  const response = await fetcher(
+    `${baseUrl.replace(/\/$/, "")}/api/v1/admin/models/${encodeURIComponent(version)}`,
+    {
+      method: "DELETE",
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    },
+  );
+
+  const payload = (await response.json().catch(() => ({}))) as {
+    data?: { version: string; deleted: boolean };
+    detail?: string;
+    message?: string;
+  };
+
+  if (!response.ok) {
+    throw new Error(payload.message || payload.detail || "Failed to delete model version");
+  }
+
+  if (!payload.data) {
+    throw new Error("Invalid model delete response");
+  }
+
+  return payload.data;
+}
+
 export type ResearcherApplicationParams = {
   organization?: string;
   reason: string;

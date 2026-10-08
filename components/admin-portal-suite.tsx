@@ -39,6 +39,7 @@ import {
   Phone,
   Building2,
   Globe,
+  Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useLanguage } from "@/components/language-provider";
@@ -71,6 +72,7 @@ import {
   listModelVersions,
   uploadModelVersion,
   setActiveModelVersion,
+  deleteModelVersion,
   listTrainingJobs,
   createTrainingJob,
   cancelTrainingJob,
@@ -152,6 +154,7 @@ export function AdminPortalSuite({
   const [modelVersions, setModelVersions] = useState<ModelVersionItem[]>([]);
   const [modelVersionsLoading, setModelVersionsLoading] = useState(false);
   const [activatingVersion, setActivatingVersion] = useState<string | null>(null);
+  const [deletingVersion, setDeletingVersion] = useState<string | null>(null);
   const [internalReloading, setInternalReloading] = useState(false);
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
   const [uploadVersionName, setUploadVersionName] = useState("");
@@ -399,6 +402,30 @@ export function AdminPortalSuite({
       toast.error(err instanceof Error ? err.message : "Failed to activate model version");
     } finally {
       setActivatingVersion(null);
+    }
+  };
+
+  const handleDeleteVersion = async (version: string) => {
+    if (!token) return;
+    const confirmMsg =
+      language === "kh"
+        ? `តើអ្នកពិតជាចង់លុបកំណែម៉ូដែល "${version}" មែនទេ? សកម្មភាពនេះមិនអាចត្រឡប់វិញបានទេ។`
+        : `Are you sure you want to delete model version "${version}"? This action cannot be undone.`;
+    if (!window.confirm(confirmMsg)) return;
+
+    setDeletingVersion(version);
+    try {
+      await deleteModelVersion(apiUrl, token, version);
+      toast.success(
+        language === "kh"
+          ? `បានលុបម៉ូដែល ${version} ដោយជោគជ័យ`
+          : `Model version ${version} deleted successfully`
+      );
+      await fetchModelVersions();
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to delete model version");
+    } finally {
+      setDeletingVersion(null);
     }
   };
 
@@ -1105,16 +1132,29 @@ export function AdminPortalSuite({
                                 <span>Current Active</span>
                               </span>
                             ) : (
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => handleActivateVersion(mv.version)}
-                                disabled={isActivating || reloading}
-                                className="h-7 text-xs rounded-xl border-teal-500/40 text-teal-600 dark:text-teal-400 hover:bg-teal-500/10 font-semibold gap-1.5 cursor-pointer"
-                              >
-                                {isActivating ? <Loader2 className="w-3 h-3 animate-spin" /> : <ToggleRight className="w-3.5 h-3.5" />}
-                                <span>{language === "kh" ? "ដំណើរការ" : "Activate & Hot-Reload"}</span>
-                              </Button>
+                              <div className="flex items-center justify-end gap-2">
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => handleActivateVersion(mv.version)}
+                                  disabled={isActivating || reloading || deletingVersion === mv.version}
+                                  className="h-7 text-xs rounded-xl border-teal-500/40 text-teal-600 dark:text-teal-400 hover:bg-teal-500/10 font-semibold gap-1.5 cursor-pointer"
+                                >
+                                  {isActivating ? <Loader2 className="w-3 h-3 animate-spin" /> : <ToggleRight className="w-3.5 h-3.5" />}
+                                  <span>{language === "kh" ? "ដំណើរការ" : "Activate & Hot-Reload"}</span>
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => handleDeleteVersion(mv.version)}
+                                  disabled={deletingVersion === mv.version || isActivating || reloading}
+                                  className="h-7 text-xs rounded-xl border-rose-500/40 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 font-semibold gap-1.5 cursor-pointer"
+                                  title={language === "kh" ? "លុបកំណែម៉ូដែល" : "Delete model version"}
+                                >
+                                  {deletingVersion === mv.version ? <Loader2 className="w-3 h-3 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
+                                  <span>{language === "kh" ? "លុប" : "Delete"}</span>
+                                </Button>
+                              </div>
                             )}
                           </td>
                         </tr>

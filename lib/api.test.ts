@@ -25,6 +25,7 @@ import {
   updateUserPreferences,
   submitPredictionFeedback,
   cancelTrainingJob,
+  deleteModelVersion,
 } from "./api";
 
 describe("api helpers", () => {
@@ -733,7 +734,42 @@ describe("api helpers", () => {
       }),
     );
   });
+
+  it("deleteModelVersion sends DELETE request to admin models endpoint", async () => {
+    const fetcher = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ data: { version: "signmate_v2", deleted: true } }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+
+    const result = await deleteModelVersion("http://localhost:8000", "admin-token", "signmate_v2", fetcher);
+    expect(result).toEqual({ version: "signmate_v2", deleted: true });
+    expect(fetcher).toHaveBeenCalledWith(
+      "http://localhost:8000/api/v1/admin/models/signmate_v2",
+      expect.objectContaining({
+        method: "DELETE",
+        headers: {
+          Authorization: "Bearer admin-token",
+        },
+      }),
+    );
+  });
+
+  it("deleteModelVersion throws error on failed response", async () => {
+    const fetcher = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ detail: "Cannot delete the currently active model" }), {
+        status: 409,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+
+    await expect(
+      deleteModelVersion("http://localhost:8000", "admin-token", "signmate_v1", fetcher),
+    ).rejects.toThrow("Cannot delete the currently active model");
+  });
 });
+
 
 
 
