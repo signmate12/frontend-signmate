@@ -1,6 +1,6 @@
 "use client";
 
-import { ChangeEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { ChangeEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   CheckCircle2,
   CircleAlert,
@@ -130,7 +130,16 @@ export function DatasetResearchWorkspace({
   const [permissionFile, setPermissionFile] = useState<File | null>(null);
   const [consentFile, setConsentFile] = useState<File | null>(null);
   const [sourceId, setSourceId] = useState("");
-  const [uploadBookmark, setUploadBookmark] = useState<UploadBookmark | null>(null);
+  const [uploadBookmark, setUploadBookmark] = useState<UploadBookmark | null>(() => {
+    if (typeof window === "undefined") return null;
+    try {
+      const saved = localStorage.getItem(PENDING_UPLOAD_KEY);
+      return saved ? (JSON.parse(saved) as UploadBookmark) : null;
+    } catch {
+      localStorage.removeItem(PENDING_UPLOAD_KEY);
+      return null;
+    }
+  });
   const [uploadPercent, setUploadPercent] = useState(0);
   const [processing, setProcessing] = useState(false);
   const [confirmRights, setConfirmRights] = useState(false);
@@ -138,6 +147,21 @@ export function DatasetResearchWorkspace({
   const [resolutionNote, setResolutionNote] = useState("");
   const [recommendation, setRecommendation] = useState<"approve" | "request_changes" | "reject">("approve");
   const [feedback, setFeedback] = useState("");
+
+  const uploadBookmarkRef = useRef<UploadBookmark | null>(uploadBookmark);
+  useEffect(() => {
+    uploadBookmarkRef.current = uploadBookmark;
+  }, [uploadBookmark]);
+
+  const selectedCollectionRef = useRef<DatasetCollection | null>(selectedCollection);
+  useEffect(() => {
+    selectedCollectionRef.current = selectedCollection;
+  }, [selectedCollection]);
+
+  const initialStageRef = useRef(initialStage);
+  useEffect(() => {
+    initialStageRef.current = initialStage;
+  }, [initialStage]);
 
   const run = useCallback(async <T,>(operation: () => Promise<T>) => {
     setError("");
@@ -159,7 +183,8 @@ export function DatasetResearchWorkspace({
       const sourceList = sources?.items || [];
       setVersionSources(sourceList);
       const hasSources = sourceList.length > 0 || detail.source_count > 0;
-      const bookmarked = uploadBookmark?.versionId === versionId ? uploadBookmark : null;
+      const currentBookmark = uploadBookmarkRef.current;
+      const bookmarked = currentBookmark?.versionId === versionId ? currentBookmark : null;
       setSourceId(bookmarked?.sourceId || sourceList.at(-1)?.id || "");
 
       if (preferredStage) {
@@ -177,10 +202,11 @@ export function DatasetResearchWorkspace({
       setPublishPublicly(detail.publication_opt_in);
     }
     setLoading(false);
-  }, [run, token, uploadBookmark]);
+  }, [run, token]);
 
   const loadVersions = useCallback(async (collection: DatasetCollection, autoSelectVersionId?: string, preferredStage?: "list" | "source" | "upload") => {
     if (!token) return;
+    selectedCollectionRef.current = collection;
     setSelectedCollection(collection);
     setLoading(true);
     const response = await run(() => listVersions(apiUrl, collection.id, token));
@@ -206,12 +232,12 @@ export function DatasetResearchWorkspace({
     const response = await run(() => listCollections(apiUrl, token));
     if (response) {
       setCollections(response.items);
-      if (response.items.length > 0 && !selectedCollection) {
-        void loadVersions(response.items[0], undefined, initialStage);
+      if (response.items.length > 0 && !selectedCollectionRef.current) {
+        void loadVersions(response.items[0], undefined, initialStageRef.current);
       }
     }
     setLoading(false);
-  }, [run, token, selectedCollection, loadVersions, initialStage]);
+  }, [run, token, loadVersions]);
 
   const loadOwnerRequests = useCallback(async () => {
     if (!token) return;
@@ -232,15 +258,10 @@ export function DatasetResearchWorkspace({
   useEffect(() => {
     void loadCollections();
     void loadOwnerRequests();
-    if (typeof window !== "undefined") {
-      try {
-        const saved = localStorage.getItem(PENDING_UPLOAD_KEY);
-        if (saved) setUploadBookmark(JSON.parse(saved) as UploadBookmark);
-      } catch {
-        localStorage.removeItem(PENDING_UPLOAD_KEY);
-      }
+    if (initialView === "reviews") {
+      void loadAssignments();
     }
-  }, [loadCollections, loadOwnerRequests]);
+  }, [loadCollections, loadOwnerRequests, loadAssignments, initialView]);
 
   const startDataset = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -329,6 +350,7 @@ export function DatasetResearchWorkspace({
         nextPart = status.next_part_number;
         if (status.status === "failed" || status.status === "cancelled") {
           localStorage.removeItem(PENDING_UPLOAD_KEY);
+          uploadBookmarkRef.current = null;
           setUploadBookmark(null);
           throw new Error("The saved upload can no longer continue. Start a new upload with a corrected archive.");
         }
@@ -336,6 +358,7 @@ export function DatasetResearchWorkspace({
         const created = await createImport(apiUrl, selectedVersion.id, { source_id: sourceId, archive_filename: file.name, archive_size: file.size }, token);
         chunkSize = created.chunk_size || CHUNK_BYTES;
         bookmark = { versionId: selectedVersion.id, sourceId, importId: created.id, filename: file.name, size: file.size };
+        uploadBookmarkRef.current = bookmark;
         setUploadBookmark(bookmark);
         localStorage.setItem(PENDING_UPLOAD_KEY, JSON.stringify(bookmark));
       }
@@ -363,6 +386,7 @@ export function DatasetResearchWorkspace({
         return;
       }
       localStorage.removeItem(PENDING_UPLOAD_KEY);
+      uploadBookmarkRef.current = null;
       setUploadBookmark(null);
       const validation = await validateDatasetVersion(apiUrl, selectedVersion.id, token);
       const detail = await getDatasetVersion(apiUrl, selectedVersion.id, token);
