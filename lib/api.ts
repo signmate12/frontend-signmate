@@ -954,3 +954,172 @@ export async function getTrainingJob(
 
   return payload.data;
 }
+
+export type FavoriteSignItem = {
+  id: string;
+  label: string;
+  text_en?: string | null;
+  text_kh?: string | null;
+  notes?: string | null;
+  created_at: string;
+};
+
+export type UserPreferences = {
+  display_language?: string;
+  theme?: string;
+  audio_chime?: boolean;
+  voice_speed?: number;
+  voice_gender?: string;
+  phone_number?: string;
+  organization?: string;
+  [key: string]: unknown;
+};
+
+export async function listFavorites(
+  baseUrl: string,
+  token?: string,
+  fetcher: Fetcher = fetch,
+): Promise<FavoriteSignItem[]> {
+  const headers: HeadersInit = {};
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  const response = await fetcher(`${baseUrl.replace(/\/$/, "")}/api/v1/me/favorites`, {
+    method: "GET",
+    headers,
+  });
+
+  const payload = (await response.json().catch(() => ({}))) as {
+    data?: FavoriteSignItem[];
+    detail?: string;
+    message?: string;
+  };
+
+  if (!response.ok) {
+    throw new Error(payload.message || payload.detail || "Failed to retrieve favorites");
+  }
+
+  return payload.data ?? [];
+}
+
+export async function addFavorite(
+  baseUrl: string,
+  token: string,
+  label: string,
+  body?: { text_en?: string; text_kh?: string; notes?: string },
+  fetcher: Fetcher = fetch,
+): Promise<FavoriteSignItem> {
+  const headers: HeadersInit = {
+    Authorization: `Bearer ${token}`,
+    "Content-Type": "application/json",
+  };
+
+  const response = await fetcher(
+    `${baseUrl.replace(/\/$/, "")}/api/v1/me/favorites/${encodeURIComponent(label)}`,
+    {
+      method: "PUT",
+      headers,
+      body: body ? JSON.stringify(body) : undefined,
+    },
+  );
+
+  const payload = (await response.json().catch(() => ({}))) as {
+    data?: FavoriteSignItem;
+    detail?: string;
+    message?: string;
+  };
+
+  if (!response.ok) {
+    throw new Error(payload.message || payload.detail || "Failed to save favorite");
+  }
+
+  if (!payload.data) throw new Error("Invalid response saving favorite");
+  return payload.data;
+}
+
+export async function removeFavorite(
+  baseUrl: string,
+  token: string,
+  label: string,
+  fetcher: Fetcher = fetch,
+): Promise<boolean> {
+  const headers: HeadersInit = {
+    Authorization: `Bearer ${token}`,
+  };
+
+  const response = await fetcher(
+    `${baseUrl.replace(/\/$/, "")}/api/v1/me/favorites/${encodeURIComponent(label)}`,
+    {
+      method: "DELETE",
+      headers,
+    },
+  );
+
+  const payload = (await response.json().catch(() => ({}))) as {
+    data?: { removed: boolean; label: string };
+    detail?: string;
+    message?: string;
+  };
+
+  if (!response.ok) {
+    throw new Error(payload.message || payload.detail || "Failed to remove favorite");
+  }
+
+  return payload.data?.removed ?? true;
+}
+
+export async function getUserPreferences(
+  baseUrl: string,
+  token?: string,
+  fetcher: Fetcher = fetch,
+): Promise<UserPreferences> {
+  const headers: HeadersInit = {};
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  const response = await fetcher(`${baseUrl.replace(/\/$/, "")}/api/v1/me/preferences`, {
+    method: "GET",
+    headers,
+  });
+
+  const payload = (await response.json().catch(() => ({}))) as {
+    data?: UserPreferences;
+    detail?: string;
+    message?: string;
+  };
+
+  if (!response.ok) {
+    throw new Error(payload.message || payload.detail || "Failed to retrieve user preferences");
+  }
+
+  return payload.data ?? {};
+}
+
+export async function updateUserPreferences(
+  baseUrl: string,
+  token: string,
+  preferences: Partial<UserPreferences>,
+  fetcher: Fetcher = fetch,
+): Promise<UserPreferences> {
+  const headers: HeadersInit = {
+    Authorization: `Bearer ${token}`,
+    "Content-Type": "application/json",
+  };
+
+  const response = await fetcher(`${baseUrl.replace(/\/$/, "")}/api/v1/me/preferences`, {
+    method: "PATCH",
+    headers,
+    body: JSON.stringify(preferences),
+  });
+
+  const payload = (await response.json().catch(() => ({}))) as {
+    data?: UserPreferences;
+    detail?: string;
+    message?: string;
+  };
+
+  if (!response.ok) {
+    throw new Error(payload.message || payload.detail || "Failed to update preferences");
+  }
+
+  return payload.data ?? {};
+}
+

@@ -73,6 +73,9 @@ import {
   Repeat,
   Film,
   Plus,
+  Bookmark,
+  BookmarkCheck,
+  Star,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/app/auth-provider";
@@ -90,12 +93,18 @@ import {
   savePredictionHistory,
   deletePredictionHistory,
   reloadActiveModel,
+  listFavorites,
+  addFavorite,
+  removeFavorite,
+  getUserPreferences,
+  updateUserPreferences,
   type ActiveModelInfo,
   type Prediction,
   type MediaPredictionResult,
   type SentencePredictionResult,
   type SignPhraseOption,
   type SignRenderResult,
+  type FavoriteSignItem,
 } from "@/lib/api";
 import { PredictionEventGate } from "@/lib/recognition";
 import {
@@ -248,6 +257,10 @@ export default function DashboardPage() {
   const [profileImagePreview, setProfileImagePreview] = useState<string>();
   const [profileFormError, setProfileFormError] = useState<string | null>(null);
   const [isSavingProfile, setIsSavingProfile] = useState(false);
+
+  // User Favorites state
+  const [favoriteSigns, setFavoriteSigns] = useState<FavoriteSignItem[]>([]);
+  const [isFavoritesLoading, setIsFavoritesLoading] = useState(false);
 
   // In-Dashboard Detection Lab state
   const [labPrediction, setLabPrediction] = useState<Prediction | null>(null);
@@ -560,6 +573,84 @@ export default function DashboardPage() {
       mounted = false;
     };
   }, [activeNavTab, token]);
+
+  // Load User Favorite Signs from backend
+  useEffect(() => {
+    if (!token) {
+      setFavoriteSigns([]);
+      return;
+    }
+    let mounted = true;
+    setIsFavoritesLoading(true);
+    listFavorites(apiUrl, token, fetch)
+      .then((data) => {
+        if (mounted && Array.isArray(data)) {
+          setFavoriteSigns(data);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (mounted) setIsFavoritesLoading(false);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [token]);
+
+  // Load User Preferences on sign in
+  useEffect(() => {
+    if (!token) return;
+    let mounted = true;
+    getUserPreferences(apiUrl, token, fetch)
+      .then((prefs) => {
+        if (!mounted || !prefs) return;
+        if (prefs.theme && (prefs.theme === "dark" || prefs.theme === "light")) {
+          setTheme(prefs.theme);
+        }
+        if (prefs.display_language && (prefs.display_language === "en" || prefs.display_language === "kh")) {
+          setLanguage(prefs.display_language);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, [token]);
+
+  const isFavorite = useCallback(
+    (label: string) => {
+      if (!label) return false;
+      const clean = label.trim().toLowerCase();
+      return favoriteSigns.some((f) => f.label.toLowerCase() === clean);
+    },
+    [favoriteSigns]
+  );
+
+  const handleToggleFavorite = async (
+    label: string,
+    metadata?: { text_en?: string; text_kh?: string; notes?: string }
+  ) => {
+    if (!token) {
+      toast.error(language === "kh" ? "សូមចូលគណនីជាមុនសិន" : "Please log in to save favorites");
+      return;
+    }
+    const clean = label.trim();
+    if (!clean) return;
+    const alreadySaved = isFavorite(clean);
+    try {
+      if (alreadySaved) {
+        await removeFavorite(apiUrl, token, clean, fetch);
+        setFavoriteSigns((prev) => prev.filter((f) => f.label.toLowerCase() !== clean.toLowerCase()));
+        toast.success(language === "kh" ? "បានលុបចេញពីចំណូលចិត្ត" : `Removed "${clean}" from favorites`);
+      } else {
+        const saved = await addFavorite(apiUrl, token, clean, metadata, fetch);
+        setFavoriteSigns((prev) => [saved, ...prev.filter((f) => f.label.toLowerCase() !== clean.toLowerCase())]);
+        toast.success(language === "kh" ? "បានរក្សាទុកក្នុងចំណូលចិត្ត" : `Saved "${clean}" to favorites`);
+      }
+    } catch (err: any) {
+      toast.error(err?.message || (language === "kh" ? "បរាជ័យក្នុងការកែប្រែចំណូលចិត្ត" : "Failed to update favorite"));
+    }
+  };
 
   const roles: string[] = useMemo(() => {
     const collected = [
@@ -1291,12 +1382,14 @@ export default function DashboardPage() {
         sign.khmer.toLowerCase().includes(vocabSearch.toLowerCase()) ||
         sign.english.toLowerCase().includes(vocabSearch.toLowerCase()) ||
         sign.phonetic.toLowerCase().includes(vocabSearch.toLowerCase());
+      const isFav = isFavorite(sign.english) || isFavorite(sign.khmer);
       const matchesCategory =
         vocabCategory === "all" ||
+        (vocabCategory === "favorites" && isFav) ||
         sign.category.toLowerCase() === vocabCategory.toLowerCase();
       return matchesSearch && matchesCategory;
     });
-  }, [vocabSearch, vocabCategory]);
+  }, [vocabSearch, vocabCategory, isFavorite]);
 
   const avgConfidence = useMemo(() => {
     if (history.length === 0) return 95;
@@ -2370,6 +2463,24 @@ export default function DashboardPage() {
                     >
                       <Volume2 className="w-4 h-4" />
                       <span>{language === "kh" ? "សំឡេង English" : "Play English Audio"}</span>
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => void handleToggleFavorite(currentSample.english, { text_en: currentSample.english, text_kh: currentSample.khmer, notes: currentSample.categoryEn })}
+                      className={`h-10 rounded-xl text-sm gap-2 border cursor-pointer font-semibold px-4 transition-all ${
+                        isFavorite(currentSample.english) || isFavorite(currentSample.khmer)
+                          ? "border-amber-500/50 text-amber-500 bg-amber-500/10 hover:bg-amber-500/20"
+                          : "border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                      }`}
+                      title={isFavorite(currentSample.english) || isFavorite(currentSample.khmer) ? "Remove from favorites" : "Save to favorites"}
+                    >
+                      <Bookmark className={`w-4 h-4 ${isFavorite(currentSample.english) || isFavorite(currentSample.khmer) ? "fill-amber-500" : ""}`} />
+                      <span>
+                        {isFavorite(currentSample.english) || isFavorite(currentSample.khmer)
+                          ? (language === "kh" ? "បានរក្សាទុក" : "Saved")
+                          : (language === "kh" ? "ចំណូលចិត្ត" : "Save Sign")}
+                      </span>
                     </Button>
                   </div>
                 </div>
@@ -4168,34 +4279,73 @@ export default function DashboardPage() {
                 />
               </div>
               <div className="flex flex-wrap gap-1.5">
-                {["all", "greetings", "courtesy", "conversation", "emergency", "basic"].map((cat) => (
+                {["all", "favorites", "greetings", "courtesy", "conversation", "emergency", "basic"].map((cat) => (
                   <button
                     key={cat}
                     onClick={() => setVocabCategory(cat)}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-semibold capitalize transition-all cursor-pointer ${
+                    className={`px-3 py-1.5 rounded-xl text-xs font-semibold capitalize transition-all cursor-pointer flex items-center gap-1.5 ${
                       vocabCategory === cat
-                        ? "bg-amber-500 text-slate-950 font-bold"
+                        ? "bg-amber-500 text-slate-950 font-bold shadow-xs"
                         : "bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white"
                     }`}
                   >
-                    {cat}
+                    {cat === "favorites" && <Bookmark className="w-3.5 h-3.5 fill-current" />}
+                    <span>
+                      {cat === "favorites"
+                        ? (language === "kh" ? "ចំណូលចិត្ត" : "Saved Signs")
+                        : cat}
+                    </span>
+                    {cat === "favorites" && favoriteSigns.length > 0 && (
+                      <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-slate-950/20 text-slate-950 dark:bg-white/20 dark:text-white font-bold">
+                        {favoriteSigns.length}
+                      </span>
+                    )}
                   </button>
                 ))}
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {filteredVocabulary.map((sign, idx) => (
-                <div key={idx} className="p-4 rounded-2xl bg-white dark:bg-[#080c18] border border-slate-200 dark:border-slate-800/90 hover:border-amber-500/40 transition-all flex flex-col justify-between gap-3 shadow-xs">
-                  <div>
-                    <div className="flex items-center justify-between mb-1.5">
-                      <Badge variant="outline" className="text-[10px] border-amber-500/30 text-amber-600 dark:text-amber-400 bg-amber-500/10">
-                        {language === "kh" ? sign.categoryKh : sign.category}
-                      </Badge>
-                      <Badge variant="outline" className="text-[10px] border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400">
-                        {sign.difficulty}
-                      </Badge>
-                    </div>
+              {filteredVocabulary.length === 0 ? (
+                <div className="col-span-full py-12 text-center rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 p-6">
+                  <Bookmark className="w-8 h-8 text-slate-400 mx-auto mb-2 opacity-50" />
+                  <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
+                    {vocabCategory === "favorites"
+                      ? (language === "kh" ? "មិនទាន់មានពាក្យកត់ចំណាំក្នុងចំណូលចិត្តនៅឡើយទេ" : "No saved signs yet")
+                      : (language === "kh" ? "រកមិនឃើញពាក្យដែលត្រូវគ្នាទេ" : "No matching signs found")}
+                  </p>
+                  <p className="text-xs text-slate-500 mt-1">
+                    {vocabCategory === "favorites"
+                      ? (language === "kh" ? "ចុចលើរូបសញ្ញាចំណាំលើកាតណាមួយដើម្បីរក្សាទុក" : "Click the bookmark icon on any sign to save it here for practice")
+                      : (language === "kh" ? "សូមសាកល្បងពាក្យគន្លឹះផ្សេងទៀត" : "Try searching for a different keyword or category")}
+                  </p>
+                </div>
+              ) : (
+                filteredVocabulary.map((sign, idx) => (
+                  <div key={idx} className="p-4 rounded-2xl bg-white dark:bg-[#080c18] border border-slate-200 dark:border-slate-800/90 hover:border-amber-500/40 transition-all flex flex-col justify-between gap-3 shadow-xs">
+                    <div>
+                      <div className="flex items-center justify-between mb-1.5">
+                        <Badge variant="outline" className="text-[10px] border-amber-500/30 text-amber-600 dark:text-amber-400 bg-amber-500/10">
+                          {language === "kh" ? sign.categoryKh : sign.category}
+                        </Badge>
+                        <div className="flex items-center gap-1.5">
+                          <Badge variant="outline" className="text-[10px] border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400">
+                            {sign.difficulty}
+                          </Badge>
+                          <button
+                            type="button"
+                            onClick={() => void handleToggleFavorite(sign.english, { text_en: sign.english, text_kh: sign.khmer, notes: sign.category })}
+                            className={`p-1 rounded-lg transition-colors cursor-pointer ${
+                              isFavorite(sign.english) || isFavorite(sign.khmer)
+                                ? "text-amber-500 bg-amber-500/10 hover:bg-amber-500/20"
+                                : "text-slate-400 hover:text-amber-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+                            }`}
+                            title={isFavorite(sign.english) || isFavorite(sign.khmer) ? "Remove from saved signs" : "Save sign to favorites"}
+                          >
+                            <Bookmark className={`w-3.5 h-3.5 ${isFavorite(sign.english) || isFavorite(sign.khmer) ? "fill-amber-500" : ""}`} />
+                          </button>
+                        </div>
+                      </div>
                     <h4 className="text-xl font-bold text-slate-900 dark:text-white">{sign.khmer}</h4>
                     <p className="text-xs text-slate-500 dark:text-slate-400">{sign.english}</p>
                     <p className="text-[11px] text-slate-400 dark:text-slate-500 font-mono mt-1">
@@ -4250,7 +4400,8 @@ export default function DashboardPage() {
                     </Button>
                   </div>
                 </div>
-              ))}
+              )))
+            }
             </div>
           </div>
         )}

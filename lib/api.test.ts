@@ -18,6 +18,11 @@ import {
   toggleUserAccountStatus,
   sendUserEmailAction,
   uploadSignPhraseClip,
+  listFavorites,
+  addFavorite,
+  removeFavorite,
+  getUserPreferences,
+  updateUserPreferences,
 } from "./api";
 
 describe("api helpers", () => {
@@ -570,6 +575,88 @@ describe("api helpers", () => {
       }),
     );
   });
+
+  it("listFavorites returns user favorite sign items", async () => {
+    const mockFavs = [
+      { id: "fav-1", label: "hello", text_en: "Hello", text_kh: "សួស្តី", notes: "Greeting", created_at: "2026-10-08T00:00:00Z" },
+    ];
+    const fetcher = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ success: true, data: mockFavs }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+
+    const result = await listFavorites("http://localhost:8000", "user-token", fetcher);
+    expect(result).toEqual(mockFavs);
+    expect(fetcher).toHaveBeenCalledWith(
+      "http://localhost:8000/api/v1/me/favorites",
+      expect.objectContaining({
+        method: "GET",
+        headers: { Authorization: "Bearer user-token" },
+      }),
+    );
+  });
+
+  it("addFavorite and removeFavorite manage user favorites", async () => {
+    const savedItem = { id: "fav-2", label: "thanks", text_en: "Thank you", text_kh: "អរគុណ", notes: null, created_at: "2026-10-08T00:00:00Z" };
+    const fetcher = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ success: true, status: 1, data: savedItem }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ success: true, data: { removed: true, label: "thanks" } }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        }),
+      );
+
+    const added = await addFavorite(
+      "http://localhost:8000",
+      "user-token",
+      "thanks",
+      { text_en: "Thank you", text_kh: "អរគុណ" },
+      fetcher,
+    );
+    expect(added).toEqual(savedItem);
+
+    const removed = await removeFavorite("http://localhost:8000", "user-token", "thanks", fetcher);
+    expect(removed).toBe(true);
+  });
+
+  it("getUserPreferences and updateUserPreferences fetch and merge account settings", async () => {
+    const prefs = { theme: "dark", display_language: "km", voice_speed: 1.25 };
+    const fetcher = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ success: true, data: prefs }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ success: true, data: { ...prefs, audio_chime: true } }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        }),
+      );
+
+    const getResult = await getUserPreferences("http://localhost:8000", "user-token", fetcher);
+    expect(getResult).toEqual(prefs);
+
+    const updated = await updateUserPreferences(
+      "http://localhost:8000",
+      "user-token",
+      { audio_chime: true },
+      fetcher,
+    );
+    expect(updated).toEqual({ ...prefs, audio_chime: true });
+  });
 });
+
 
 
