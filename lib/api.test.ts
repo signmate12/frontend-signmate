@@ -24,6 +24,7 @@ import {
   getUserPreferences,
   updateUserPreferences,
   submitPredictionFeedback,
+  cancelTrainingJob,
 } from "./api";
 
 describe("api helpers", () => {
@@ -700,6 +701,34 @@ describe("api helpers", () => {
         headers: {
           "Content-Type": "application/json",
           Authorization: "Bearer user-token",
+        },
+      }),
+    );
+  });
+
+  it("cancelTrainingJob posts cancel trigger to training jobs endpoint", async () => {
+    const cancelledJob = {
+      id: "job-1",
+      state: "cancelled",
+      model_version: "v2",
+      dataset_title: "Dataset 1",
+      created_at: "2026-10-08T00:00:00Z",
+    };
+    const fetcher = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ data: cancelledJob, message: "Job cancelled" }), {
+        status: 202,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+
+    const result = await cancelTrainingJob("http://localhost:8000", "admin-token", "job-1", fetcher);
+    expect(result).toEqual(cancelledJob);
+    expect(fetcher).toHaveBeenCalledWith(
+      "http://localhost:8000/api/v1/training/admin/jobs/job-1/cancel",
+      expect.objectContaining({
+        method: "POST",
+        headers: {
+          Authorization: "Bearer admin-token",
         },
       }),
     );

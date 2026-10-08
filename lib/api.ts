@@ -857,7 +857,7 @@ export async function submitResearcherApplication(
 
 export type TrainingJobItem = {
   id: string;
-  state: "queued" | "running" | "succeeded" | "failed";
+  state: "queued" | "running" | "succeeded" | "failed" | "cancelled";
   dataset_version_id?: string | null;
   model_version?: string | null;
   dataset_title?: string | null;
@@ -950,6 +950,36 @@ export async function getTrainingJob(
 
   if (!payload.data) {
     throw new Error("Invalid training job response");
+  }
+
+  return payload.data;
+}
+
+export async function cancelTrainingJob(
+  baseUrl: string,
+  token: string,
+  jobId: string,
+  fetcher: Fetcher = fetch,
+): Promise<TrainingJobItem> {
+  const response = await fetcher(`${baseUrl.replace(/\/$/, "")}/api/v1/training/admin/jobs/${encodeURIComponent(jobId)}/cancel`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+
+  const payload = (await response.json().catch(() => ({}))) as {
+    data?: TrainingJobItem;
+    detail?: string;
+    message?: string;
+  };
+
+  if (!response.ok) {
+    throw new Error(payload.message || payload.detail || "Failed to cancel training job");
+  }
+
+  if (!payload.data) {
+    throw new Error("Invalid training job cancellation response");
   }
 
   return payload.data;

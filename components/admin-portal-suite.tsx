@@ -73,6 +73,7 @@ import {
   setActiveModelVersion,
   listTrainingJobs,
   createTrainingJob,
+  cancelTrainingJob,
 } from "@/lib/api";
 import { getPublicDatasets, type PublicDataset } from "@/lib/datasets";
 
@@ -168,6 +169,7 @@ export function AdminPortalSuite({
   const [selectedDatasetId, setSelectedDatasetId] = useState(targetDatasetId || "");
   const [newModelVersionSlug, setNewModelVersionSlug] = useState("");
   const [isStartingTraining, setIsStartingTraining] = useState(false);
+  const [cancellingJobId, setCancellingJobId] = useState<string | null>(null);
 
   useEffect(() => {
     if (targetDatasetId) {
@@ -470,6 +472,24 @@ export function AdminPortalSuite({
       toast.error(err instanceof Error ? err.message : "Failed to queue training job");
     } finally {
       setIsStartingTraining(false);
+    }
+  };
+
+  const handleCancelTraining = async (jobId: string) => {
+    if (!token || cancellingJobId) return;
+    setCancellingJobId(jobId);
+    try {
+      await cancelTrainingJob(apiUrl, token, jobId);
+      toast.success(
+        language === "kh"
+          ? "ការងារបង្វឹកត្រូវបានបោះបង់ដោយជោគជ័យ!"
+          : "Training job cancelled successfully!"
+      );
+      await fetchTrainingData();
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to cancel training job");
+    } finally {
+      setCancellingJobId(null);
     }
   };
 
@@ -1258,6 +1278,7 @@ export function AdminPortalSuite({
                       const isRunning = job.state === "running";
                       const isQueued = job.state === "queued";
                       const isFailed = job.state === "failed";
+                      const isCancelled = job.state === "cancelled";
 
                       return (
                         <tr key={job.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-900/40 transition-colors">
@@ -1290,6 +1311,8 @@ export function AdminPortalSuite({
                                   ? "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20"
                                   : isQueued
                                   ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20"
+                                  : isCancelled
+                                  ? "bg-slate-500/10 text-slate-600 dark:text-slate-400 border-slate-500/20"
                                   : "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20"
                               }`}
                             >
@@ -1301,6 +1324,8 @@ export function AdminPortalSuite({
                                     ? "bg-blue-500 animate-ping"
                                     : isQueued
                                     ? "bg-amber-500 animate-pulse"
+                                    : isCancelled
+                                    ? "bg-slate-400"
                                     : "bg-rose-500"
                                 }`}
                               />
@@ -1324,6 +1349,29 @@ export function AdminPortalSuite({
                                 <CheckCircle className="w-3.5 h-3.5" />
                                 <span>Deploy Model</span>
                               </Button>
+                            )}
+
+                            {(isQueued || isRunning) && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => handleCancelTraining(job.id)}
+                                disabled={cancellingJobId === job.id}
+                                className="h-7 text-xs rounded-xl border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 font-semibold gap-1.5 cursor-pointer"
+                              >
+                                {cancellingJobId === job.id ? (
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                ) : (
+                                  <X className="w-3.5 h-3.5" />
+                                )}
+                                <span>{language === "kh" ? "បោះបង់" : "Cancel"}</span>
+                              </Button>
+                            )}
+
+                            {isCancelled && (
+                              <span className="text-slate-400 text-[11px] font-mono">
+                                {language === "kh" ? "បានបោះបង់" : "Cancelled"}
+                              </span>
                             )}
 
                             {isFailed && (
