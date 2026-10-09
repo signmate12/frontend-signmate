@@ -26,6 +26,7 @@ import {
   submitPredictionFeedback,
   cancelTrainingJob,
   deleteModelVersion,
+  rollbackModelVersion,
   getTrainingJobEvaluation,
 } from "./api";
 
@@ -816,6 +817,55 @@ describe("api helpers", () => {
     await expect(
       getTrainingJobEvaluation("http://localhost:8000", "admin-token", "missing-job", fetcher),
     ).rejects.toThrow("Training job not found");
+  });
+
+  it("rollbackModelVersion posts to admin rollback endpoint and returns restored model", async () => {
+    const mockRolledBackModel = {
+      version: "signmate_v1",
+      status: "active" as const,
+      is_previous: false,
+      source: "upload",
+      num_classes: 2,
+      test_accuracy: 0.92,
+    };
+    const fetcher = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          data: mockRolledBackModel,
+          message: "Successfully rolled back to model signmate_v1",
+        }),
+        {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        },
+      ),
+    );
+
+    const result = await rollbackModelVersion("http://localhost:8000", "admin-token", fetcher);
+    expect(result.data).toEqual(mockRolledBackModel);
+    expect(result.message).toBe("Successfully rolled back to model signmate_v1");
+    expect(fetcher).toHaveBeenCalledWith(
+      "http://localhost:8000/api/v1/admin/models/rollback",
+      expect.objectContaining({
+        method: "POST",
+        headers: {
+          Authorization: "Bearer admin-token",
+        },
+      }),
+    );
+  });
+
+  it("rollbackModelVersion throws descriptive error when no previous version exists", async () => {
+    const fetcher = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ detail: "No previous model version available for rollback" }), {
+        status: 409,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+
+    await expect(
+      rollbackModelVersion("http://localhost:8000", "admin-token", fetcher),
+    ).rejects.toThrow("No previous model version available for rollback");
   });
 });
 

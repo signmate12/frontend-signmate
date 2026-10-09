@@ -39,6 +39,7 @@ import {
   Phone,
   Building2,
   Globe,
+  RotateCcw,
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -81,6 +82,7 @@ import {
   uploadModelVersion,
   setActiveModelVersion,
   deleteModelVersion,
+  rollbackModelVersion,
   listTrainingJobs,
   createTrainingJob,
   cancelTrainingJob,
@@ -170,6 +172,9 @@ export function AdminPortalSuite({
   const [uploadFile, setUploadFile] = useState<File | null>(null);
   const [uploadAccuracy, setUploadAccuracy] = useState("");
   const [uploadingModel, setUploadingModel] = useState(false);
+  const [rollingBack, setRollingBack] = useState(false);
+
+  const previousModel = useMemo(() => modelVersions.find((m) => m.is_previous), [modelVersions]);
 
   // ─────────────────────────────────────────────────────────────
   // 3. TRAINING STATE
@@ -439,6 +444,31 @@ export function AdminPortalSuite({
       toast.error(err instanceof Error ? err.message : "Failed to delete model version");
     } finally {
       setDeletingVersion(null);
+    }
+  };
+
+  const handleRollbackModel = async () => {
+    if (!token) return;
+    const targetName = previousModel ? ` "${previousModel.version}"` : "";
+    const confirmMsg =
+      language === "kh"
+        ? `តើអ្នកពិតជាចង់ត្រឡប់ម៉ូដែលទៅកាន់កំណែមុន${targetName}មែនទេ? ប្រព័ន្ធនឹងប្តូរម៉ូដែលផ្ទាល់ភ្លាមៗ (Zero Downtime)។`
+        : `Are you sure you want to rollback to the previous model version${targetName}? The active model will be hot-reloaded immediately with zero downtime.`;
+    if (!window.confirm(confirmMsg)) return;
+
+    setRollingBack(true);
+    try {
+      const res = await rollbackModelVersion(apiUrl, token);
+      toast.success(
+        language === "kh"
+          ? `បានត្រឡប់ទៅកាន់ម៉ូដែល ${res.data.version} ដោយជោគជ័យ!`
+          : res.message || `Successfully rolled back to model ${res.data.version}!`
+      );
+      await Promise.all([fetchModel(), fetchModelVersions()]);
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to rollback model");
+    } finally {
+      setRollingBack(false);
     }
   };
 
@@ -1014,6 +1044,27 @@ export function AdminPortalSuite({
                 <UploadCloud className="w-4 h-4 text-emerald-200" />
                 <span>{language === "kh" ? "បង្ហោះម៉ូដែលថ្មី" : "Upload New Model"}</span>
               </Button>
+
+              {previousModel && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleRollbackModel}
+                  disabled={rollingBack || reloading}
+                  className="h-10 px-4 rounded-xl border-amber-500/50 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20 text-xs font-semibold gap-2 cursor-pointer shadow-xs"
+                >
+                  {rollingBack ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <RotateCcw className="w-3.5 h-3.5 text-amber-400" />
+                  )}
+                  <span>
+                    {rollingBack
+                      ? (language === "kh" ? "កំពុងត្រឡប់..." : "Rolling back...")
+                      : (language === "kh" ? `ត្រឡប់ទៅ ${previousModel.version}` : `Rollback to ${previousModel.version}`)}
+                  </span>
+                </Button>
+              )}
             </div>
           </div>
 
@@ -1133,6 +1184,11 @@ export function AdminPortalSuite({
                                   Live Active
                                 </span>
                               )}
+                              {mv.is_previous && !isActive && (
+                                <span className="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 text-[10px] font-bold">
+                                  {language === "kh" ? "កំណែមុន (Rollback)" : "Previous Target"}
+                                </span>
+                              )}
                             </div>
                           </td>
                           <td className="py-3.5 px-4">
@@ -1164,21 +1220,34 @@ export function AdminPortalSuite({
                               </span>
                             ) : (
                               <div className="flex items-center justify-end gap-2">
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={() => handleActivateVersion(mv.version)}
-                                  disabled={isActivating || reloading || deletingVersion === mv.version}
-                                  className="h-7 text-xs rounded-xl border-teal-500/40 text-teal-600 dark:text-teal-400 hover:bg-teal-500/10 font-semibold gap-1.5 cursor-pointer"
-                                >
-                                  {isActivating ? <Loader2 className="w-3 h-3 animate-spin" /> : <ToggleRight className="w-3.5 h-3.5" />}
-                                  <span>{language === "kh" ? "ដំណើរការ" : "Activate & Hot-Reload"}</span>
-                                </Button>
+                                {mv.is_previous ? (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={handleRollbackModel}
+                                    disabled={rollingBack || reloading || isActivating || deletingVersion === mv.version}
+                                    className="h-7 text-xs rounded-xl border-amber-500/40 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 font-semibold gap-1.5 cursor-pointer"
+                                  >
+                                    {rollingBack ? <Loader2 className="w-3 h-3 animate-spin" /> : <RotateCcw className="w-3.5 h-3.5" />}
+                                    <span>{language === "kh" ? "ត្រឡប់ទៅវិញ" : "Rollback to This"}</span>
+                                  </Button>
+                                ) : (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => handleActivateVersion(mv.version)}
+                                    disabled={isActivating || reloading || deletingVersion === mv.version || rollingBack}
+                                    className="h-7 text-xs rounded-xl border-teal-500/40 text-teal-600 dark:text-teal-400 hover:bg-teal-500/10 font-semibold gap-1.5 cursor-pointer"
+                                  >
+                                    {isActivating ? <Loader2 className="w-3 h-3 animate-spin" /> : <ToggleRight className="w-3.5 h-3.5" />}
+                                    <span>{language === "kh" ? "ដំណើរការ" : "Activate & Hot-Reload"}</span>
+                                  </Button>
+                                )}
                                 <Button
                                   size="sm"
                                   variant="outline"
                                   onClick={() => handleDeleteVersion(mv.version)}
-                                  disabled={deletingVersion === mv.version || isActivating || reloading}
+                                  disabled={deletingVersion === mv.version || isActivating || reloading || rollingBack}
                                   className="h-7 text-xs rounded-xl border-rose-500/40 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 font-semibold gap-1.5 cursor-pointer"
                                   title={language === "kh" ? "លុបកំណែម៉ូដែល" : "Delete model version"}
                                 >

@@ -715,6 +715,7 @@ export async function sendUserEmailAction(
 export type ModelVersionItem = {
   version: string;
   status: "active" | "inactive";
+  is_previous?: boolean;
   source: string;
   num_classes: number;
   test_accuracy: number | null;
@@ -853,6 +854,41 @@ export async function deleteModelVersion(
   }
 
   return payload.data;
+}
+
+export async function rollbackModelVersion(
+  baseUrl: string,
+  token: string,
+  fetcher: Fetcher = fetch,
+): Promise<{ data: ModelVersionItem; message: string }> {
+  const response = await fetcher(
+    `${baseUrl.replace(/\/$/, "")}/api/v1/admin/models/rollback`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    },
+  );
+
+  const payload = (await response.json().catch(() => ({}))) as {
+    data?: ModelVersionItem;
+    message?: string;
+    detail?: string;
+  };
+
+  if (!response.ok) {
+    throw new Error(payload.message || payload.detail || "Failed to rollback model version");
+  }
+
+  if (!payload.data) {
+    throw new Error("Invalid model rollback response");
+  }
+
+  return {
+    data: payload.data,
+    message: payload.message || `Successfully rolled back to model ${payload.data.version}`,
+  };
 }
 
 export type ResearcherApplicationParams = {
