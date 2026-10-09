@@ -29,7 +29,13 @@ import {
   rollbackModelVersion,
   getTrainingJobEvaluation,
   getTrainingJobEvents,
+  getModelCandidates,
+  getModelCandidate,
+  approveModelCandidate,
+  rejectModelCandidate,
+  getCadt38PromotionReport,
 } from "./api";
+
 
 describe("api helpers", () => {
   it("predictLandmarks returns the prediction returned by the gateway", async () => {
@@ -932,7 +938,109 @@ describe("api helpers", () => {
       getTrainingJobEvents("http://localhost:8000", "admin-token", "missing-job", fetcher),
     ).rejects.toThrow("Training job not found");
   });
+
+  it("getModelCandidates fetches candidates with optional status filter", async () => {
+    const candidates = [
+      { id: "cand-1", model_version: "v2", candidate_status: "pending_approval", created_at: "2026-10-09T00:00:00Z" },
+    ];
+    const fetcher = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ data: candidates }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+
+    const result = await getModelCandidates("http://localhost:8000", "admin-token", "pending_approval", fetcher);
+    expect(result).toEqual(candidates);
+    expect(fetcher).toHaveBeenCalledWith(
+      "http://localhost:8000/api/v1/training/admin/candidates?status=pending_approval",
+      expect.objectContaining({
+        method: "GET",
+        headers: { Authorization: "Bearer admin-token" },
+      }),
+    );
+  });
+
+  it("getModelCandidate fetches single candidate by ID", async () => {
+    const candidate = { id: "cand-1", model_version: "v2", candidate_status: "pending_approval", created_at: "2026-10-09T00:00:00Z" };
+    const fetcher = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ data: candidate }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+
+    const result = await getModelCandidate("http://localhost:8000", "admin-token", "cand-1", fetcher);
+    expect(result).toEqual(candidate);
+  });
+
+  it("approveModelCandidate posts approval", async () => {
+    const approved = { id: "cand-1", candidate_status: "approved" };
+    const fetcher = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ data: approved }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+
+    const result = await approveModelCandidate("http://localhost:8000", "admin-token", "cand-1", fetcher);
+    expect(result).toEqual(approved);
+    expect(fetcher).toHaveBeenCalledWith(
+      "http://localhost:8000/api/v1/training/admin/candidates/cand-1/approve",
+      expect.objectContaining({
+        method: "POST",
+        headers: { Authorization: "Bearer admin-token" },
+      }),
+    );
+  });
+
+  it("rejectModelCandidate posts rejection with reason", async () => {
+    const rejected = { id: "cand-1", candidate_status: "rejected", rejection_reason: "Low accuracy" };
+    const fetcher = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ data: rejected }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+
+    const result = await rejectModelCandidate("http://localhost:8000", "admin-token", "cand-1", "Low accuracy", fetcher);
+    expect(result).toEqual(rejected);
+    expect(fetcher).toHaveBeenCalledWith(
+      "http://localhost:8000/api/v1/training/admin/candidates/cand-1/reject",
+      expect.objectContaining({
+        method: "POST",
+        headers: { Authorization: "Bearer admin-token", "Content-Type": "application/json" },
+        body: JSON.stringify({ reason: "Low accuracy" }),
+      }),
+    );
+  });
+
+  it("getCadt38PromotionReport fetches CADT38 report", async () => {
+    const report = {
+      ready: false,
+      minimums: { verified_videos: 30, signers: 5, approved_unique_frames: 100 },
+      candidates: [],
+      blocked_candidates: [],
+    };
+    const fetcher = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ data: report }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+
+    const result = await getCadt38PromotionReport("http://localhost:8000", "admin-token", fetcher);
+    expect(result).toEqual(report);
+    expect(fetcher).toHaveBeenCalledWith(
+      "http://localhost:8000/api/v1/training/admin/candidates/cadt38-promotion",
+      expect.objectContaining({
+        method: "GET",
+        headers: { Authorization: "Bearer admin-token" },
+      }),
+    );
+  });
 });
+
 
 
 

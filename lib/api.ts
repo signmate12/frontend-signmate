@@ -1146,6 +1146,196 @@ export async function getTrainingJobEvents(
   return payload.data ?? [];
 }
 
+export type ModelCandidate = {
+  id: string;
+  model_version?: string | null;
+  candidate_status: "pending_approval" | "approved" | "rejected";
+  artifact_path?: string | null;
+  artifact_sha256?: string | null;
+  metrics?: Record<string, unknown>;
+  parameters?: Record<string, unknown>;
+  dataset_version_id?: string | null;
+  dataset_title?: string | null;
+  actor_user_id?: string | null;
+  approved_by?: string | null;
+  approved_at?: string | null;
+  rejection_reason?: string | null;
+  created_at: string;
+  completed_at?: string | null;
+};
+
+export type Cadt38CandidateItem = {
+  category: string;
+  label: string;
+  ready: boolean;
+  blocked_by: string[];
+  metadata_approved: boolean;
+  verified_video_samples: number;
+  verified_video_signers: number;
+  approved_unique_frames: number;
+};
+
+export type Cadt38PromotionReport = {
+  ready: boolean;
+  minimums: {
+    verified_videos: number;
+    signers: number;
+    approved_unique_frames: number;
+  };
+  candidates: Cadt38CandidateItem[];
+  blocked_candidates: Cadt38CandidateItem[];
+};
+
+export async function getModelCandidates(
+  baseUrl: string,
+  token: string,
+  status?: string,
+  fetcher: Fetcher = fetch,
+): Promise<ModelCandidate[]> {
+  const query = status ? `?status=${encodeURIComponent(status)}` : "";
+  const response = await fetcher(`${baseUrl.replace(/\/$/, "")}/api/v1/training/admin/candidates${query}`, {
+    method: "GET",
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+
+  const payload = (await response.json().catch(() => ({}))) as {
+    data?: ModelCandidate[];
+    detail?: string;
+    message?: string;
+  };
+
+  if (!response.ok) {
+    throw new Error(payload.message || payload.detail || "Failed to fetch model candidates");
+  }
+
+  return payload.data ?? [];
+}
+
+export async function getModelCandidate(
+  baseUrl: string,
+  token: string,
+  candidateId: string,
+  fetcher: Fetcher = fetch,
+): Promise<ModelCandidate> {
+  const response = await fetcher(
+    `${baseUrl.replace(/\/$/, "")}/api/v1/training/admin/candidates/${encodeURIComponent(candidateId)}`,
+    {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    },
+  );
+
+  const payload = (await response.json().catch(() => ({}))) as {
+    data?: ModelCandidate;
+    detail?: string;
+    message?: string;
+  };
+
+  if (!response.ok) {
+    throw new Error(payload.message || payload.detail || "Failed to fetch model candidate");
+  }
+
+  if (!payload.data) throw new Error("Model candidate response is invalid");
+  return payload.data;
+}
+
+export async function approveModelCandidate(
+  baseUrl: string,
+  token: string,
+  candidateId: string,
+  fetcher: Fetcher = fetch,
+): Promise<ModelCandidate> {
+  const response = await fetcher(
+    `${baseUrl.replace(/\/$/, "")}/api/v1/training/admin/candidates/${encodeURIComponent(candidateId)}/approve`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    },
+  );
+
+  const payload = (await response.json().catch(() => ({}))) as {
+    data?: ModelCandidate;
+    detail?: string;
+    message?: string;
+  };
+
+  if (!response.ok) {
+    throw new Error(payload.message || payload.detail || "Failed to approve model candidate");
+  }
+
+  if (!payload.data) throw new Error("Approval response is invalid");
+  return payload.data;
+}
+
+export async function rejectModelCandidate(
+  baseUrl: string,
+  token: string,
+  candidateId: string,
+  reason: string,
+  fetcher: Fetcher = fetch,
+): Promise<ModelCandidate> {
+  const response = await fetcher(
+    `${baseUrl.replace(/\/$/, "")}/api/v1/training/admin/candidates/${encodeURIComponent(candidateId)}/reject`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ reason }),
+    },
+  );
+
+  const payload = (await response.json().catch(() => ({}))) as {
+    data?: ModelCandidate;
+    detail?: string;
+    message?: string;
+  };
+
+  if (!response.ok) {
+    throw new Error(payload.message || payload.detail || "Failed to reject model candidate");
+  }
+
+  if (!payload.data) throw new Error("Rejection response is invalid");
+  return payload.data;
+}
+
+export async function getCadt38PromotionReport(
+  baseUrl: string,
+  token: string,
+  fetcher: Fetcher = fetch,
+): Promise<Cadt38PromotionReport> {
+  const response = await fetcher(
+    `${baseUrl.replace(/\/$/, "")}/api/v1/training/admin/candidates/cadt38-promotion`,
+    {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    },
+  );
+
+  const payload = (await response.json().catch(() => ({}))) as {
+    data?: Cadt38PromotionReport;
+    detail?: string;
+    message?: string;
+  };
+
+  if (!response.ok) {
+    throw new Error(payload.message || payload.detail || "Failed to fetch CADT38 promotion report");
+  }
+
+  if (!payload.data) throw new Error("CADT38 promotion report response is invalid");
+  return payload.data;
+}
+
+
 export type FavoriteSignItem = {
   id: string;
   label: string;
