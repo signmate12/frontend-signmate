@@ -44,6 +44,8 @@ import {
   Trash2,
   ShieldCheck,
   ShieldAlert,
+  Archive,
+  History,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useLanguage } from "@/components/language-provider";
@@ -77,6 +79,8 @@ import {
   type TrainingJobEvent,
   type ModelCandidate,
   type Cadt38PromotionReport,
+  type ModelReleaseItem,
+  type ModelReleaseEvent,
   getAdminUsers,
   getActiveModel,
   reloadActiveModel,
@@ -89,6 +93,10 @@ import {
   setActiveModelVersion,
   deleteModelVersion,
   rollbackModelVersion,
+  listModelReleases,
+  getModelRelease,
+  retireModelRelease,
+  getModelReleaseEvents,
   listTrainingJobs,
   createTrainingJob,
   cancelTrainingJob,
@@ -188,6 +196,19 @@ export function AdminPortalSuite({
 
   const previousModel = useMemo(() => modelVersions.find((m) => m.is_previous), [modelVersions]);
 
+  // Model Release History & Audited Retirement State
+  const [modelReleases, setModelReleases] = useState<ModelReleaseItem[]>([]);
+  const [modelReleasesLoading, setModelReleasesLoading] = useState(false);
+  const [releaseFilter, setReleaseFilter] = useState<string>("all");
+  const [selectedReleaseForEvents, setSelectedReleaseForEvents] = useState<ModelReleaseItem | null>(null);
+  const [releaseEvents, setReleaseEvents] = useState<ModelReleaseEvent[] | null>(null);
+  const [isReleaseEventsLoading, setIsReleaseEventsLoading] = useState(false);
+  const [isReleaseEventsModalOpen, setIsReleaseEventsModalOpen] = useState(false);
+  const [retiringRelease, setRetiringRelease] = useState<ModelReleaseItem | null>(null);
+  const [retirementReason, setRetirementReason] = useState("");
+  const [isSubmittingRetirement, setIsSubmittingRetirement] = useState(false);
+  const [isRetireModalOpen, setIsRetireModalOpen] = useState(false);
+
   // ─────────────────────────────────────────────────────────────
   // 3. TRAINING STATE
   // ─────────────────────────────────────────────────────────────
@@ -280,6 +301,21 @@ export function AdminPortalSuite({
       setModelVersionsLoading(false);
     }
   }, [token]);
+
+  // Fetch Model Releases
+  const fetchModelReleases = useCallback(async () => {
+    if (!token) return;
+    setModelReleasesLoading(true);
+    try {
+      const stateParam = releaseFilter === "all" ? undefined : releaseFilter;
+      const releases = await listModelReleases(apiUrl, token, stateParam);
+      setModelReleases(releases);
+    } catch {
+      // Model releases optional
+    } finally {
+      setModelReleasesLoading(false);
+    }
+  }, [token, releaseFilter]);
 
   // Fetch Training Data
   const fetchTrainingData = useCallback(async () => {
@@ -380,11 +416,18 @@ export function AdminPortalSuite({
     } else if (activeTab === "models") {
       fetchModel();
       fetchModelVersions();
+      fetchModelReleases();
     } else if (activeTab === "training") {
       fetchTrainingData();
       fetchCandidates();
     }
-  }, [activeTab, fetchUsers, fetchModel, fetchModelVersions, fetchTrainingData, fetchCandidates]);
+  }, [activeTab, fetchUsers, fetchModel, fetchModelVersions, fetchModelReleases, fetchTrainingData, fetchCandidates]);
+
+  useEffect(() => {
+    if (activeTab === "models") {
+      fetchModelReleases();
+    }
+  }, [activeTab, releaseFilter, fetchModelReleases]);
 
   useEffect(() => {
     if (activeTab === "training") {
@@ -520,7 +563,7 @@ export function AdminPortalSuite({
           ? `បានដំណើរការម៉ូដែល ${version} ដោយជោគជ័យ`
           : `Activated model ${version} with zero downtime`
       );
-      await Promise.all([fetchModel(), fetchModelVersions()]);
+      await Promise.all([fetchModel(), fetchModelVersions(), fetchModelReleases()]);
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Failed to activate model version");
     } finally {
@@ -544,7 +587,7 @@ export function AdminPortalSuite({
           ? `បានលុបម៉ូដែល ${version} ដោយជោគជ័យ`
           : `Model version ${version} deleted successfully`
       );
-      await fetchModelVersions();
+      await Promise.all([fetchModelVersions(), fetchModelReleases()]);
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Failed to delete model version");
     } finally {
@@ -569,7 +612,7 @@ export function AdminPortalSuite({
           ? `បានត្រឡប់ទៅកាន់ម៉ូដែល ${res.data.version} ដោយជោគជ័យ!`
           : res.message || `Successfully rolled back to model ${res.data.version}!`
       );
-      await Promise.all([fetchModel(), fetchModelVersions()]);
+      await Promise.all([fetchModel(), fetchModelVersions(), fetchModelReleases()]);
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Failed to rollback model");
     } finally {
@@ -608,11 +651,54 @@ export function AdminPortalSuite({
       setUploadVersionName("");
       setUploadFile(null);
       setUploadAccuracy("");
-      await Promise.all([fetchModel(), fetchModelVersions()]);
+      await Promise.all([fetchModel(), fetchModelVersions(), fetchModelReleases()]);
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Failed to upload model");
     } finally {
       setUploadingModel(false);
+    }
+  };
+
+  const handleOpenReleaseEvents = async (rel: ModelReleaseItem) => {
+    setSelectedReleaseForEvents(rel);
+    setIsReleaseEventsModalOpen(true);
+    setIsReleaseEventsLoading(true);
+    setReleaseEvents(null);
+    try {
+      const events = await getModelReleaseEvents(apiUrl, rel.id, token || undefined);
+      setReleaseEvents(events);
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to load release audit events");
+    } finally {
+      setIsReleaseEventsLoading(false);
+    }
+  };
+
+  const handleOpenRetireModal = (rel: ModelReleaseItem) => {
+    setRetiringRelease(rel);
+    setRetirementReason("");
+    setIsRetireModalOpen(true);
+  };
+
+  const handleRetireRelease = async () => {
+    if (!retiringRelease || !token) return;
+    const trimmed = retirementReason.trim();
+    if (!trimmed) {
+      toast.error(language === "kh" ? "សូមបញ្ចូលមូលហេតុនៃការចូលនិវត្តន៍" : "Please provide a retirement reason");
+      return;
+    }
+    setIsSubmittingRetirement(true);
+    try {
+      const res = await retireModelRelease(apiUrl, token, retiringRelease.id, { reason: trimmed });
+      toast.success(res.message || (language === "kh" ? "បានដាក់ឱ្យចូលនិវត្តន៍ដោយជោគជ័យ" : "Model release retired successfully"));
+      setIsRetireModalOpen(false);
+      setRetiringRelease(null);
+      setRetirementReason("");
+      await Promise.all([fetchModelReleases(), fetchModelVersions()]);
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to retire model release");
+    } finally {
+      setIsSubmittingRetirement(false);
     }
   };
 
@@ -1390,6 +1476,227 @@ export function AdminPortalSuite({
                                 </Button>
                               </div>
                             )}
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Model Release History & Audited Retirement */}
+          <div className="rounded-3xl bg-white dark:bg-[#080d1a] border border-slate-200 dark:border-slate-800/80 shadow-xs overflow-hidden">
+            <div className="p-5 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-2">
+                  <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                    <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                    <span>{language === "kh" ? "ប្រវត្តិកំណែម៉ូដែល និងការចូលនិវត្តន៍ (Release Audit Ledger)" : "Model Release History & Audited Retirement"}</span>
+                  </h3>
+                  <Badge variant="outline" className="text-[10px] font-mono border-slate-300 dark:border-slate-700">
+                    Audit Invariant
+                  </Badge>
+                </div>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  {language === "kh"
+                    ? "កត់ត្រាព្រឹត្តិការណ៍ប្តូរកំណែទាំងអស់ (Activated, Superseded, Rolled Back, Retired) និងគោលនយោបាយចូលនិវត្តន៍ដែលមានហេតុផលច្បាស់លាស់។"
+                    : "Track immutable model lifecycle milestones (activated, superseded, rolled_back, retired) with retention audit enforcement."}
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2 self-start sm:self-auto">
+                <div className="flex items-center p-0.5 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200/60 dark:border-slate-800 text-[11px]">
+                  {(["all", "active", "superseded", "rolled_back", "retired"] as const).map((filterKey) => (
+                    <button
+                      key={filterKey}
+                      type="button"
+                      onClick={() => setReleaseFilter(filterKey)}
+                      className={`px-2.5 py-1 rounded-lg font-semibold transition-all cursor-pointer ${
+                        releaseFilter === filterKey
+                          ? "bg-white dark:bg-slate-800 text-teal-700 dark:text-teal-300 shadow-xs"
+                          : "text-slate-500 hover:text-slate-900 dark:hover:text-white"
+                      }`}
+                    >
+                      {filterKey === "all"
+                        ? "All"
+                        : filterKey === "active"
+                        ? "Active"
+                        : filterKey === "superseded"
+                        ? "Superseded"
+                        : filterKey === "rolled_back"
+                        ? "Rolled Back"
+                        : "Retired"}
+                    </button>
+                  ))}
+                </div>
+
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={fetchModelReleases}
+                  disabled={modelReleasesLoading}
+                  className="h-8 px-2.5 rounded-xl text-xs gap-1.5 cursor-pointer"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${modelReleasesLoading ? "animate-spin" : ""}`} />
+                  <span>{language === "kh" ? "ផ្ទុកឡើងវិញ" : "Refresh"}</span>
+                </Button>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40 text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider text-[10px]">
+                    <th className="py-3 px-5">{language === "kh" ? "កំណែ និងកូដសម្គាល់" : "Release & ID"}</th>
+                    <th className="py-3 px-4">{language === "kh" ? "ស្ថានភាពវដ្តជីវិត" : "Lifecycle State"}</th>
+                    <th className="py-3 px-4">{language === "kh" ? "ប្រភព" : "Source"}</th>
+                    <th className="py-3 px-4">{language === "kh" ? "ភាពសុក្រឹត្យ" : "Accuracy & Classes"}</th>
+                    <th className="py-3 px-4">{language === "kh" ? "ព្រឹត្តិការណ៍សវនកម្ម" : "Audit Events"}</th>
+                    <th className="py-3 px-4">{language === "kh" ? "កាលបរិច្ឆេទ & មូលហេតុ" : "Milestone & Reason"}</th>
+                    <th className="py-3 px-5 text-right">{language === "kh" ? "សកម្មភាព" : "Actions"}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
+                  {modelReleasesLoading ? (
+                    Array.from({ length: 3 }).map((_, i) => (
+                      <tr key={i} className="animate-pulse">
+                        <td className="py-3.5 px-5" colSpan={7}>
+                          <div className="h-9 bg-slate-100 dark:bg-slate-900 rounded-xl" />
+                        </td>
+                      </tr>
+                    ))
+                  ) : modelReleases.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="py-8 text-center text-slate-400 text-xs">
+                        {language === "kh" ? "មិនទាន់មានកំណែម៉ូដែលនៅក្នុងបញ្ជីនៅឡើយទេ" : "No model releases matching current filter."}
+                      </td>
+                    </tr>
+                  ) : (
+                    modelReleases.map((rel) => {
+                      const isActive = rel.state === "active";
+                      const isRetired = rel.state === "retired";
+                      const isRolledBack = rel.state === "rolled_back";
+
+                      return (
+                        <tr key={rel.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-900/40 transition-colors">
+                          <td className="py-3.5 px-5 font-mono">
+                            <div className="flex flex-col">
+                              <span className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                                <span>{rel.model_version}</span>
+                                {isActive && (
+                                  <span className="px-1.5 py-0.2 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 text-[9px] font-bold">
+                                    Active
+                                  </span>
+                                )}
+                              </span>
+                              <span className="text-[10px] text-slate-400 font-mono">
+                                ID: {rel.id.slice(0, 8)}...{rel.id.slice(-4)}
+                              </span>
+                            </div>
+                          </td>
+
+                          <td className="py-3.5 px-4">
+                            <span
+                              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full font-semibold text-[10px] border ${
+                                isActive
+                                  ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
+                                  : isRetired
+                                  ? "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20"
+                                  : isRolledBack
+                                  ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20"
+                                  : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700"
+                              }`}
+                            >
+                              <span
+                                className={`w-1.5 h-1.5 rounded-full ${
+                                  isActive
+                                    ? "bg-emerald-500 animate-pulse"
+                                    : isRetired
+                                    ? "bg-rose-500"
+                                    : isRolledBack
+                                    ? "bg-amber-500"
+                                    : "bg-slate-400"
+                                }`}
+                              />
+                              <span className="capitalize">{rel.state.replace("_", " ")}</span>
+                            </span>
+                          </td>
+
+                          <td className="py-3.5 px-4 uppercase text-slate-500 font-mono text-[11px]">
+                            {rel.source || "training"}
+                          </td>
+
+                          <td className="py-3.5 px-4 font-mono text-slate-900 dark:text-white">
+                            <div>{rel.test_accuracy != null ? `${(rel.test_accuracy * 100).toFixed(1)}%` : "—"}</div>
+                            <div className="text-[10px] text-slate-400">{rel.num_classes ?? 0} classes</div>
+                          </td>
+
+                          <td className="py-3.5 px-4">
+                            <Badge variant="secondary" className="text-[10px] font-mono">
+                              {rel.events_count ?? 0} {rel.events_count === 1 ? "event" : "events"}
+                            </Badge>
+                          </td>
+
+                          <td className="py-3.5 px-4 text-slate-600 dark:text-slate-300 max-w-xs truncate">
+                            {isRetired ? (
+                              <div className="space-y-0.5">
+                                <div className="text-[10px] text-rose-500 font-medium">
+                                  Retired {rel.retired_at ? new Date(rel.retired_at).toLocaleDateString() : ""}
+                                </div>
+                                <div className="text-[11px] italic truncate" title={rel.retirement_reason || ""}>
+                                  &quot;{rel.retirement_reason || "No reason given"}&quot;
+                                </div>
+                              </div>
+                            ) : rel.activated_at ? (
+                              <span className="text-[11px] text-slate-500 font-mono">
+                                Activated {new Date(rel.activated_at).toLocaleDateString()}
+                              </span>
+                            ) : (
+                              <span className="text-[11px] text-slate-400 font-mono">
+                                Created {new Date(rel.created_at).toLocaleDateString()}
+                              </span>
+                            )}
+                          </td>
+
+                          <td className="py-3.5 px-5 text-right">
+                            <div className="flex items-center justify-end gap-2">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => handleOpenReleaseEvents(rel)}
+                                className="h-7 text-xs rounded-xl border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold gap-1.5 cursor-pointer"
+                                title="View chronological audit event stream"
+                              >
+                                <History className="w-3 h-3 text-teal-500" />
+                                <span>Audit Events</span>
+                              </Button>
+
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => handleOpenRetireModal(rel)}
+                                disabled={isActive || isRetired}
+                                className={`h-7 text-xs rounded-xl font-semibold gap-1.5 ${
+                                  isActive
+                                    ? "opacity-50 cursor-not-allowed border-slate-200 dark:border-slate-800 text-slate-400"
+                                    : isRetired
+                                    ? "opacity-40 cursor-not-allowed border-slate-200 dark:border-slate-800 text-slate-400"
+                                    : "border-rose-500/40 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
+                                }`}
+                                title={
+                                  isActive
+                                    ? "Active model cannot be retired (409 Conflict policy)"
+                                    : isRetired
+                                    ? "Model release already retired"
+                                    : "Retire this model release under retention policy"
+                                }
+                              >
+                                <Archive className="w-3 h-3 text-rose-500" />
+                                <span>{isRetired ? "Retired" : "Retire"}</span>
+                              </Button>
+                            </div>
                           </td>
                         </tr>
                       );
@@ -2831,6 +3138,183 @@ export function AdminPortalSuite({
               </div>
             </div>
           ) : null}
+        </DialogContent>
+      </Dialog>
+
+      {/* ══════════════════════════════════════════════════════════════
+          DIALOG: MODEL RELEASE AUDIT EVENTS STREAM
+          ══════════════════════════════════════════════════════════════ */}
+      <Dialog open={isReleaseEventsModalOpen} onOpenChange={setIsReleaseEventsModalOpen}>
+        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto rounded-3xl bg-white dark:bg-[#080d1a] border border-slate-200 dark:border-slate-800 p-6">
+          <DialogHeader className="border-b border-slate-100 dark:border-slate-800 pb-3">
+            <DialogTitle className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+              <History className="w-5 h-5 text-teal-500" />
+              <span>
+                {language === "kh" ? "កំណត់ត្រាសវនកម្មវដ្តជីវិតម៉ូដែល" : "Release Lifecycle Audit Trail"}
+                {selectedReleaseForEvents ? `: ${selectedReleaseForEvents.model_version}` : ""}
+              </span>
+            </DialogTitle>
+            <DialogDescription className="text-xs text-slate-500 dark:text-slate-400 mt-1 font-mono">
+              Release ID: {selectedReleaseForEvents?.id || "—"}
+            </DialogDescription>
+          </DialogHeader>
+
+          {isReleaseEventsLoading ? (
+            <div className="py-12 flex flex-col items-center justify-center gap-2">
+              <Loader2 className="w-8 h-8 text-teal-600 animate-spin" />
+              <p className="text-xs text-slate-400">Loading chronological audit events...</p>
+            </div>
+          ) : !releaseEvents || releaseEvents.length === 0 ? (
+            <div className="py-10 text-center text-slate-400 text-xs">
+              No recorded lifecycle events found for this model release.
+            </div>
+          ) : (
+            <div className="space-y-3 pt-3">
+              {releaseEvents.map((event, idx) => {
+                const isActivated = event.event_type === "activated";
+                const isSuperseded = event.event_type === "superseded";
+                const isRolledBack = event.event_type === "rolled_back";
+                const isRetired = event.event_type === "retired";
+
+                return (
+                  <div
+                    key={event.id || idx}
+                    className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 flex items-start gap-3.5 text-xs"
+                  >
+                    <div className="mt-0.5 shrink-0">
+                      {isActivated && <CheckCircle2 className="w-4 h-4 text-emerald-500" />}
+                      {isSuperseded && <Layers className="w-4 h-4 text-slate-400" />}
+                      {isRolledBack && <RotateCcw className="w-4 h-4 text-amber-500" />}
+                      {isRetired && <Archive className="w-4 h-4 text-rose-500" />}
+                    </div>
+
+                    <div className="space-y-1.5 flex-1 min-w-0">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-bold text-[10px] uppercase tracking-wider border ${
+                            isActivated
+                              ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
+                              : isRetired
+                              ? "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20"
+                              : isRolledBack
+                              ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20"
+                              : "bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-300 dark:border-slate-700"
+                          }`}
+                        >
+                          {event.event_type}
+                        </span>
+
+                        <span className="text-[10px] text-slate-400 font-mono">
+                          {new Date(event.created_at).toLocaleString()}
+                        </span>
+                      </div>
+
+                      {event.reason && (
+                        <p className="text-slate-700 dark:text-slate-200 font-medium text-xs">
+                          {event.reason}
+                        </p>
+                      )}
+
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[10px] text-slate-400 font-mono pt-0.5">
+                        {event.actor_id && (
+                          <span>Actor: {event.actor_id.slice(0, 8)}...</span>
+                        )}
+                        {event.details && (
+                          <span className="truncate">
+                            Payload: {JSON.stringify(event.details)}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* ══════════════════════════════════════════════════════════════
+          DIALOG: MODEL RETIREMENT CONFIRMATION
+          ══════════════════════════════════════════════════════════════ */}
+      <Dialog open={isRetireModalOpen} onOpenChange={setIsRetireModalOpen}>
+        <DialogContent className="max-w-md rounded-3xl bg-white dark:bg-[#080d1a] border border-slate-200 dark:border-slate-800 p-6">
+          <DialogHeader className="border-b border-slate-100 dark:border-slate-800 pb-3">
+            <DialogTitle className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+              <Archive className="w-5 h-5 text-rose-500" />
+              <span>{language === "kh" ? "ដាក់ម៉ូដែលឱ្យចូលនិវត្តន៍" : "Retire Model Release"}</span>
+            </DialogTitle>
+            <DialogDescription className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+              {language === "kh"
+                ? "ដាក់ម៉ូដែលដែលមិនសកម្មឱ្យចូលនិវត្តន៍ក្រោមគោលការណ៍រក្សាទុកទិន្នន័យ (Retention Policy)។"
+                : "Retire an inactive model release under audited retention policy with mandatory reason."}
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 pt-2">
+            {/* Caution banner */}
+            <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-800 dark:text-amber-200 flex items-start gap-2.5 text-xs">
+              <AlertCircle className="w-4 h-4 mt-0.5 shrink-0 text-amber-500" />
+              <div className="space-y-0.5 leading-relaxed">
+                <span className="font-bold">Retention Policy Invariant:</span>
+                <p className="text-[11px] text-amber-700 dark:text-amber-300">
+                  Retired releases cannot be activated or restored via rollback into production. The active production release cannot be retired.
+                </p>
+              </div>
+            </div>
+
+            {retiringRelease && (
+              <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 text-xs space-y-1 font-mono">
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Version:</span>
+                  <span className="font-bold text-slate-900 dark:text-white">{retiringRelease.model_version}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Current State:</span>
+                  <span className="capitalize text-slate-700 dark:text-slate-300">{retiringRelease.state}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Accuracy:</span>
+                  <span className="text-slate-700 dark:text-slate-300">
+                    {retiringRelease.test_accuracy != null ? `${(retiringRelease.test_accuracy * 100).toFixed(1)}%` : "—"}
+                  </span>
+                </div>
+              </div>
+            )}
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                {language === "kh" ? "មូលហេតុនៃការចូលនិវត្តន៍ *" : "Retirement Reason *"}
+              </label>
+              <textarea
+                value={retirementReason}
+                onChange={(e) => setRetirementReason(e.target.value)}
+                placeholder="e.g. Superseded by newer architecture and deprecated under retention policy..."
+                rows={3}
+                className="w-full px-3.5 py-2.5 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500"
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setIsRetireModalOpen(false)}
+                className="h-8 rounded-xl text-xs cursor-pointer"
+              >
+                Cancel
+              </Button>
+              <Button
+                size="sm"
+                onClick={handleRetireRelease}
+                disabled={isSubmittingRetirement || !retirementReason.trim()}
+                className="h-8 rounded-xl text-xs bg-rose-600 hover:bg-rose-500 text-white font-semibold cursor-pointer gap-1.5"
+              >
+                {isSubmittingRetirement && <Loader2 className="w-3 h-3 animate-spin" />}
+                <span>Confirm Retirement</span>
+              </Button>
+            </div>
+          </div>
         </DialogContent>
       </Dialog>
     </div>

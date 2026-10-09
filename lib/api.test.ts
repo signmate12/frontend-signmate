@@ -34,6 +34,10 @@ import {
   approveModelCandidate,
   rejectModelCandidate,
   getCadt38PromotionReport,
+  listModelReleases,
+  getModelRelease,
+  retireModelRelease,
+  getModelReleaseEvents,
 } from "./api";
 
 
@@ -1033,6 +1037,97 @@ describe("api helpers", () => {
     expect(result).toEqual(report);
     expect(fetcher).toHaveBeenCalledWith(
       "http://localhost:8000/api/v1/training/admin/candidates/cadt38-promotion",
+      expect.objectContaining({
+        method: "GET",
+        headers: { Authorization: "Bearer admin-token" },
+      }),
+    );
+  });
+
+  it("listModelReleases fetches list with optional state and pagination params", async () => {
+    const releases = [
+      { id: "rel-1", model_version: "v1", state: "active", events_count: 1, created_at: "2026-09-24T00:00:00Z" },
+    ];
+    const fetcher = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ data: releases }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+
+    const result = await listModelReleases("http://localhost:8000", "admin-token", "active", 50, 0, fetcher);
+    expect(result).toEqual(releases);
+    expect(fetcher).toHaveBeenCalledWith(
+      "http://localhost:8000/api/v1/admin/models/releases?state=active&limit=50&offset=0",
+      expect.objectContaining({
+        method: "GET",
+        headers: { Authorization: "Bearer admin-token" },
+      }),
+    );
+  });
+
+  it("getModelRelease fetches release detail by identifier", async () => {
+    const release = { id: "rel-1", model_version: "v1", state: "active", events: [] };
+    const fetcher = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ data: release }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+
+    const result = await getModelRelease("http://localhost:8000", "rel-1", "admin-token", fetcher);
+    expect(result).toEqual(release);
+    expect(fetcher).toHaveBeenCalledWith(
+      "http://localhost:8000/api/v1/admin/models/releases/rel-1",
+      expect.objectContaining({
+        method: "GET",
+        headers: { Authorization: "Bearer admin-token" },
+      }),
+    );
+  });
+
+  it("retireModelRelease posts retirement reason to the retire endpoint", async () => {
+    const retired = { id: "rel-2", model_version: "v2", state: "retired", retirement_reason: "Deprecated architecture" };
+    const fetcher = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ data: retired, message: "Model release retired" }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+
+    const result = await retireModelRelease(
+      "http://localhost:8000",
+      "admin-token",
+      "rel-2",
+      { reason: "Deprecated architecture" },
+      fetcher,
+    );
+    expect(result).toEqual({ data: retired, message: "Model release retired" });
+    expect(fetcher).toHaveBeenCalledWith(
+      "http://localhost:8000/api/v1/admin/models/releases/rel-2/retire",
+      expect.objectContaining({
+        method: "POST",
+        headers: { Authorization: "Bearer admin-token", "Content-Type": "application/json" },
+        body: JSON.stringify({ reason: "Deprecated architecture" }),
+      }),
+    );
+  });
+
+  it("getModelReleaseEvents fetches chronological audit events", async () => {
+    const events = [
+      { id: "evt-1", release_id: "rel-1", event_type: "activated", created_at: "2026-09-24T00:00:00Z" },
+    ];
+    const fetcher = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ data: events }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+
+    const result = await getModelReleaseEvents("http://localhost:8000", "rel-1", "admin-token", fetcher);
+    expect(result).toEqual(events);
+    expect(fetcher).toHaveBeenCalledWith(
+      "http://localhost:8000/api/v1/admin/models/releases/rel-1/events",
       expect.objectContaining({
         method: "GET",
         headers: { Authorization: "Bearer admin-token" },

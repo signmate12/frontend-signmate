@@ -891,6 +891,169 @@ export async function rollbackModelVersion(
   };
 }
 
+export type ModelReleaseEvent = {
+  id: string;
+  release_id: string;
+  event_type: "activated" | "superseded" | "rolled_back" | "retired";
+  actor_id?: string | null;
+  reason?: string | null;
+  details?: Record<string, unknown> | null;
+  created_at: string;
+};
+
+export type ModelReleaseItem = {
+  id: string;
+  model_version: string;
+  state: "active" | "superseded" | "rolled_back" | "retired";
+  source: string;
+  artifact_path?: string | null;
+  artifact_sha256?: string | null;
+  metrics?: Record<string, unknown> | null;
+  num_classes?: number | null;
+  test_accuracy?: number | null;
+  events_count: number;
+  activated_at?: string | null;
+  retired_at?: string | null;
+  retirement_reason?: string | null;
+  created_at: string;
+  events?: ModelReleaseEvent[];
+};
+
+export type ModelRetireRequest = {
+  reason: string;
+};
+
+export async function listModelReleases(
+  baseUrl: string,
+  token?: string,
+  state?: string,
+  limit: number = 100,
+  offset: number = 0,
+  fetcher: Fetcher = fetch,
+): Promise<ModelReleaseItem[]> {
+  const headers: HeadersInit = {};
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  const params = new URLSearchParams();
+  if (state) params.set("state", state);
+  params.set("limit", String(limit));
+  params.set("offset", String(offset));
+
+  const response = await fetcher(
+    `${baseUrl.replace(/\/$/, "")}/api/v1/admin/models/releases?${params.toString()}`,
+    { method: "GET", headers },
+  );
+
+  const payload = (await response.json().catch(() => ({}))) as {
+    data?: ModelReleaseItem[];
+    detail?: string;
+    message?: string;
+  };
+
+  if (!response.ok) {
+    throw new Error(payload.message || payload.detail || "Failed to list model releases");
+  }
+
+  return payload.data ?? [];
+}
+
+export async function getModelRelease(
+  baseUrl: string,
+  releaseId: string,
+  token?: string,
+  fetcher: Fetcher = fetch,
+): Promise<ModelReleaseItem> {
+  const headers: HeadersInit = {};
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  const response = await fetcher(
+    `${baseUrl.replace(/\/$/, "")}/api/v1/admin/models/releases/${encodeURIComponent(releaseId)}`,
+    { method: "GET", headers },
+  );
+
+  const payload = (await response.json().catch(() => ({}))) as {
+    data?: ModelReleaseItem;
+    detail?: string;
+    message?: string;
+  };
+
+  if (!response.ok) {
+    throw new Error(payload.message || payload.detail || "Failed to get model release");
+  }
+
+  if (!payload.data) {
+    throw new Error("Invalid model release response");
+  }
+
+  return payload.data;
+}
+
+export async function retireModelRelease(
+  baseUrl: string,
+  token: string,
+  releaseId: string,
+  request: ModelRetireRequest,
+  fetcher: Fetcher = fetch,
+): Promise<{ data: ModelReleaseItem; message: string }> {
+  const response = await fetcher(
+    `${baseUrl.replace(/\/$/, "")}/api/v1/admin/models/releases/${encodeURIComponent(releaseId)}/retire`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(request),
+    },
+  );
+
+  const payload = (await response.json().catch(() => ({}))) as {
+    data?: ModelReleaseItem;
+    message?: string;
+    detail?: string;
+  };
+
+  if (!response.ok) {
+    throw new Error(payload.message || payload.detail || "Failed to retire model release");
+  }
+
+  if (!payload.data) {
+    throw new Error("Invalid model retirement response");
+  }
+
+  return {
+    data: payload.data,
+    message: payload.message || `Model release '${payload.data.model_version}' successfully retired`,
+  };
+}
+
+export async function getModelReleaseEvents(
+  baseUrl: string,
+  releaseId: string,
+  token?: string,
+  fetcher: Fetcher = fetch,
+): Promise<ModelReleaseEvent[]> {
+  const headers: HeadersInit = {};
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  const response = await fetcher(
+    `${baseUrl.replace(/\/$/, "")}/api/v1/admin/models/releases/${encodeURIComponent(releaseId)}/events`,
+    { method: "GET", headers },
+  );
+
+  const payload = (await response.json().catch(() => ({}))) as {
+    data?: ModelReleaseEvent[];
+    detail?: string;
+    message?: string;
+  };
+
+  if (!response.ok) {
+    throw new Error(payload.message || payload.detail || "Failed to get model release events");
+  }
+
+  return payload.data ?? [];
+}
+
 export type ResearcherApplicationParams = {
   organization?: string;
   reason: string;
