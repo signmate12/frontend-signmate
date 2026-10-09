@@ -40,6 +40,7 @@ import {
   Building2,
   Globe,
   RotateCcw,
+  Terminal,
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -71,6 +72,7 @@ import {
   type ModelVersionItem,
   type TrainingJobItem,
   type TrainingJobEvaluation,
+  type TrainingJobEvent,
   getAdminUsers,
   getActiveModel,
   reloadActiveModel,
@@ -87,6 +89,7 @@ import {
   createTrainingJob,
   cancelTrainingJob,
   getTrainingJobEvaluation,
+  getTrainingJobEvents,
 } from "@/lib/api";
 import { getPublicDatasets, type PublicDataset } from "@/lib/datasets";
 
@@ -191,6 +194,10 @@ export function AdminPortalSuite({
   const [evaluationData, setEvaluationData] = useState<TrainingJobEvaluation | null>(null);
   const [isEvaluationLoading, setIsEvaluationLoading] = useState(false);
   const [isEvaluationModalOpen, setIsEvaluationModalOpen] = useState(false);
+  const [eventsJobId, setEventsJobId] = useState<string | null>(null);
+  const [eventsData, setEventsData] = useState<TrainingJobEvent[] | null>(null);
+  const [isEventsLoading, setIsEventsLoading] = useState(false);
+  const [isEventsModalOpen, setIsEventsModalOpen] = useState(false);
 
   useEffect(() => {
     if (targetDatasetId) {
@@ -578,6 +585,35 @@ export function AdminPortalSuite({
     } finally {
       setIsEvaluationLoading(false);
       setEvaluatingJobId(null);
+    }
+  };
+
+  const handleOpenEvents = async (jobId: string) => {
+    if (!token) return;
+    setEventsJobId(jobId);
+    setIsEventsLoading(true);
+    setIsEventsModalOpen(true);
+    setEventsData(null);
+    try {
+      const data = await getTrainingJobEvents(apiUrl, token, jobId);
+      setEventsData(data);
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to load job events");
+    } finally {
+      setIsEventsLoading(false);
+    }
+  };
+
+  const handleRefreshEvents = async () => {
+    if (!token || !eventsJobId) return;
+    setIsEventsLoading(true);
+    try {
+      const data = await getTrainingJobEvents(apiUrl, token, eventsJobId);
+      setEventsData(data);
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to refresh job events");
+    } finally {
+      setIsEventsLoading(false);
     }
   };
 
@@ -1478,8 +1514,25 @@ export function AdminPortalSuite({
                           </td>
 
                           <td className="py-3.5 px-5 text-right">
+                            <div className="flex items-center justify-end gap-2">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => handleOpenEvents(job.id)}
+                                disabled={eventsJobId === job.id && isEventsLoading}
+                                className="h-7 text-xs rounded-xl border-slate-700/60 text-slate-600 dark:text-slate-300 hover:bg-slate-500/10 font-semibold gap-1.5 cursor-pointer"
+                                title={language === "kh" ? "មើលកំណត់ហេតុព្រឹត្តិការណ៍" : "View Worker Execution Logs"}
+                              >
+                                {eventsJobId === job.id && isEventsLoading ? (
+                                  <Loader2 className="w-3 h-3 animate-spin" />
+                                ) : (
+                                  <Terminal className="w-3.5 h-3.5 text-teal-500" />
+                                )}
+                                <span>{language === "kh" ? "កំណត់ហេតុ" : "Logs"}</span>
+                              </Button>
+
                             {isSucceeded && (
-                              <div className="flex items-center justify-end gap-2">
+                              <>
                                 <Button
                                   size="sm"
                                   variant="outline"
@@ -1507,7 +1560,7 @@ export function AdminPortalSuite({
                                     <span>{language === "kh" ? "ដាក់ឱ្យប្រើ" : "Deploy Model"}</span>
                                   </Button>
                                 )}
-                              </div>
+                              </>
                             )}
 
                             {(isQueued || isRunning) && (
@@ -1538,6 +1591,7 @@ export function AdminPortalSuite({
                                 Failed
                               </span>
                             )}
+                            </div>
                           </td>
                         </tr>
                       );
@@ -2186,6 +2240,110 @@ export function AdminPortalSuite({
                   </Button>
                 )}
               </div>
+            </div>
+          ) : null}
+        </DialogContent>
+      </Dialog>
+
+      {/* ══════════════════════════════════════════════════════════════
+          MODAL: TRAINING JOB EVENT STREAM & WORKER LOGS
+          ══════════════════════════════════════════════════════════════ */}
+      <Dialog open={isEventsModalOpen} onOpenChange={setIsEventsModalOpen}>
+        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto rounded-3xl bg-white dark:bg-[#080d1a] border border-slate-200 dark:border-slate-800 p-6">
+          <DialogHeader className="border-b border-slate-100 dark:border-slate-800 pb-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <DialogTitle className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <Terminal className="w-5 h-5 text-teal-600 dark:text-teal-400" />
+                  <span>
+                    {language === "kh" ? "កំណត់ហេតុព្រឹត្តិការណ៍ការងារបង្វឹក" : "Training Worker Execution Events"}
+                  </span>
+                </DialogTitle>
+                <DialogDescription className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                  {eventsJobId ? `Job ID: #${eventsJobId.slice(0, 8)}` : "Live chronological execution timeline"}
+                </DialogDescription>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleRefreshEvents}
+                disabled={isEventsLoading}
+                className="h-8 px-2.5 rounded-xl text-xs gap-1.5 cursor-pointer"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${isEventsLoading ? "animate-spin" : ""}`} />
+                <span>{language === "kh" ? "ផ្ទុកឡើងវិញ" : "Refresh"}</span>
+              </Button>
+            </div>
+          </DialogHeader>
+
+          {isEventsLoading && !eventsData ? (
+            <div className="py-12 flex flex-col items-center justify-center gap-2">
+              <Loader2 className="w-8 h-8 text-teal-600 animate-spin" />
+              <p className="text-xs text-slate-400">Loading worker logs...</p>
+            </div>
+          ) : eventsData ? (
+            <div className="space-y-4 pt-2">
+              {eventsData.length === 0 ? (
+                <div className="py-8 text-center text-slate-400 text-xs">
+                  {language === "kh" ? "មិនទាន់មានព្រឹត្តិការណ៍កត់ត្រានៅឡើយទេ" : "No execution events recorded yet."}
+                </div>
+              ) : (
+                <div className="space-y-2.5 font-mono text-xs">
+                  {eventsData.map((ev) => {
+                    const stageColor =
+                      ev.stage === "succeeded"
+                        ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
+                        : ev.stage === "failed"
+                        ? "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20"
+                        : ev.stage === "cancelled"
+                        ? "bg-slate-500/10 text-slate-400 border-slate-500/20"
+                        : ev.stage === "training"
+                        ? "bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border-cyan-500/20"
+                        : ev.stage === "preprocessing"
+                        ? "bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20"
+                        : ev.stage === "preparing_dataset"
+                        ? "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20"
+                        : ev.stage === "started"
+                        ? "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20"
+                        : "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20";
+
+                    return (
+                      <div
+                        key={ev.id || ev.sequence}
+                        className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800/80 space-y-1.5"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <span className="text-[10px] text-slate-400 font-bold">
+                              #{ev.sequence}
+                            </span>
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border uppercase ${stageColor}`}>
+                              {ev.stage}
+                            </span>
+                          </div>
+                          <span className="text-[10px] text-slate-400">
+                            {ev.created_at
+                              ? new Date(ev.created_at).toLocaleTimeString(undefined, {
+                                  hour: "2-digit",
+                                  minute: "2-digit",
+                                  second: "2-digit",
+                                })
+                              : "—"}
+                          </span>
+                        </div>
+                        <p className="text-slate-800 dark:text-slate-200 text-xs font-sans font-medium">
+                          {ev.message}
+                        </p>
+                        {ev.details && Object.keys(ev.details).length > 0 && (
+                          <pre className="p-2 rounded-xl bg-slate-100 dark:bg-black/40 text-[11px] text-slate-600 dark:text-slate-400 overflow-x-auto">
+                            {JSON.stringify(ev.details, null, 2)}
+                          </pre>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           ) : null}
         </DialogContent>

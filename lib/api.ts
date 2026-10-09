@@ -1107,6 +1107,44 @@ export async function getTrainingJobEvaluation(
   return payload.data;
 }
 
+export type TrainingJobEvent = {
+  id: string;
+  job_id: string;
+  sequence: number;
+  stage: string;
+  message: string;
+  details?: Record<string, unknown> | null;
+  created_at: string;
+};
+
+export async function getTrainingJobEvents(
+  baseUrl: string,
+  token: string,
+  jobId: string,
+  fetcher: Fetcher = fetch,
+): Promise<TrainingJobEvent[]> {
+  const response = await fetcher(
+    `${baseUrl.replace(/\/$/, "")}/api/v1/training/admin/jobs/${encodeURIComponent(jobId)}/events`,
+    {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    },
+  );
+
+  const payload = (await response.json().catch(() => ({}))) as {
+    data?: TrainingJobEvent[];
+    detail?: string;
+    message?: string;
+  };
+
+  if (!response.ok) {
+    throw new Error(payload.message || payload.detail || "Failed to fetch training job events");
+  }
+
+  return payload.data ?? [];
+}
 
 export type FavoriteSignItem = {
   id: string;

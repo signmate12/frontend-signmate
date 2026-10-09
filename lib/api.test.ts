@@ -28,6 +28,7 @@ import {
   deleteModelVersion,
   rollbackModelVersion,
   getTrainingJobEvaluation,
+  getTrainingJobEvents,
 } from "./api";
 
 describe("api helpers", () => {
@@ -866,6 +867,70 @@ describe("api helpers", () => {
     await expect(
       rollbackModelVersion("http://localhost:8000", "admin-token", fetcher),
     ).rejects.toThrow("No previous model version available for rollback");
+  });
+
+  it("getTrainingJobEvents fetches chronological events for a training job", async () => {
+    const mockEvents = [
+      {
+        id: "ev-1",
+        job_id: "job-100",
+        sequence: 1,
+        stage: "queued",
+        message: "Job queued for processing",
+        details: null,
+        created_at: "2026-10-09T01:00:00Z",
+      },
+      {
+        id: "ev-2",
+        job_id: "job-100",
+        sequence: 2,
+        stage: "started",
+        message: "Worker claimed job",
+        details: null,
+        created_at: "2026-10-09T01:00:05Z",
+      },
+      {
+        id: "ev-3",
+        job_id: "job-100",
+        sequence: 3,
+        stage: "succeeded",
+        message: "Model training completed successfully",
+        details: { metrics: { test_accuracy: 0.94 } },
+        created_at: "2026-10-09T01:02:10Z",
+      },
+    ];
+    const fetcher = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ data: mockEvents }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+
+    const result = await getTrainingJobEvents("http://localhost:8000", "admin-token", "job-100", fetcher);
+    expect(result).toEqual(mockEvents);
+    expect(result).toHaveLength(3);
+    expect(fetcher).toHaveBeenCalledWith(
+      "http://localhost:8000/api/v1/training/admin/jobs/job-100/events",
+      expect.objectContaining({
+        method: "GET",
+        headers: {
+          Authorization: "Bearer admin-token",
+        },
+      }),
+    );
+  });
+
+  it("getTrainingJobEvents throws error on non-ok response", async () => {
+    const fetcher = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ detail: "Training job not found" }), {
+        status: 404,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+
+    await expect(
+      getTrainingJobEvents("http://localhost:8000", "admin-token", "missing-job", fetcher),
+    ).rejects.toThrow("Training job not found");
   });
 });
 
