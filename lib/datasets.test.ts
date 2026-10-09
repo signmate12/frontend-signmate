@@ -92,4 +92,24 @@ describe("dataset API helpers", () => {
     expect(url).toBe("http://localhost:8000/api/v1/datasets/collections/col-1/versions");
     expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer researcher-token");
   });
+
+  it("exports CADT20_LABELS and retrieves label set labels from api", async () => {
+    const { CADT20_LABELS, getLabelSetLabels } = await import("./datasets");
+    expect(CADT20_LABELS).toHaveLength(20);
+    expect(CADT20_LABELS[0].name).toBe("where");
+    expect(CADT20_LABELS[0].khmer_gloss).toBe("កន្លែងណា");
+
+    const responseBody = { label_set: "cadt20-v1", labels: CADT20_LABELS };
+    const fetcher = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify(responseBody), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+    await expect(getLabelSetLabels("http://localhost:8000", "cadt20-v1", "token-xyz", fetcher)).resolves.toEqual(responseBody);
+    const [url, init] = fetcher.mock.calls[0];
+    expect(url).toBe("http://localhost:8000/api/v1/datasets/label-sets/cadt20-v1/labels");
+    expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer token-xyz");
+  });
 });
+

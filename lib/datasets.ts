@@ -269,3 +269,41 @@ export function getPeerReviewAudit(baseUrl: string, versionId: string, token: st
     baseUrl, `/admin/versions/${encodeURIComponent(versionId)}/peer-review`, { token }, fetcher,
   );
 }
+
+export interface CADT20Label {
+  id: number;
+  name: string;
+  category: string;
+  khmer_gloss: string;
+  aliases: string[];
+}
+
+export const CADT20_LABELS: CADT20Label[] = [
+  { id: 0, name: "where", category: "questions", khmer_gloss: "កន្លែងណា", aliases: ["where?"] },
+  { id: 1, name: "when", category: "questions", khmer_gloss: "ពេលណា", aliases: ["when?"] },
+  { id: 2, name: "market", category: "places", khmer_gloss: "ផ្សារ", aliases: [] },
+  { id: 3, name: "buy", category: "common_actions", khmer_gloss: "ទិញ", aliases: ["purchase"] },
+  { id: 4, name: "location", category: "places", khmer_gloss: "ទីតាំង", aliases: ["place"] },
+  { id: 5, name: "left", category: "transportation", khmer_gloss: "ឆ្វេង", aliases: [] },
+  { id: 6, name: "right", category: "transportation", khmer_gloss: "ស្តាំ", aliases: [] },
+  { id: 7, name: "north", category: "transportation", khmer_gloss: "ខាងជើង", aliases: [] },
+  { id: 8, name: "south", category: "transportation", khmer_gloss: "ខាងត្បូង", aliases: [] },
+  { id: 9, name: "pen", category: "school_work", khmer_gloss: "ប៊ិច", aliases: [] },
+  { id: 10, name: "blue_pen", category: "school_work", khmer_gloss: "ប៊ិចពណ៌ខៀវ", aliases: ["blue pen"] },
+  { id: 11, name: "red_pen", category: "school_work", khmer_gloss: "ប៊ិចពណ៌ក្រហម", aliases: ["red pen"] },
+  { id: 12, name: "pencil", category: "school_work", khmer_gloss: "ខ្មៅដៃ", aliases: [] },
+  { id: 13, name: "book", category: "school_work", khmer_gloss: "សៀវភៅ", aliases: [] },
+  { id: 14, name: "line", category: "school_work", khmer_gloss: "បន្ទាត់", aliases: [] },
+  { id: 15, name: "eraser", category: "school_work", khmer_gloss: "ជ័រលុប", aliases: [] },
+  { id: 16, name: "teacher", category: "school_work", khmer_gloss: "គ្រូ", aliases: [] },
+  { id: 17, name: "director", category: "school_work", khmer_gloss: "នាយក", aliases: [] },
+  { id: 18, name: "female_director", category: "school_work", khmer_gloss: "នាយិកា", aliases: ["female director"] },
+  { id: 19, name: "deputy_director", category: "school_work", khmer_gloss: "នាយករង", aliases: ["deputy director"] },
+];
+
+export function getLabelSetLabels(baseUrl: string, labelSetId: string, token: string, fetcher: DatasetFetch = fetch) {
+  return datasetRequest<{ label_set: string; labels: CADT20Label[] }>(
+    baseUrl, `/label-sets/${encodeURIComponent(labelSetId)}/labels`, { token }, fetcher,
+  );
+}
+

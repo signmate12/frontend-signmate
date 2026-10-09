@@ -2,15 +2,23 @@
 
 import { ChangeEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  AlertTriangle,
+  Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   CircleAlert,
   ClipboardCheck,
+  Copy,
   Database,
   FileCheck2,
   FlaskConical,
+  FolderTree,
+  Info,
   Loader2,
   Plus,
   RefreshCw,
+  Search,
   ShieldCheck,
   UploadCloud,
 } from "lucide-react";
@@ -21,6 +29,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { datasetCopy } from "@/lib/dataset-copy";
 import {
+  CADT20_LABELS,
+  type CADT20Label,
   addVersionSource,
   claimPeerReview,
   completeImport,
@@ -147,6 +157,39 @@ export function DatasetResearchWorkspace({
   const [resolutionNote, setResolutionNote] = useState("");
   const [recommendation, setRecommendation] = useState<"approve" | "request_changes" | "reject">("approve");
   const [feedback, setFeedback] = useState("");
+  const [copiedLabelSlug, setCopiedLabelSlug] = useState<string | null>(null);
+  const [labelSearch, setLabelSearch] = useState("");
+  const [labelCategory, setLabelCategory] = useState<string>("all");
+  const [showLabelReference, setShowLabelReference] = useState(false);
+  const [showFolderGuide, setShowFolderGuide] = useState(true);
+
+  const handleCopySlug = useCallback((slug: string) => {
+    if (typeof navigator !== "undefined" && navigator.clipboard) {
+      void navigator.clipboard.writeText(slug).then(() => {
+        setCopiedLabelSlug(slug);
+        setTimeout(() => setCopiedLabelSlug(null), 2000);
+      });
+    }
+  }, []);
+
+  const filteredLabels = useMemo(() => {
+    return CADT20_LABELS.filter((lbl) => {
+      const matchesCategory = labelCategory === "all" || lbl.category === labelCategory;
+      const query = labelSearch.trim().toLowerCase();
+      const matchesSearch =
+        !query ||
+        lbl.name.toLowerCase().includes(query) ||
+        lbl.khmer_gloss.toLowerCase().includes(query) ||
+        lbl.category.toLowerCase().includes(query) ||
+        lbl.aliases.some((a) => a.toLowerCase().includes(query));
+      return matchesCategory && matchesSearch;
+    });
+  }, [labelCategory, labelSearch]);
+
+  const uniqueCategories = useMemo(() => {
+    return Array.from(new Set(CADT20_LABELS.map((lbl) => lbl.category)));
+  }, []);
+
 
   const uploadBookmarkRef = useRef<UploadBookmark | null>(uploadBookmark);
   useEffect(() => {
@@ -1041,6 +1084,180 @@ export function DatasetResearchWorkspace({
                         <div className="space-y-4">
                           <p className="text-sm text-muted-foreground">{copy.archiveHelp} {copy.uploadResume}</p>
 
+                          {/* ── ZIP Archive Folder Structure Guide ── */}
+                          <div className="rounded-xl border bg-muted/30 p-4 space-y-3">
+                            <div className="flex items-center justify-between">
+                              <div className="flex items-center gap-2">
+                                <FolderTree className="h-4 w-4 text-primary" />
+                                <span className="font-semibold text-sm">{copy.archiveStructureGuide}</span>
+                              </div>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => setShowFolderGuide(!showFolderGuide)}
+                                className="text-xs h-7 px-2 cursor-pointer"
+                              >
+                                {showFolderGuide ? <ChevronUp className="h-3.5 w-3.5 mr-1" /> : <ChevronDown className="h-3.5 w-3.5 mr-1" />}
+                                {showFolderGuide ? "Hide Guide" : "Show Guide"}
+                              </Button>
+                            </div>
+
+                            {showFolderGuide && (
+                              <div className="space-y-3 pt-1">
+                                <p className="text-xs text-muted-foreground leading-relaxed">
+                                  {copy.archiveStructureDesc}
+                                </p>
+
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                                  <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-3 space-y-2">
+                                    <div className="flex items-center gap-1.5 font-semibold text-emerald-600 dark:text-emerald-400">
+                                      <Check className="h-3.5 w-3.5" />
+                                      <span>Valid Archive Structure (Required)</span>
+                                    </div>
+                                    <pre className="p-2.5 rounded bg-background/80 font-mono text-[11px] overflow-x-auto text-muted-foreground border leading-tight">
+{`cadt20_dataset.zip
+├── book/
+│   ├── signer01/
+│   │   └── sample_01.jpg
+│   └── sample_02.png
+├── where/
+│   └── clip_01.mp4
+├── teacher/
+│   └── sample_03.webp
+└── ... (approved CADT20 folders)`}
+                                    </pre>
+                                    <p className="text-[11px] text-muted-foreground">
+                                      Subfolders must match the approved CADT20 label slugs. Signer folders (e.g. <code>signer01/</code>) under the label are optional but recommended.
+                                    </p>
+                                  </div>
+
+                                  <div className="rounded-lg border border-red-500/30 bg-red-500/5 p-3 space-y-2">
+                                    <div className="flex items-center gap-1.5 font-semibold text-red-600 dark:text-red-400">
+                                      <AlertTriangle className="h-3.5 w-3.5" />
+                                      <span>Common Mistakes (Validation Fails)</span>
+                                    </div>
+                                    <pre className="p-2.5 rounded bg-background/80 font-mono text-[11px] overflow-x-auto text-muted-foreground border leading-tight">
+{`❌ dataset.zip
+    └── DataSet/           <-- Generic wrapper
+        └── img01.jpg      <-- Triggers unknown_label!
+
+❌ dataset.zip
+    └── sample01.jpg       <-- Placed at root!
+
+❌ dataset.zip
+    └── books/             <-- Typo (must be 'book')`}
+                                    </pre>
+                                    <p className="text-[11px] text-muted-foreground">
+                                      Never wrap samples in generic folders like <code>DataSet/</code> or place them at the ZIP root without label folders.
+                                    </p>
+                                  </div>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+
+                          {/* ── Approved CADT20 Label Reference Directory ── */}
+                          <div className="rounded-xl border bg-muted/20 p-4 space-y-3">
+                            <div className="flex items-center justify-between">
+                              <div className="flex items-center gap-2">
+                                <Badge variant="outline" className="text-[11px]">20 Labels</Badge>
+                                <span className="font-semibold text-sm">{copy.approvedLabelsRef}</span>
+                              </div>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => setShowLabelReference(!showLabelReference)}
+                                className="text-xs h-7 px-2 cursor-pointer"
+                              >
+                                {showLabelReference ? <ChevronUp className="h-3.5 w-3.5 mr-1" /> : <ChevronDown className="h-3.5 w-3.5 mr-1" />}
+                                {showLabelReference ? "Hide Labels" : "View 20 Approved Labels"}
+                              </Button>
+                            </div>
+
+                            {showLabelReference && (
+                              <div className="space-y-3 pt-1">
+                                <p className="text-xs text-muted-foreground">
+                                  {copy.approvedLabelsHelp}
+                                </p>
+
+                                <div className="flex flex-col sm:flex-row gap-2">
+                                  <div className="relative flex-1">
+                                    <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+                                    <Input
+                                      type="text"
+                                      value={labelSearch}
+                                      onChange={(e) => setLabelSearch(e.target.value)}
+                                      placeholder={copy.filterLabelsPlaceholder}
+                                      className="text-xs pl-8 h-8"
+                                    />
+                                  </div>
+                                  <div className="flex flex-wrap gap-1">
+                                    <Button
+                                      type="button"
+                                      variant={labelCategory === "all" ? "default" : "outline"}
+                                      size="sm"
+                                      onClick={() => setLabelCategory("all")}
+                                      className="text-[11px] h-8 px-2 cursor-pointer"
+                                    >
+                                      All (20)
+                                    </Button>
+                                    {uniqueCategories.map((cat) => (
+                                      <Button
+                                        key={cat}
+                                        type="button"
+                                        variant={labelCategory === cat ? "default" : "outline"}
+                                        size="sm"
+                                        onClick={() => setLabelCategory(cat)}
+                                        className="text-[11px] h-8 px-2 capitalize cursor-pointer"
+                                      >
+                                        {cat.replace("_", " ")}
+                                      </Button>
+                                    ))}
+                                  </div>
+                                </div>
+
+                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 pt-1 max-h-72 overflow-y-auto pr-1">
+                                  {filteredLabels.map((lbl) => (
+                                    <div
+                                      key={lbl.id}
+                                      className="flex items-center justify-between rounded-lg border bg-background/80 p-2.5 text-xs hover:border-primary/40 transition-colors"
+                                    >
+                                      <div className="space-y-0.5 truncate pr-1">
+                                        <div className="flex items-center gap-1.5">
+                                          <Badge variant="secondary" className="text-[9px] px-1 py-0 h-4 font-mono">
+                                            #{lbl.id}
+                                          </Badge>
+                                          <code className="font-semibold text-primary font-mono text-xs">{lbl.name}</code>
+                                        </div>
+                                        <div className="flex items-center gap-1 text-[11px] text-muted-foreground truncate">
+                                          <span className="font-medium text-foreground">{lbl.khmer_gloss}</span>
+                                          <span>·</span>
+                                          <span className="capitalize">{lbl.category.replace("_", " ")}</span>
+                                        </div>
+                                      </div>
+                                      <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="sm"
+                                        onClick={() => handleCopySlug(lbl.name)}
+                                        title={copy.copySlug}
+                                        className="h-6 w-6 p-0 shrink-0 cursor-pointer text-muted-foreground hover:text-foreground"
+                                      >
+                                        {copiedLabelSlug === lbl.name ? (
+                                          <Check className="h-3 w-3 text-emerald-500" />
+                                        ) : (
+                                          <Copy className="h-3 w-3" />
+                                        )}
+                                      </Button>
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+                          </div>
+
                           {selectedVersion.sample_count > 0 && (
                             <div className="flex items-center justify-between rounded-xl border border-primary/20 bg-primary/5 p-4">
                               <div className="space-y-0.5">
@@ -1148,7 +1365,75 @@ export function DatasetResearchWorkspace({
 
                         {selectedVersion.findings.length > 0 && (
                           <div className="space-y-3 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3">
-                            <h3 className="font-semibold text-sm">{copy.findings}</h3>
+                            <div className="flex items-center justify-between">
+                              <h3 className="font-semibold text-sm flex items-center gap-1.5">
+                                <CircleAlert className="h-4 w-4 text-amber-500" />
+                                {copy.findings} ({selectedVersion.findings.length})
+                              </h3>
+                              {selectedVersion.findings.some((f) => f.finding_code === "unknown_label") && (
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => {
+                                    setStage("upload");
+                                    setShowFolderGuide(true);
+                                    setShowLabelReference(true);
+                                  }}
+                                  className="text-xs cursor-pointer h-7 text-amber-700 dark:text-amber-300 border-amber-500/30 hover:bg-amber-500/10"
+                                >
+                                  {copy.reuploadArchive}
+                                </Button>
+                              )}
+                            </div>
+
+                            {selectedVersion.findings.some((f) => f.finding_code === "unknown_label") && (
+                              <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs space-y-2">
+                                <div className="flex items-start gap-2">
+                                  <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+                                  <div className="space-y-1">
+                                    <p className="font-semibold text-amber-900 dark:text-amber-200">
+                                      {copy.archiveStructureGuide}
+                                    </p>
+                                    <p className="text-muted-foreground leading-relaxed">
+                                      {copy.unknownLabelAdvice}
+                                    </p>
+                                    <div className="pt-1 flex gap-2">
+                                      <Button
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => {
+                                          setStage("upload");
+                                          setShowFolderGuide(true);
+                                          setShowLabelReference(true);
+                                        }}
+                                        className="text-xs cursor-pointer h-6 px-2"
+                                      >
+                                        {copy.viewStructureGuide} →
+                                      </Button>
+                                    </div>
+                                  </div>
+                                </div>
+                              </div>
+                            )}
+
+                            {selectedVersion.findings.some((f) => f.finding_code === "missing_labels") && (
+                              <div className="rounded-lg border border-blue-500/30 bg-blue-500/10 p-3 text-xs flex items-start gap-2">
+                                <Info className="h-4 w-4 text-blue-500 shrink-0 mt-0.5" />
+                                <p className="text-muted-foreground leading-relaxed">
+                                  {copy.missingLabelsAdvice}
+                                </p>
+                              </div>
+                            )}
+
+                            {selectedVersion.findings.some((f) => f.finding_code === "underrepresented_labels") && (
+                              <div className="rounded-lg border border-blue-500/30 bg-blue-500/10 p-3 text-xs flex items-start gap-2">
+                                <Info className="h-4 w-4 text-blue-500 shrink-0 mt-0.5" />
+                                <p className="text-muted-foreground leading-relaxed">
+                                  {copy.underrepresentedLabelsAdvice}
+                                </p>
+                              </div>
+                            )}
+
                             {selectedVersion.findings.map((finding) => (
                               <div key={finding.id} className="rounded-lg border bg-background/70 p-3">
                                 <p className="text-sm">
