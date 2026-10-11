@@ -111,5 +111,47 @@ describe("dataset API helpers", () => {
     expect(url).toBe("http://localhost:8000/api/v1/datasets/label-sets/cadt20-v1/labels");
     expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer token-xyz");
   });
+
+  it("fetches dataset version samples with split and label filters and auth token", async () => {
+    const { getDatasetVersionSamples } = await import("./datasets");
+    const responseBody = {
+      items: [
+        {
+          id: "s-1",
+          label_key: "book",
+          signer_id: "signer_1",
+          split: "train",
+          content_type: "image/jpeg",
+          byte_size: 10240,
+          sha256: "hash123",
+          preview_url: "http://minio/preview/s-1.jpg",
+          created_at: "2026-09-23T10:00:00Z",
+        },
+      ],
+      total: 1,
+      page: 1,
+      limit: 20,
+      version_id: "ver-123",
+      split_counts: { train: 1, validation: 0, test: 0 },
+    };
+    const fetcher = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify(responseBody), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+    await expect(
+      getDatasetVersionSamples(
+        "http://localhost:8000",
+        "ver-123",
+        { split: "train", label: "book", page: 1, limit: 20 },
+        "researcher-token",
+        fetcher,
+      ),
+    ).resolves.toEqual(responseBody);
+    const [url, init] = fetcher.mock.calls[0];
+    expect(url).toBe("http://localhost:8000/api/v1/datasets/versions/ver-123/samples?split=train&label=book&page=1&limit=20");
+    expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer researcher-token");
+  });
 });
 

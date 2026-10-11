@@ -307,3 +307,46 @@ export function getLabelSetLabels(baseUrl: string, labelSetId: string, token: st
   );
 }
 
+export interface DatasetSampleItem {
+  id: string;
+  label_key: string;
+  signer_id: string;
+  split: "train" | "validation" | "test" | string;
+  content_type: string;
+  byte_size: number;
+  sha256: string;
+  preview_url: string | null;
+  created_at: string;
+}
+
+export interface DatasetSamplesPage {
+  items: DatasetSampleItem[];
+  total: number;
+  page: number;
+  limit: number;
+  version_id: string;
+  split_counts?: Record<string, number>;
+}
+
+export function getDatasetVersionSamples(
+  baseUrl: string,
+  versionId: string,
+  options: { split?: string; label?: string; page?: number; limit?: number } = {},
+  token: string,
+  fetcher: DatasetFetch = fetch,
+): Promise<DatasetSamplesPage> {
+  const query = new URLSearchParams();
+  if (options.split && options.split !== "all") query.set("split", options.split);
+  if (options.label && options.label !== "all") query.set("label", options.label);
+  if (options.page) query.set("page", String(options.page));
+  if (options.limit) query.set("limit", String(options.limit));
+  const queryString = query.toString() ? `?${query.toString()}` : "";
+  return datasetRequest<DatasetSamplesPage>(
+    baseUrl,
+    `/versions/${encodeURIComponent(versionId)}/samples${queryString}`,
+    { token },
+    fetcher,
+  );
+}
+
+

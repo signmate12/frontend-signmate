@@ -53,7 +53,10 @@ import {
   submitPeerReview,
   uploadImportChunk,
   validateDatasetVersion,
+  getDatasetVersionSamples,
   type DatasetCollection,
+  type DatasetSampleItem,
+  type DatasetSamplesPage,
   type DatasetVersion,
   type SourceInput,
 } from "@/lib/datasets";
@@ -91,7 +94,7 @@ function statusLabel(status: string, copy: DatasetLanguageCopy) {
 interface DatasetResearchWorkspaceProps {
   token: string | undefined;
   initialView?: "mine" | "reviews";
-  initialStage?: "list" | "source" | "upload";
+  initialStage?: "list" | "source" | "upload" | "samples";
 }
 
 export function DatasetResearchWorkspace({
@@ -117,7 +120,13 @@ export function DatasetResearchWorkspace({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [stage, setStage] = useState<"list" | "source" | "upload">(initialStage);
+  const [stage, setStage] = useState<"list" | "source" | "upload" | "samples">(initialStage);
+
+  const [samplesPage, setSamplesPage] = useState<DatasetSamplesPage | null>(null);
+  const [samplesLoading, setSamplesLoading] = useState(false);
+  const [sampleSplit, setSampleSplit] = useState("all");
+  const [sampleLabel, setSampleLabel] = useState("all");
+  const [samplePage, setSamplePage] = useState(1);
 
   const [showNewDatasetForm, setShowNewDatasetForm] = useState(false);
   const [showAddSourceForm, setShowAddSourceForm] = useState(false);
@@ -216,7 +225,38 @@ export function DatasetResearchWorkspace({
     }
   }, []);
 
-  const openVersion = useCallback(async (versionId: string, preferredStage?: "list" | "source" | "upload") => {
+  const loadSamples = useCallback(
+    async (
+      versionId: string,
+      pageNum = 1,
+      splitFilter = sampleSplit,
+      labelFilter = sampleLabel,
+    ) => {
+      if (!token || !versionId) return;
+      setSamplesLoading(true);
+      try {
+        const res = await getDatasetVersionSamples(
+          apiUrl,
+          versionId,
+          {
+            split: splitFilter === "all" ? undefined : splitFilter,
+            label: labelFilter === "all" ? undefined : labelFilter,
+            page: pageNum,
+            limit: 24,
+          },
+          token,
+        );
+        setSamplesPage(res);
+      } catch (err) {
+        console.error("Failed to load version samples:", err);
+      } finally {
+        setSamplesLoading(false);
+      }
+    },
+    [token, sampleSplit, sampleLabel],
+  );
+
+  const openVersion = useCallback(async (versionId: string, preferredStage?: "list" | "source" | "upload" | "samples") => {
     if (!token) return;
     setLoading(true);
     const detail = await run(() => getDatasetVersion(apiUrl, versionId, token));
@@ -232,6 +272,9 @@ export function DatasetResearchWorkspace({
 
       if (preferredStage) {
         setStage(preferredStage);
+        if (preferredStage === "samples") {
+          void loadSamples(versionId, 1);
+        }
       } else if (bookmarked) {
         setStage("upload");
       } else if (!hasSources && detail.state === "draft") {
@@ -245,9 +288,9 @@ export function DatasetResearchWorkspace({
       setPublishPublicly(detail.publication_opt_in);
     }
     setLoading(false);
-  }, [run, token]);
+  }, [loadSamples, run, token]);
 
-  const loadVersions = useCallback(async (collection: DatasetCollection, autoSelectVersionId?: string, preferredStage?: "list" | "source" | "upload") => {
+  const loadVersions = useCallback(async (collection: DatasetCollection, autoSelectVersionId?: string, preferredStage?: "list" | "source" | "upload" | "samples") => {
     if (!token) return;
     selectedCollectionRef.current = collection;
     setSelectedCollection(collection);
@@ -908,6 +951,27 @@ export function DatasetResearchWorkspace({
                               {selectedVersion.validation_status}
                             </Badge>
                           </button>
+
+                          {selectedVersion.sample_count > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setStage("samples");
+                                void loadSamples(selectedVersion.id, 1);
+                              }}
+                              className={`px-3 py-1.5 rounded-xl text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5 ${
+                                stage === "samples"
+                                  ? "bg-primary/15 text-primary border border-primary/30 font-semibold"
+                                  : "text-muted-foreground hover:bg-muted/60"
+                              }`}
+                            >
+                              <Database className="h-3.5 w-3.5" />
+                              <span>Step 5: {copy.samplesExplorer}</span>
+                              <span className="rounded-full bg-primary/20 px-1.5 py-0.2 text-[10px] font-bold">
+                                {selectedVersion.sample_count}
+                              </span>
+                            </button>
+                          )}
                         </div>
                       )}
                     </CardHeader>
@@ -1331,37 +1395,53 @@ export function DatasetResearchWorkspace({
                           <span>{copy.publication}: {statusLabel(selectedVersion.publication_status, copy)}</span>
                         </div>
 
-                        {selectedVersion.state === "draft" && (
-                          <div className="flex flex-wrap gap-2 pt-1">
+                        <div className="flex flex-wrap gap-2 pt-1">
+                          {selectedVersion.state === "draft" && (
+                            <>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setStage(sourceId ? "upload" : "source")}
+                                className="cursor-pointer text-xs"
+                              >
+                                {sourceId ? copy.continueUpload : copy.addSource}
+                              </Button>
+                              {selectedVersion.source_count > 0 && selectedVersion.sample_count > 0 && (
+                                <Button
+                                  size="sm"
+                                  disabled={saving}
+                                  onClick={async () => {
+                                    if (!token) return;
+                                    setSaving(true);
+                                    const result = await run(() => validateDatasetVersion(apiUrl, selectedVersion.id, token));
+                                    const detail = await run(() => getDatasetVersion(apiUrl, selectedVersion.id, token));
+                                    if (detail) setSelectedVersion(detail);
+                                    if (result) setNotice(result.ready ? copy.ready : copy.blocked);
+                                    setSaving(false);
+                                  }}
+                                  className="cursor-pointer text-xs"
+                                >
+                                  {saving ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
+                                  {copy.validate}
+                                </Button>
+                              )}
+                            </>
+                          )}
+                          {selectedVersion.sample_count > 0 && (
                             <Button
                               variant="outline"
                               size="sm"
-                              onClick={() => setStage(sourceId ? "upload" : "source")}
-                              className="cursor-pointer text-xs"
+                              onClick={() => {
+                                setStage("samples");
+                                void loadSamples(selectedVersion.id, 1);
+                              }}
+                              className="cursor-pointer text-xs flex items-center gap-1.5"
                             >
-                              {sourceId ? copy.continueUpload : copy.addSource}
+                              <Database className="h-3.5 w-3.5 text-primary" />
+                              {copy.viewSamples} ({selectedVersion.sample_count})
                             </Button>
-                            {selectedVersion.source_count > 0 && selectedVersion.sample_count > 0 && (
-                              <Button
-                                size="sm"
-                                disabled={saving}
-                                onClick={async () => {
-                                  if (!token) return;
-                                  setSaving(true);
-                                  const result = await run(() => validateDatasetVersion(apiUrl, selectedVersion.id, token));
-                                  const detail = await run(() => getDatasetVersion(apiUrl, selectedVersion.id, token));
-                                  if (detail) setSelectedVersion(detail);
-                                  if (result) setNotice(result.ready ? copy.ready : copy.blocked);
-                                  setSaving(false);
-                                }}
-                                className="cursor-pointer text-xs"
-                              >
-                                {saving ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
-                                {copy.validate}
-                              </Button>
-                            )}
-                          </div>
-                        )}
+                          )}
+                        </div>
 
                         {selectedVersion.findings.length > 0 && (
                           <div className="space-y-3 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3">
@@ -1525,9 +1605,249 @@ export function DatasetResearchWorkspace({
                           </Button>
                         )}
 
-                        <div className="pt-2 border-t flex justify-start">
+                        <div className="pt-2 border-t flex justify-between">
                           <Button variant="outline" size="sm" onClick={() => setStage("upload")} className="cursor-pointer text-xs">
                             ← {copy.backToUpload || "Back to ZIP Upload"}
+                          </Button>
+                          {selectedVersion.sample_count > 0 && (
+                            <Button
+                              size="sm"
+                              onClick={() => {
+                                setStage("samples");
+                                void loadSamples(selectedVersion.id, 1);
+                              }}
+                              className="cursor-pointer text-xs flex items-center gap-1.5"
+                            >
+                              <span>{copy.viewSamples} ({selectedVersion.sample_count})</span>
+                              <span>→</span>
+                            </Button>
+                          )}
+                        </div>
+                      </CardContent>
+                    </Card>
+                  )}
+
+                  {/* ── STAGE 5: Version Samples Explorer ── */}
+                  {selectedVersion && stage === "samples" && (
+                    <Card className="rounded-2xl shadow-xs">
+                      <CardHeader>
+                        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                          <div>
+                            <CardTitle className="flex items-center gap-2 text-base">
+                              <Database className="h-4 w-4 text-primary" />
+                              {copy.samplesExplorer}
+                            </CardTitle>
+                            <p className="mt-1 text-xs text-muted-foreground">
+                              {copy.samplesExplorerDesc}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              disabled={samplesLoading}
+                              onClick={() => void loadSamples(selectedVersion.id, samplePage)}
+                              className="h-8 text-xs cursor-pointer flex items-center gap-1"
+                            >
+                              <RefreshCw className={`h-3.5 w-3.5 ${samplesLoading ? "animate-spin" : ""}`} />
+                              <span>Refresh</span>
+                            </Button>
+                          </div>
+                        </div>
+                      </CardHeader>
+                      <CardContent className="space-y-4">
+                        {/* Split Filter Pills and Label Filter Dropdown */}
+                        <div className="flex flex-wrap items-center gap-2 pt-1 border-b pb-3">
+                          <span className="text-xs font-semibold text-muted-foreground mr-1">Split:</span>
+                          {[
+                            { id: "all", label: copy.allSplits, count: samplesPage?.total ?? selectedVersion.sample_count },
+                            { id: "train", label: copy.splitTrain, count: samplesPage?.split_counts?.train ?? 0 },
+                            { id: "validation", label: copy.splitValidation, count: samplesPage?.split_counts?.validation ?? 0 },
+                            { id: "test", label: copy.splitTest, count: samplesPage?.split_counts?.test ?? 0 },
+                          ].map((pill) => (
+                            <Button
+                              key={pill.id}
+                              type="button"
+                              variant={sampleSplit === pill.id ? "default" : "outline"}
+                              size="sm"
+                              onClick={() => {
+                                setSampleSplit(pill.id);
+                                setSamplePage(1);
+                                void loadSamples(selectedVersion.id, 1, pill.id, sampleLabel);
+                              }}
+                              className="h-7 text-xs px-2.5 rounded-lg cursor-pointer"
+                            >
+                              {pill.label}
+                              {pill.count !== undefined && (
+                                <span className={`ml-1.5 rounded-full px-1.5 py-0.2 text-[10px] font-bold ${
+                                  sampleSplit === pill.id ? "bg-primary-foreground/20 text-primary-foreground" : "bg-muted text-muted-foreground"
+                                }`}>
+                                  {pill.count}
+                                </span>
+                              )}
+                            </Button>
+                          ))}
+
+                          <div className="ml-auto flex items-center gap-2">
+                            <span className="text-xs font-semibold text-muted-foreground">{copy.filterByLabel}:</span>
+                            <select
+                              value={sampleLabel}
+                              onChange={(e) => {
+                                const newLabel = e.target.value;
+                                setSampleLabel(newLabel);
+                                setSamplePage(1);
+                                void loadSamples(selectedVersion.id, 1, sampleSplit, newLabel);
+                              }}
+                              className="h-7 rounded-lg border bg-background px-2 text-xs font-medium focus:ring-1 focus:ring-primary outline-none cursor-pointer"
+                            >
+                              <option value="all">{copy.allLabels} (20)</option>
+                              {CADT20_LABELS.map((lbl) => (
+                                <option key={lbl.name} value={lbl.name}>
+                                  {lbl.name} ({lbl.khmer_gloss})
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        </div>
+
+                        {/* Samples Content */}
+                        {samplesLoading ? (
+                          <div className="flex flex-col items-center justify-center p-12 space-y-2">
+                            <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                            <p className="text-xs text-muted-foreground">Loading samples…</p>
+                          </div>
+                        ) : !samplesPage || samplesPage.items.length === 0 ? (
+                          <div className="rounded-xl border border-dashed p-8 text-center space-y-2">
+                            <p className="text-sm font-medium text-muted-foreground">{copy.noSamplesFound}</p>
+                            {(sampleSplit !== "all" || sampleLabel !== "all") && (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => {
+                                  setSampleSplit("all");
+                                  setSampleLabel("all");
+                                  setSamplePage(1);
+                                  void loadSamples(selectedVersion.id, 1, "all", "all");
+                                }}
+                                className="text-xs h-7 cursor-pointer"
+                              >
+                                Reset Filters
+                              </Button>
+                            )}
+                          </div>
+                        ) : (
+                          <div className="space-y-4">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+                              {samplesPage.items.map((sample) => {
+                                const labelInfo = CADT20_LABELS.find((l) => l.name === sample.label_key);
+                                const splitBadgeColor =
+                                  sample.split === "train"
+                                    ? "bg-blue-500/10 text-blue-600 border-blue-500/30 dark:text-blue-400"
+                                    : sample.split === "validation"
+                                      ? "bg-purple-500/10 text-purple-600 border-purple-500/30 dark:text-purple-400"
+                                      : "bg-emerald-500/10 text-emerald-600 border-emerald-500/30 dark:text-emerald-400";
+
+                                return (
+                                  <div
+                                    key={sample.id}
+                                    className="rounded-xl border bg-card p-3 shadow-2xs hover:border-primary/40 transition-all flex flex-col justify-between space-y-2.5"
+                                  >
+                                    <div className="relative aspect-video w-full rounded-lg bg-muted/50 overflow-hidden flex items-center justify-center border">
+                                      {sample.preview_url && sample.content_type.startsWith("image/") ? (
+                                        // eslint-disable-next-line @next/next/no-img-element
+                                        <img
+                                          src={sample.preview_url}
+                                          alt={sample.label_key}
+                                          className="h-full w-full object-cover"
+                                          loading="lazy"
+                                        />
+                                      ) : sample.preview_url && sample.content_type.startsWith("video/") ? (
+                                        <video
+                                          src={sample.preview_url}
+                                          controls
+                                          className="h-full w-full object-cover"
+                                          preload="metadata"
+                                        />
+                                      ) : (
+                                        <div className="flex flex-col items-center justify-center text-muted-foreground space-y-1">
+                                          <span className="text-[11px] font-mono">{sample.content_type}</span>
+                                        </div>
+                                      )}
+                                      <span className={`absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded text-[10px] font-bold uppercase border ${splitBadgeColor}`}>
+                                        {sample.split}
+                                      </span>
+                                    </div>
+
+                                    <div className="space-y-1 text-xs">
+                                      <div className="flex items-center justify-between font-semibold">
+                                        <span className="text-foreground flex items-center gap-1">
+                                          {sample.label_key}
+                                          {labelInfo?.khmer_gloss && (
+                                            <span className="text-muted-foreground text-[11px] font-normal">
+                                              ({labelInfo.khmer_gloss})
+                                            </span>
+                                          )}
+                                        </span>
+                                        <Badge variant="outline" className="text-[10px] py-0 px-1 font-mono">
+                                          {sample.signer_id}
+                                        </Badge>
+                                      </div>
+
+                                      <div className="flex items-center justify-between text-[11px] text-muted-foreground pt-1 border-t">
+                                        <span>{Math.round(sample.byte_size / 1024)} KB</span>
+                                        <span className="font-mono text-[10px] truncate max-w-[100px]" title={sample.id}>
+                                          {sample.id.slice(0, 8)}…
+                                        </span>
+                                      </div>
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+
+                            <div className="flex items-center justify-between pt-3 border-t text-xs text-muted-foreground">
+                              <span>
+                                Showing {((samplesPage.page - 1) * samplesPage.limit) + 1}–
+                                {Math.min(samplesPage.page * samplesPage.limit, samplesPage.total)} of {samplesPage.total} samples
+                              </span>
+                              <div className="flex items-center gap-1.5">
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  disabled={samplesPage.page <= 1 || samplesLoading}
+                                  onClick={() => {
+                                    const prevPage = samplesPage.page - 1;
+                                    setSamplePage(prevPage);
+                                    void loadSamples(selectedVersion.id, prevPage);
+                                  }}
+                                  className="h-7 text-xs px-2.5 cursor-pointer"
+                                >
+                                  Previous
+                                </Button>
+                                <span className="px-2 font-medium text-foreground">
+                                  {samplesPage.page} / {Math.max(1, Math.ceil(samplesPage.total / samplesPage.limit))}
+                                </span>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  disabled={samplesPage.page * samplesPage.limit >= samplesPage.total || samplesLoading}
+                                  onClick={() => {
+                                    const nextPage = samplesPage.page + 1;
+                                    setSamplePage(nextPage);
+                                    void loadSamples(selectedVersion.id, nextPage);
+                                  }}
+                                  className="h-7 text-xs px-2.5 cursor-pointer"
+                                >
+                                  Next
+                                </Button>
+                              </div>
+                            </div>
+                          </div>
+                        )}
+
+                        <div className="pt-2 border-t flex justify-between">
+                          <Button variant="outline" size="sm" onClick={() => setStage("list")} className="cursor-pointer text-xs">
+                            ← {copy.proceedToValidation || "Back to Validation"}
                           </Button>
                         </div>
                       </CardContent>
