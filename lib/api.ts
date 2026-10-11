@@ -1309,6 +1309,122 @@ export async function getTrainingJobEvents(
   return payload.data ?? [];
 }
 
+export async function submitResearcherTrainingJob(
+  baseUrl: string,
+  token: string,
+  body: { dataset_version_id: string; model_version: string },
+  fetcher: Fetcher = fetch,
+): Promise<TrainingJobItem> {
+  const response = await fetcher(`${baseUrl.replace(/\/$/, "")}/api/v1/training/jobs`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(body),
+  });
+
+  const payload = (await response.json().catch(() => ({}))) as {
+    data?: TrainingJobItem;
+    detail?: string;
+    message?: string;
+  };
+
+  if (!response.ok) {
+    throw new Error(payload.message || payload.detail || "Failed to submit training job");
+  }
+
+  if (!payload.data) {
+    throw new Error("Invalid training job submission response");
+  }
+
+  return payload.data;
+}
+
+export async function listResearcherTrainingJobs(
+  baseUrl: string,
+  token: string,
+  limit?: number,
+  fetcher: Fetcher = fetch,
+): Promise<TrainingJobItem[]> {
+  const query = limit ? `?limit=${encodeURIComponent(String(limit))}` : "";
+  const response = await fetcher(`${baseUrl.replace(/\/$/, "")}/api/v1/training/jobs${query}`, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+
+  const payload = (await response.json().catch(() => ({}))) as {
+    data?: TrainingJobItem[];
+    detail?: string;
+    message?: string;
+  };
+
+  if (!response.ok) {
+    throw new Error(payload.message || payload.detail || "Failed to list training jobs");
+  }
+
+  return payload.data ?? [];
+}
+
+export async function getResearcherTrainingJob(
+  baseUrl: string,
+  token: string,
+  jobId: string,
+  fetcher: Fetcher = fetch,
+): Promise<TrainingJobItem> {
+  const response = await fetcher(`${baseUrl.replace(/\/$/, "")}/api/v1/training/jobs/${encodeURIComponent(jobId)}`, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+
+  const payload = (await response.json().catch(() => ({}))) as {
+    data?: TrainingJobItem;
+    detail?: string;
+    message?: string;
+  };
+
+  if (!response.ok) {
+    throw new Error(payload.message || payload.detail || "Failed to fetch training job details");
+  }
+
+  if (!payload.data) {
+    throw new Error("Invalid training job response");
+  }
+
+  return payload.data;
+}
+
+export async function getResearcherTrainingJobEvents(
+  baseUrl: string,
+  token: string,
+  jobId: string,
+  fetcher: Fetcher = fetch,
+): Promise<TrainingJobEvent[]> {
+  const response = await fetcher(
+    `${baseUrl.replace(/\/$/, "")}/api/v1/training/jobs/${encodeURIComponent(jobId)}/events`,
+    {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    },
+  );
+
+  const payload = (await response.json().catch(() => ({}))) as {
+    data?: TrainingJobEvent[];
+    detail?: string;
+    message?: string;
+  };
+
+  if (!response.ok) {
+    throw new Error(payload.message || payload.detail || "Failed to fetch training job events");
+  }
+
+  return payload.data ?? [];
+}
+
 export type ModelCandidate = {
   id: string;
   model_version?: string | null;

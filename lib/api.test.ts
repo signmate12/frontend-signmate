@@ -38,6 +38,10 @@ import {
   getModelRelease,
   retireModelRelease,
   getModelReleaseEvents,
+  submitResearcherTrainingJob,
+  listResearcherTrainingJobs,
+  getResearcherTrainingJob,
+  getResearcherTrainingJobEvents,
 } from "./api";
 
 
@@ -941,6 +945,123 @@ describe("api helpers", () => {
     await expect(
       getTrainingJobEvents("http://localhost:8000", "admin-token", "missing-job", fetcher),
     ).rejects.toThrow("Training job not found");
+  });
+
+  it("submitResearcherTrainingJob posts to researcher training endpoint with 202 accepted", async () => {
+    const queuedJob = {
+      id: "job-research-1",
+      state: "queued",
+      dataset_version_id: "ver-123",
+      model_version: "cadt20-exp-v1",
+      created_at: "2026-10-11T20:00:00Z",
+    };
+    const fetcher = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ data: queuedJob }), {
+        status: 202,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+
+    const result = await submitResearcherTrainingJob(
+      "http://localhost:8000",
+      "researcher-token",
+      { dataset_version_id: "ver-123", model_version: "cadt20-exp-v1" },
+      fetcher,
+    );
+
+    expect(result).toEqual(queuedJob);
+    expect(fetcher).toHaveBeenCalledWith(
+      "http://localhost:8000/api/v1/training/jobs",
+      expect.objectContaining({
+        method: "POST",
+        headers: {
+          Authorization: "Bearer researcher-token",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ dataset_version_id: "ver-123", model_version: "cadt20-exp-v1" }),
+      }),
+    );
+  });
+
+  it("submitResearcherTrainingJob throws on error response", async () => {
+    const fetcher = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ detail: "Dataset is not eligible for training" }), {
+        status: 422,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+
+    await expect(
+      submitResearcherTrainingJob(
+        "http://localhost:8000",
+        "researcher-token",
+        { dataset_version_id: "ver-draft", model_version: "cadt20-exp-v1" },
+        fetcher,
+      ),
+    ).rejects.toThrow("Dataset is not eligible for training");
+  });
+
+  it("listResearcherTrainingJobs fetches jobs from researcher endpoint", async () => {
+    const jobs = [
+      { id: "job-1", state: "queued", model_version: "cadt20-v1" },
+      { id: "job-2", state: "succeeded", model_version: "cadt20-v2" },
+    ];
+    const fetcher = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ data: jobs }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+
+    const result = await listResearcherTrainingJobs("http://localhost:8000", "researcher-token", 25, fetcher);
+    expect(result).toEqual(jobs);
+    expect(fetcher).toHaveBeenCalledWith(
+      "http://localhost:8000/api/v1/training/jobs?limit=25",
+      expect.objectContaining({
+        headers: { Authorization: "Bearer researcher-token" },
+      }),
+    );
+  });
+
+  it("getResearcherTrainingJob fetches single job by id", async () => {
+    const job = { id: "job-10", state: "running", model_version: "cadt20-v1" };
+    const fetcher = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ data: job }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+
+    const result = await getResearcherTrainingJob("http://localhost:8000", "researcher-token", "job-10", fetcher);
+    expect(result).toEqual(job);
+    expect(fetcher).toHaveBeenCalledWith(
+      "http://localhost:8000/api/v1/training/jobs/job-10",
+      expect.objectContaining({
+        headers: { Authorization: "Bearer researcher-token" },
+      }),
+    );
+  });
+
+  it("getResearcherTrainingJobEvents fetches events for researcher job", async () => {
+    const events = [
+      { id: "ev-1", job_id: "job-10", sequence: 1, stage: "dataset_validation", message: "Dataset loaded", created_at: "2026-10-11T20:00:00Z" },
+    ];
+    const fetcher = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ data: events }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+
+    const result = await getResearcherTrainingJobEvents("http://localhost:8000", "researcher-token", "job-10", fetcher);
+    expect(result).toEqual(events);
+    expect(fetcher).toHaveBeenCalledWith(
+      "http://localhost:8000/api/v1/training/jobs/job-10/events",
+      expect.objectContaining({
+        method: "GET",
+        headers: { Authorization: "Bearer researcher-token" },
+      }),
+    );
   });
 
   it("getModelCandidates fetches candidates with optional status filter", async () => {

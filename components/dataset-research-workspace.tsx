@@ -10,6 +10,7 @@ import {
   CircleAlert,
   ClipboardCheck,
   Copy,
+  Cpu,
   Database,
   FileCheck2,
   FlaskConical,
@@ -28,6 +29,11 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { datasetCopy } from "@/lib/dataset-copy";
+import {
+  submitResearcherTrainingJob,
+  listResearcherTrainingJobs,
+  type TrainingJobItem,
+} from "@/lib/api";
 import {
   CADT20_LABELS,
   type CADT20Label,
@@ -94,7 +100,7 @@ function statusLabel(status: string, copy: DatasetLanguageCopy) {
 interface DatasetResearchWorkspaceProps {
   token: string | undefined;
   initialView?: "mine" | "reviews";
-  initialStage?: "list" | "source" | "upload" | "samples";
+  initialStage?: "list" | "source" | "upload" | "samples" | "train";
 }
 
 export function DatasetResearchWorkspace({
@@ -120,13 +126,19 @@ export function DatasetResearchWorkspace({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [stage, setStage] = useState<"list" | "source" | "upload" | "samples">(initialStage);
+  const [stage, setStage] = useState<"list" | "source" | "upload" | "samples" | "train">(initialStage);
 
   const [samplesPage, setSamplesPage] = useState<DatasetSamplesPage | null>(null);
   const [samplesLoading, setSamplesLoading] = useState(false);
   const [sampleSplit, setSampleSplit] = useState("all");
   const [sampleLabel, setSampleLabel] = useState("all");
   const [samplePage, setSamplePage] = useState(1);
+
+  const [trainingJobs, setTrainingJobs] = useState<TrainingJobItem[]>([]);
+  const [trainingJobsLoading, setTrainingJobsLoading] = useState(false);
+  const [modelVersionInput, setModelVersionInput] = useState("");
+  const [submittingTraining, setSubmittingTraining] = useState(false);
+  const [lastSubmittedJobId, setLastSubmittedJobId] = useState<string | null>(null);
 
   const [showNewDatasetForm, setShowNewDatasetForm] = useState(false);
   const [showAddSourceForm, setShowAddSourceForm] = useState(false);
@@ -256,7 +268,42 @@ export function DatasetResearchWorkspace({
     [token, sampleSplit, sampleLabel],
   );
 
-  const openVersion = useCallback(async (versionId: string, preferredStage?: "list" | "source" | "upload" | "samples") => {
+  const loadTrainingJobs = useCallback(async () => {
+    if (!token) return;
+    setTrainingJobsLoading(true);
+    try {
+      const jobs = await listResearcherTrainingJobs(apiUrl, token);
+      setTrainingJobs(jobs);
+    } catch (err) {
+      console.error("Failed to load training jobs:", err);
+    } finally {
+      setTrainingJobsLoading(false);
+    }
+  }, [token]);
+
+  const handleTrainSubmit = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (!token || !selectedVersion) return;
+    const tag = modelVersionInput.trim() || `cadt20-${selectedVersion.id.slice(0, 8)}`;
+    setSubmittingTraining(true);
+    setError("");
+    try {
+      const job = await submitResearcherTrainingJob(apiUrl, token, {
+        dataset_version_id: selectedVersion.id,
+        model_version: tag,
+      });
+      setNotice(`${copy.trainingJobQueued} ${job.id}`);
+      setLastSubmittedJobId(job.id);
+      setModelVersionInput("");
+      await loadTrainingJobs();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setSubmittingTraining(false);
+    }
+  };
+
+  const openVersion = useCallback(async (versionId: string, preferredStage?: "list" | "source" | "upload" | "samples" | "train") => {
     if (!token) return;
     setLoading(true);
     const detail = await run(() => getDatasetVersion(apiUrl, versionId, token));
@@ -274,6 +321,8 @@ export function DatasetResearchWorkspace({
         setStage(preferredStage);
         if (preferredStage === "samples") {
           void loadSamples(versionId, 1);
+        } else if (preferredStage === "train") {
+          void loadTrainingJobs();
         }
       } else if (bookmarked) {
         setStage("upload");
@@ -288,9 +337,9 @@ export function DatasetResearchWorkspace({
       setPublishPublicly(detail.publication_opt_in);
     }
     setLoading(false);
-  }, [loadSamples, run, token]);
+  }, [loadSamples, loadTrainingJobs, run, token]);
 
-  const loadVersions = useCallback(async (collection: DatasetCollection, autoSelectVersionId?: string, preferredStage?: "list" | "source" | "upload" | "samples") => {
+  const loadVersions = useCallback(async (collection: DatasetCollection, autoSelectVersionId?: string, preferredStage?: "list" | "source" | "upload" | "samples" | "train") => {
     if (!token) return;
     selectedCollectionRef.current = collection;
     setSelectedCollection(collection);
@@ -972,6 +1021,24 @@ export function DatasetResearchWorkspace({
                               </span>
                             </button>
                           )}
+
+                          {(selectedVersion.state === "immutable" || selectedVersion.review_status === "approved") && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setStage("train");
+                                void loadTrainingJobs();
+                              }}
+                              className={`px-3 py-1.5 rounded-xl text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5 ${
+                                stage === "train"
+                                  ? "bg-primary/15 text-primary border border-primary/30 font-semibold"
+                                  : "text-muted-foreground hover:bg-muted/60"
+                              }`}
+                            >
+                              <Cpu className="h-3.5 w-3.5" />
+                              <span>Step 6: {copy.trainModel}</span>
+                            </button>
+                          )}
                         </div>
                       )}
                     </CardHeader>
@@ -1609,19 +1676,36 @@ export function DatasetResearchWorkspace({
                           <Button variant="outline" size="sm" onClick={() => setStage("upload")} className="cursor-pointer text-xs">
                             ← {copy.backToUpload || "Back to ZIP Upload"}
                           </Button>
-                          {selectedVersion.sample_count > 0 && (
-                            <Button
-                              size="sm"
-                              onClick={() => {
-                                setStage("samples");
-                                void loadSamples(selectedVersion.id, 1);
-                              }}
-                              className="cursor-pointer text-xs flex items-center gap-1.5"
-                            >
-                              <span>{copy.viewSamples} ({selectedVersion.sample_count})</span>
-                              <span>→</span>
-                            </Button>
-                          )}
+                          <div className="flex items-center gap-2">
+                            {selectedVersion.sample_count > 0 && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => {
+                                  setStage("samples");
+                                  void loadSamples(selectedVersion.id, 1);
+                                }}
+                                className="cursor-pointer text-xs flex items-center gap-1.5"
+                              >
+                                <span>{copy.viewSamples} ({selectedVersion.sample_count})</span>
+                                <span>→</span>
+                              </Button>
+                            )}
+                            {(selectedVersion.state === "immutable" || selectedVersion.review_status === "approved") && (
+                              <Button
+                                size="sm"
+                                onClick={() => {
+                                  setStage("train");
+                                  void loadTrainingJobs();
+                                }}
+                                className="cursor-pointer text-xs flex items-center gap-1.5"
+                              >
+                                <Cpu className="h-3.5 w-3.5" />
+                                <span>{copy.trainModel}</span>
+                                <span>→</span>
+                              </Button>
+                            )}
+                          </div>
                         </div>
                       </CardContent>
                     </Card>
@@ -1848,6 +1932,183 @@ export function DatasetResearchWorkspace({
                         <div className="pt-2 border-t flex justify-between">
                           <Button variant="outline" size="sm" onClick={() => setStage("list")} className="cursor-pointer text-xs">
                             ← {copy.proceedToValidation || "Back to Validation"}
+                          </Button>
+                          {(selectedVersion.state === "immutable" || selectedVersion.review_status === "approved") && (
+                            <Button
+                              size="sm"
+                              onClick={() => {
+                                setStage("train");
+                                void loadTrainingJobs();
+                              }}
+                              className="cursor-pointer text-xs flex items-center gap-1.5"
+                            >
+                              <Cpu className="h-3.5 w-3.5" />
+                              <span>{copy.trainModel}</span>
+                              <span>→</span>
+                            </Button>
+                          )}
+                        </div>
+                      </CardContent>
+                    </Card>
+                  )}
+
+                  {/* ── STAGE 6: Researcher Self-Service Training ── */}
+                  {selectedVersion && stage === "train" && (
+                    <Card className="rounded-2xl shadow-xs">
+                      <CardHeader>
+                        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                          <div>
+                            <CardTitle className="flex items-center gap-2 text-base">
+                              <Cpu className="h-4 w-4 text-primary" />
+                              {copy.trainModel}
+                            </CardTitle>
+                            <p className="mt-1 text-xs text-muted-foreground">
+                              {copy.trainModelDesc}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              disabled={trainingJobsLoading}
+                              onClick={() => void loadTrainingJobs()}
+                              className="h-8 text-xs cursor-pointer flex items-center gap-1"
+                            >
+                              <RefreshCw className={`h-3.5 w-3.5 ${trainingJobsLoading ? "animate-spin" : ""}`} />
+                              <span>Refresh</span>
+                            </Button>
+                          </div>
+                        </div>
+                      </CardHeader>
+                      <CardContent className="space-y-4">
+                        {/* Eligibility Callout or Submission Form */}
+                        {!(selectedVersion.state === "immutable" && selectedVersion.review_status === "approved") ? (
+                          <div className="rounded-xl border border-amber-500/20 bg-amber-500/10 p-4 space-y-2">
+                            <div className="flex items-center gap-2 text-sm font-semibold text-amber-700 dark:text-amber-300">
+                              <AlertTriangle className="h-4 w-4 shrink-0" />
+                              <span>{copy.trainingNotEligible}</span>
+                            </div>
+                            <p className="text-xs text-amber-700/80 dark:text-amber-300/80">
+                              Current status: State <strong>{selectedVersion.state}</strong> • Review <strong>{selectedVersion.review_status}</strong> • Validation <strong>{selectedVersion.validation_status}</strong>
+                            </p>
+                          </div>
+                        ) : (
+                          <form onSubmit={(e) => void handleTrainSubmit(e)} className="rounded-xl border p-4 space-y-3 bg-muted/20">
+                            <div className="flex flex-col gap-1.5">
+                              <label className="text-xs font-medium text-foreground">
+                                {copy.modelVersion}
+                              </label>
+                              <div className="flex flex-col sm:flex-row gap-2">
+                                <Input
+                                  value={modelVersionInput}
+                                  onChange={(e) => setModelVersionInput(e.target.value)}
+                                  placeholder={copy.modelVersionPlaceholder}
+                                  className="text-xs font-mono"
+                                  disabled={submittingTraining}
+                                />
+                                <Button
+                                  type="submit"
+                                  disabled={submittingTraining}
+                                  className="cursor-pointer text-xs shrink-0 flex items-center gap-1.5"
+                                >
+                                  {submittingTraining ? (
+                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                  ) : (
+                                    <Cpu className="h-3.5 w-3.5" />
+                                  )}
+                                  <span>{submittingTraining ? copy.submittingTraining : copy.submitTrainingJob}</span>
+                                </Button>
+                              </div>
+                              <p className="text-[11px] text-muted-foreground">
+                                {copy.modelVersionHelp}
+                              </p>
+                            </div>
+                          </form>
+                        )}
+
+                        {/* Success alert if job just queued */}
+                        {lastSubmittedJobId && (
+                          <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-3 flex items-center justify-between text-xs text-emerald-800 dark:text-emerald-300">
+                            <div className="flex items-center gap-2">
+                              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                              <span>{copy.trainingJobQueued} <code className="font-mono font-bold">{lastSubmittedJobId}</code></span>
+                            </div>
+                            <Badge variant="outline" className="text-[10px] bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
+                              queued
+                            </Badge>
+                          </div>
+                        )}
+
+                        {/* Recent Training Jobs Section */}
+                        <div className="space-y-3 pt-2">
+                          <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                            <Cpu className="h-3.5 w-3.5" />
+                            <span>{copy.recentJobs}</span>
+                          </h4>
+
+                          {trainingJobsLoading ? (
+                            <div className="py-6 text-center text-xs text-muted-foreground flex items-center justify-center gap-2">
+                              <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                              <span>Loading jobs…</span>
+                            </div>
+                          ) : trainingJobs.length === 0 ? (
+                            <div className="rounded-xl border border-dashed p-6 text-center text-xs text-muted-foreground">
+                              {copy.noTrainingJobs}
+                            </div>
+                          ) : (
+                            <div className="divide-y rounded-xl border">
+                              {trainingJobs.map((job) => {
+                                const isCurrentVersion = job.dataset_version_id === selectedVersion.id;
+                                const stateColor =
+                                  job.state === "succeeded"
+                                    ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
+                                    : job.state === "failed"
+                                    ? "bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30"
+                                    : job.state === "running"
+                                    ? "bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/30"
+                                    : "bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30";
+
+                                return (
+                                  <div
+                                    key={job.id}
+                                    className={`p-3 space-y-1.5 transition-colors ${
+                                      isCurrentVersion ? "bg-primary/5" : "hover:bg-muted/30"
+                                    }`}
+                                  >
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                      <div className="flex items-center gap-2">
+                                        <span className="font-mono text-xs font-semibold">{job.model_version || "Untitled Model"}</span>
+                                        {isCurrentVersion && (
+                                          <Badge variant="outline" className="text-[10px] py-0 px-1.5">
+                                            Current Version
+                                          </Badge>
+                                        )}
+                                      </div>
+                                      <Badge variant="outline" className={`text-[10px] font-medium uppercase ${stateColor}`}>
+                                        {job.state}
+                                      </Badge>
+                                    </div>
+                                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
+                                      <span className="font-mono truncate max-w-[200px]" title={job.id}>ID: {job.id}</span>
+                                      {job.created_at && (
+                                        <span>Created: {new Date(job.created_at).toLocaleString()}</span>
+                                      )}
+                                    </div>
+                                    {job.error_summary && (
+                                      <p className="text-[11px] text-rose-600 dark:text-rose-400 font-mono">
+                                        Error: {job.error_summary}
+                                      </p>
+                                    )}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="pt-2 border-t flex justify-between">
+                          <Button variant="outline" size="sm" onClick={() => setStage("samples")} className="cursor-pointer text-xs">
+                            ← {copy.samplesExplorer || "Back to Samples"}
                           </Button>
                         </div>
                       </CardContent>
