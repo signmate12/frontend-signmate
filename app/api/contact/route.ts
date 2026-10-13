@@ -16,8 +16,13 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: "Name is required" }, { status: 400 });
     }
 
-    if (!email || typeof email !== "string" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      return NextResponse.json({ success: false, error: "A valid email address is required" }, { status: 400 });
+    if (!email || typeof email !== "string" || !email.trim()) {
+      return NextResponse.json({ success: false, error: "Email is required" }, { status: 400 });
+    }
+
+    let normalizedEmail = email.trim();
+    if (!normalizedEmail.includes("@")) {
+      normalizedEmail = `${normalizedEmail}@contact.signmate.app`;
     }
 
     if (!subject || typeof subject !== "string" || !subject.trim()) {
@@ -30,7 +35,7 @@ export async function POST(request: Request) {
 
     const submission: ContactPayload & { receivedAt: string } = {
       name: name.trim(),
-      email: email.trim(),
+      email: normalizedEmail,
       subject: subject.trim(),
       message: message.trim(),
       receivedAt: new Date().toISOString(),

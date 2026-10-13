@@ -122,13 +122,22 @@ export default function LandingPage() {
 
     setIsSubmittingContact(true);
     try {
+      let emailPayload = contactForm.email.trim();
+      if (!emailPayload.includes("@")) {
+        emailPayload = `${emailPayload}@contact.signmate.app`;
+      }
       const res = await fetch("/api/contact", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
-        body: JSON.stringify(contactForm),
+        body: JSON.stringify({
+          name: contactForm.name.trim(),
+          email: emailPayload,
+          subject: contactForm.subject.trim(),
+          message: contactForm.message.trim(),
+        }),
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
@@ -141,12 +150,14 @@ export default function LandingPage() {
           : `Thank you, ${contactForm.name}! Your message has been sent.`
       );
       setContactForm({ name: "", email: "", subject: "", message: "" });
-    } catch {
-      toast.error(
-        language === "kh"
+    } catch (err) {
+      const errorMsg =
+        err instanceof Error && err.message
+          ? err.message
+          : language === "kh"
           ? "មិនអាចផ្ញើសារបានទេ។ សូមសាកល្បងម្តងទៀត ឬផ្ញើអ៊ីមែលដោយផ្ទាល់។"
-          : "Failed to send message. Please try again or email us directly."
-      );
+          : "Failed to send message. Please try again or email us directly.";
+      toast.error(errorMsg);
     } finally {
       setIsSubmittingContact(false);
     }
@@ -1092,7 +1103,8 @@ export default function LandingPage() {
                           </label>
                           <Input
                             required
-                            type="email"
+                            type="text"
+                            inputMode="email"
                             value={contactForm.email}
                             onChange={(e) => setContactForm({ ...contactForm, email: e.target.value })}
                             placeholder={t.contact.emailPlaceholder}
