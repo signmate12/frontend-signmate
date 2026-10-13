@@ -3108,7 +3108,7 @@ export default function DashboardPage() {
 
 
                         {/* Top controls: Mode Switcher & Quick Actions */}
-                        {labSentence.length > 0 && (detectionInputTab !== "camera" || cameraHasHand) && (
+                        {labSentence.length > 0 && (
                           <div className="flex flex-wrap items-center gap-1.5">
                             {/* Toggle Smoothed / Raw Gloss */}
                             <button
@@ -3197,15 +3197,7 @@ export default function DashboardPage() {
                         )}
                       </div>
 
-                      {detectionInputTab === "camera" && !cameraHasHand ? (
-                        <div className="p-4 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-900/20 text-center">
-                          <p className="text-xs font-medium text-slate-400">
-                            {language === "kh"
-                              ? "មិនមានដៃក្នុងកាមេរ៉ា — សូមបង្ហាញដៃនៅមុខកាមេរ៉ាដើម្បីចាប់ផ្តើមផ្គុំប្រយោគ"
-                              : "No hand detected — show hands to camera to begin signing and building sentences"}
-                          </p>
-                        </div>
-                      ) : labSentence.length > 0 ? (
+                      {labSentence.length > 0 ? (
                         <div className="space-y-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 p-3.5" aria-live="polite" aria-atomic="true">
                           {/* Dual Language Smoothed Display */}
                           <div className="grid gap-3 sm:grid-cols-2">
@@ -3282,6 +3274,14 @@ export default function DashboardPage() {
                               ))}
                             </div>
                           </div>
+                        </div>
+                      ) : detectionInputTab === "camera" && !cameraHasHand ? (
+                        <div className="p-4 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-900/20 text-center">
+                          <p className="text-xs font-medium text-slate-400">
+                            {language === "kh"
+                              ? "មិនមានដៃក្នុងកាមេរ៉ា — សូមបង្ហាញដៃនៅមុខកាមេរ៉ាដើម្បីចាប់ផ្តើមផ្គុំប្រយោគ"
+                              : "No hand detected — show hands to camera to begin signing and building sentences"}
+                          </p>
                         </div>
                       ) : (
                         <p className="text-[11px] text-slate-400 py-1">
