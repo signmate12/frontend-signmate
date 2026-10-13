@@ -113,6 +113,7 @@ import {
   buildKhmerSentence,
   coalesceTokens,
   deduplicateConsecutiveWords,
+  CADT20_SAMPLE_PRESETS,
 } from "@/lib/grammar";
 import { CameraPredictor } from "@/components/camera-predictor";
 import { VolumetricHologramHand } from "@/components/volumetric-hologram-hand";
@@ -3275,20 +3276,44 @@ export default function DashboardPage() {
                             </div>
                           </div>
                         </div>
-                      ) : detectionInputTab === "camera" && !cameraHasHand ? (
-                        <div className="p-4 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-900/20 text-center">
-                          <p className="text-xs font-medium text-slate-400">
-                            {language === "kh"
-                              ? "មិនមានដៃក្នុងកាមេរ៉ា — សូមបង្ហាញដៃនៅមុខកាមេរ៉ាដើម្បីចាប់ផ្តើមផ្គុំប្រយោគ"
-                              : "No hand detected — show hands to camera to begin signing and building sentences"}
-                          </p>
-                        </div>
                       ) : (
-                        <p className="text-[11px] text-slate-400 py-1">
-                          {language === "kh"
-                            ? "កាយវិការដែលរកឃើញជាប់ៗគ្នានឹងផ្គុំជាប្រយោគនៅទីនេះដោយស្វ័យប្រវត្តិ។ អ្នកអាចកែសម្រួល ឬលុបពាក្យតាមចិត្ត។"
-                            : "Detected signs will accumulate and smooth into grammatical sentences here automatically. You can edit, undo, or remove words as you sign."}
-                        </p>
+                        <div className="space-y-3 p-3.5 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/30">
+                          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                            {detectionInputTab === "camera" && !cameraHasHand
+                              ? (language === "kh"
+                                  ? "មិនមានដៃក្នុងកាមេរ៉ា — បង្ហាញដៃដើម្បីចាប់ផ្តើម ឬចុចលើកន្សោមពាក្យគំរូខាងក្រោមដើម្បីសាកល្បងផ្គុំប្រយោគ៖"
+                                  : "No hand detected — show hands to camera or click a CADT20 preset below to test sentence building:")
+                              : (language === "kh"
+                                  ? "កាយវិការដែលរកឃើញនឹងផ្គុំជាប្រយោគដោយស្វ័យប្រវត្តិ។ អ្នកក៏អាចចុចលើកន្សោមពាក្យគំរូខាងក្រោមដើម្បីសាកល្បង៖"
+                                  : "Detected signs will accumulate and smooth automatically. You can also test with a CADT20 preset below:")}
+                          </p>
+
+                          {/* Quick CADT20 Sentence Presets */}
+                          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                            <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider mr-0.5">
+                              {language === "kh" ? "គំរូ CADT20:" : "CADT20 Presets:"}
+                            </span>
+                            {CADT20_SAMPLE_PRESETS.map((preset) => (
+                              <button
+                                key={preset.id}
+                                type="button"
+                                onClick={() => {
+                                  setLabSentence(
+                                    preset.tokens.map((t) => ({
+                                      text: t.text,
+                                      khmer_text: t.khmer_text,
+                                      confidence: 0.95,
+                                      model: "cadt20_v1",
+                                    }))
+                                  );
+                                }}
+                                className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-emerald-500/10 hover:text-emerald-600 dark:hover:text-emerald-400 border border-slate-200 dark:border-slate-700 shadow-2xs transition-colors cursor-pointer"
+                              >
+                                {language === "kh" ? preset.labelKh : preset.labelEn}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
                       )}
                     </div>
 

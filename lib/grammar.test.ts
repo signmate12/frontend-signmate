@@ -92,4 +92,44 @@ describe("grammar smoothing engine", () => {
     expect(buildEnglishSentence([])).toBe("");
     expect(buildKhmerSentence([])).toBe("");
   });
+
+  it("smooths CADT20 location questions in English and Khmer", () => {
+    const marketWhere = [p("market", "ផ្សារ"), p("where", "កន្លែងណា")];
+    expect(buildEnglishSentence(marketWhere)).toBe("Where is the market?");
+    expect(buildKhmerSentence(marketWhere)).toBe("តើផ្សារនៅឯណា?");
+
+    const teacherWhere = [p("where", "កន្លែងណា"), p("teacher", "គ្រូ")];
+    expect(buildEnglishSentence(teacherWhere)).toBe("Where is the teacher?");
+    expect(buildKhmerSentence(teacherWhere)).toBe("តើលោកគ្រូនៅឯណា?");
+  });
+
+  it("smooths CADT20 shopping actions with school stationery in English and Khmer", () => {
+    const buyBluePen = [p("buy", "ទិញ"), p("blue_pen", "ប៊ិចពណ៌ខៀវ")];
+    expect(buildEnglishSentence(buyBluePen)).toBe("Buy a blue pen.");
+    expect(buildKhmerSentence(buyBluePen)).toBe("ទិញប៊ិចពណ៌ខៀវ។");
+
+    const buyBook = [p("buy", "ទិញ"), p("book", "សៀវភៅ")];
+    expect(buildEnglishSentence(buyBook)).toBe("Buy a book.");
+    expect(buildKhmerSentence(buyBook)).toBe("ទិញសៀវភៅ។");
+  });
+
+  it("smooths CADT20 directions and location positions in English and Khmer", () => {
+    const marketLeft = [p("market", "ផ្សារ"), p("left", "ឆ្វេង")];
+    expect(buildEnglishSentence(marketLeft)).toBe("The market is on the left.");
+    expect(buildKhmerSentence(marketLeft)).toBe("ផ្សារនៅខាងឆ្វេង។");
+
+    const turnRight = [p("right", "ស្តាំ")];
+    expect(buildEnglishSentence(turnRight)).toBe("Turn right.");
+    expect(buildKhmerSentence(turnRight)).toBe("បត់ស្តាំ។");
+  });
+
+  it("smooths CADT20 respect greetings and courtesy phrases in English and Khmer", () => {
+    const helloTeacher = [p("hello", "សួស្តី"), p("teacher", "គ្រូ")];
+    expect(buildEnglishSentence(helloTeacher)).toBe("Hello, teacher!");
+    expect(buildKhmerSentence(helloTeacher)).toBe("ជំរាបសួរលោកគ្រូ!");
+
+    const thankTeacher = [p("thank_you", "អរគុណ"), p("teacher", "គ្រូ")];
+    expect(buildEnglishSentence(thankTeacher)).toBe("Thank you, teacher!");
+    expect(buildKhmerSentence(thankTeacher)).toBe("អរគុណលោកគ្រូ!");
+  });
 });

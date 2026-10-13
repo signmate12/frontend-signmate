@@ -86,6 +86,171 @@ const GLOSS_PATTERNS: Array<{ pattern: RegExp; replacement: string }> = [
   { pattern: /^good evening$/i, replacement: "Good evening!" },
   { pattern: /^good night$/i, replacement: "Good night!" },
   { pattern: /^sorry late$/i, replacement: "Sorry I'm late." },
+
+  // CADT20 Place and Question patterns
+  { pattern: /^(market where|where market)$/i, replacement: "Where is the market?" },
+  { pattern: /^(teacher where|where teacher)$/i, replacement: "Where is the teacher?" },
+  { pattern: /^(director where|where director)$/i, replacement: "Where is the director?" },
+  { pattern: /^(female director where|where female director)$/i, replacement: "Where is the female director?" },
+  { pattern: /^(deputy director where|where deputy director)$/i, replacement: "Where is the deputy director?" },
+  { pattern: /^(location where|where location)$/i, replacement: "Where is the location?" },
+  { pattern: /^location market$/i, replacement: "Market location." },
+
+  // CADT20 Directions & Locations
+  { pattern: /^market left$/i, replacement: "The market is on the left." },
+  { pattern: /^market right$/i, replacement: "The market is on the right." },
+  { pattern: /^market north$/i, replacement: "The market is to the north." },
+  { pattern: /^market south$/i, replacement: "The market is to the south." },
+  { pattern: /^(turn\s+)?left$/i, replacement: "Turn left." },
+  { pattern: /^(turn\s+)?right$/i, replacement: "Turn right." },
+
+  // CADT20 Actions & Stationery (Buy)
+  { pattern: /^buy blue pen$/i, replacement: "Buy a blue pen." },
+  { pattern: /^buy red pen$/i, replacement: "Buy a red pen." },
+  { pattern: /^buy pen$/i, replacement: "Buy a pen." },
+  { pattern: /^buy pencil$/i, replacement: "Buy a pencil." },
+  { pattern: /^buy book$/i, replacement: "Buy a book." },
+  { pattern: /^buy line$/i, replacement: "Buy a ruler." },
+  { pattern: /^buy eraser$/i, replacement: "Buy an eraser." },
+  { pattern: /^buy book pencil$/i, replacement: "Buy a book and a pencil." },
+  { pattern: /^buy book pen$/i, replacement: "Buy a book and a pen." },
+  { pattern: /^(when buy book|buy book when)$/i, replacement: "When to buy the book?" },
+  { pattern: /^(when buy pen|buy pen when)$/i, replacement: "When to buy the pen?" },
+
+  // Greetings & Courtesies
+  { pattern: /^hello teacher$/i, replacement: "Hello, teacher!" },
+  { pattern: /^thank you teacher$/i, replacement: "Thank you, teacher!" },
+  { pattern: /^goodbye teacher$/i, replacement: "Goodbye, teacher!" },
+  { pattern: /^hello director$/i, replacement: "Hello, director!" },
+  { pattern: /^thank you director$/i, replacement: "Thank you, director!" },
+  { pattern: /^hello female director$/i, replacement: "Hello, female director!" },
+  { pattern: /^hello deputy director$/i, replacement: "Hello, deputy director!" },
+];
+
+/**
+ * Idiomatic CADT20 & Khmer Sign Language (KSL) -> Natural Khmer sentence patterns
+ */
+const KHMER_GLOSS_PATTERNS: Array<{ pattern: RegExp; replacement: string }> = [
+  // Greetings & Courtesies
+  { pattern: /^(hello|សួស្តី|ជំរាបសួរ) (teacher|គ្រូ|លោកគ្រូ)$/i, replacement: "ជំរាបសួរលោកគ្រូ!" },
+  { pattern: /^(thank you|thanks|អរគុណ) (teacher|គ្រូ|លោកគ្រូ)$/i, replacement: "អរគុណលោកគ្រូ!" },
+  { pattern: /^(goodbye|bye|លាហើយ|ជំរាបលា) (teacher|គ្រូ|លោកគ្រូ)$/i, replacement: "ជំរាបលាលោកគ្រូ!" },
+  { pattern: /^(hello|សួស្តី|ជំរាបសួរ) (director|នាយក|លោកនាយក)$/i, replacement: "ជំរាបសួរលោកនាយក!" },
+  { pattern: /^(thank you|thanks|អរគុណ) (director|នាយក|លោកនាយក)$/i, replacement: "អរគុណលោកនាយក!" },
+  { pattern: /^(hello|សួស្តី|ជំរាបសួរ) (female director|នាយិកា)$/i, replacement: "ជំរាបសួរលោកស្រីនាយិកា!" },
+  { pattern: /^(hello|សួស្តី|ជំរាបសួរ) (deputy director|នាយករង)$/i, replacement: "ជំរាបសួរលោកនាយករង!" },
+
+  // CADT20 Place & Question patterns
+  { pattern: /^(market|ផ្សារ) (where|កន្លែងណា|ឯណា)$/i, replacement: "តើផ្សារនៅឯណា?" },
+  { pattern: /^(where|កន្លែងណា|ឯណា) (market|ផ្សារ)$/i, replacement: "តើផ្សារនៅឯណា?" },
+  { pattern: /^(teacher|គ្រូ) (where|កន្លែងណា|ឯណា)$/i, replacement: "តើលោកគ្រូនៅឯណា?" },
+  { pattern: /^(where|កន្លែងណា|ឯណា) (teacher|គ្រូ)$/i, replacement: "តើលោកគ្រូនៅឯណា?" },
+  { pattern: /^(director|នាយក) (where|កន្លែងណា|ឯណា)$/i, replacement: "តើនាយកនៅឯណា?" },
+  { pattern: /^(where|កន្លែងណា|ឯណា) (director|នាយក)$/i, replacement: "តើនាយកនៅឯណា?" },
+  { pattern: /^(female director|នាយិកា) (where|កន្លែងណា|ឯណា)$/i, replacement: "តើនាយិកានៅឯណា?" },
+  { pattern: /^(deputy director|នាយករង) (where|កន្លែងណា|ឯណា)$/i, replacement: "តើនាយករងនៅឯណា?" },
+  { pattern: /^(location|ទីតាំង) (where|កន្លែងណា|ឯណា)$/i, replacement: "តើទីតាំងនៅឯណា?" },
+  { pattern: /^(where|កន្លែងណា|ឯណា) (location|ទីតាំង)$/i, replacement: "តើទីតាំងនៅឯណា?" },
+  { pattern: /^(location|ទីតាំង) (market|ផ្សារ)$/i, replacement: "ទីតាំងផ្សារ។" },
+
+  // CADT20 Directions & Locations
+  { pattern: /^(market|ផ្សារ) (left|ឆ្វេង)$/i, replacement: "ផ្សារនៅខាងឆ្វេង។" },
+  { pattern: /^(market|ផ្សារ) (right|ស្តាំ)$/i, replacement: "ផ្សារនៅខាងស្តាំ។" },
+  { pattern: /^(market|ផ្សារ) (north|ខាងជើង)$/i, replacement: "ផ្សារនៅខាងជើង។" },
+  { pattern: /^(market|ផ្សារ) (south|ខាងត្បូង)$/i, replacement: "ផ្សារនៅខាងត្បូង។" },
+  { pattern: /^(turn\s+)?(left|ឆ្វេង)$/i, replacement: "បត់ឆ្វេង។" },
+  { pattern: /^(turn\s+)?(right|ស្តាំ)$/i, replacement: "បត់ស្តាំ។" },
+
+  // CADT20 Actions & Stationery (Buy)
+  { pattern: /^(buy|ទិញ) (blue pen|ប៊ិចពណ៌ខៀវ)$/i, replacement: "ទិញប៊ិចពណ៌ខៀវ។" },
+  { pattern: /^(buy|ទិញ) (red pen|ប៊ិចពណ៌ក្រហម)$/i, replacement: "ទិញប៊ិចពណ៌ក្រហម។" },
+  { pattern: /^(buy|ទិញ) (pen|ប៊ិច)$/i, replacement: "ទិញប៊ិច។" },
+  { pattern: /^(buy|ទិញ) (pencil|ខ្មៅដៃ)$/i, replacement: "ទិញខ្មៅដៃ។" },
+  { pattern: /^(buy|ទិញ) (book|សៀវភៅ)$/i, replacement: "ទិញសៀវភៅ។" },
+  { pattern: /^(buy|ទិញ) (line|បន្ទាត់)$/i, replacement: "ទិញបន្ទាត់។" },
+  { pattern: /^(buy|ទិញ) (eraser|ជ័រលុប)$/i, replacement: "ទិញជ័រលុប។" },
+  { pattern: /^(buy|ទិញ) (book|សៀវភៅ) (pencil|ខ្មៅដៃ)$/i, replacement: "ទិញសៀវភៅ និងខ្មៅដៃ។" },
+  { pattern: /^(buy|ទិញ) (book|សៀវភៅ) (pen|ប៊ិច)$/i, replacement: "ទិញសៀវភៅ និងប៊ិច។" },
+  { pattern: /^(when|ពេលណា) (buy|ទិញ) (book|សៀវភៅ)$/i, replacement: "តើទិញសៀវភៅនៅពេលណា?" },
+  { pattern: /^(buy|ទិញ) (book|សៀវភៅ) (when|ពេលណា)$/i, replacement: "តើទិញសៀវភៅនៅពេលណា?" },
+  { pattern: /^(when|ពេលណា) (buy|ទិញ) (pen|ប៊ិច|blue pen|red pen)$/i, replacement: "តើទិញប៊ិចនៅពេលណា?" },
+  { pattern: /^(buy|ទិញ) (pen|ប៊ិច|blue pen|red pen) (when|ពេលណា)$/i, replacement: "តើទិញប៊ិចនៅពេលណា?" },
+
+  // Common conversational patterns
+  { pattern: /^(you|អ្នក) (name|ឈ្មោះ) (what|អ្វី|ម៉េច)$/i, replacement: "តើអ្នកឈ្មោះអ្វី?" },
+  { pattern: /^(name|ឈ្មោះ) (you|អ្នក) (what|អ្វី|ម៉េច)$/i, replacement: "តើអ្នកឈ្មោះអ្វី?" },
+  { pattern: /^(how are you|សុខសប្បាយជាទេ)$/i, replacement: "សុខសប្បាយជាទេ?" },
+  { pattern: /^(i|ខ្ញុំ) (want|ចង់) (water|ទឹក)$/i, replacement: "ខ្ញុំចង់បានទឹក។" },
+  { pattern: /^(water|ទឹក) (want|ចង់)$/i, replacement: "ខ្ញុំចង់បានទឹក។" },
+  { pattern: /^(help|ជួយ) (me|ខ្ញុំ)$/i, replacement: "សូមជួយខ្ញុំផង!" },
+  { pattern: /^(thank you|thanks|អរគុណ)$/i, replacement: "អរគុណ!" },
+  { pattern: /^(sorry|សុំទោស)$/i, replacement: "សុំទោស!" },
+  { pattern: /^(goodbye|bye|លាហើយ|ជំរាបលា)$/i, replacement: "ជំរាបលា!" },
+];
+
+export interface SampleSentencePreset {
+  id: string;
+  labelEn: string;
+  labelKh: string;
+  tokens: Array<{ text: string; khmer_text: string; confidence?: number }>;
+}
+
+export const CADT20_SAMPLE_PRESETS: SampleSentencePreset[] = [
+  {
+    id: "where_market",
+    labelEn: "Where is the market?",
+    labelKh: "តើផ្សារនៅឯណា?",
+    tokens: [
+      { text: "market", khmer_text: "ផ្សារ" },
+      { text: "where", khmer_text: "កន្លែងណា" },
+    ],
+  },
+  {
+    id: "buy_blue_pen",
+    labelEn: "Buy a blue pen",
+    labelKh: "ទិញប៊ិចពណ៌ខៀវ",
+    tokens: [
+      { text: "buy", khmer_text: "ទិញ" },
+      { text: "blue_pen", khmer_text: "ប៊ិចពណ៌ខៀវ" },
+    ],
+  },
+  {
+    id: "hello_teacher",
+    labelEn: "Hello, teacher!",
+    labelKh: "ជំរាបសួរលោកគ្រូ!",
+    tokens: [
+      { text: "hello", khmer_text: "សួស្តី" },
+      { text: "teacher", khmer_text: "គ្រូ" },
+    ],
+  },
+  {
+    id: "thank_you_teacher",
+    labelEn: "Thank you, teacher!",
+    labelKh: "អរគុណលោកគ្រូ!",
+    tokens: [
+      { text: "thank_you", khmer_text: "អរគុណ" },
+      { text: "teacher", khmer_text: "គ្រូ" },
+    ],
+  },
+  {
+    id: "market_left",
+    labelEn: "The market is on the left",
+    labelKh: "ផ្សារនៅខាងឆ្វេង",
+    tokens: [
+      { text: "market", khmer_text: "ផ្សារ" },
+      { text: "left", khmer_text: "ឆ្វេង" },
+    ],
+  },
+  {
+    id: "buy_book_pencil",
+    labelEn: "Buy a book and pencil",
+    labelKh: "ទិញសៀវភៅ និងខ្មៅដៃ",
+    tokens: [
+      { text: "buy", khmer_text: "ទិញ" },
+      { text: "book", khmer_text: "សៀវភៅ" },
+      { text: "pencil", khmer_text: "ខ្មៅដៃ" },
+    ],
+  },
 ];
 
 /**
@@ -250,6 +415,16 @@ export function buildKhmerSentence(words: Prediction[]): string {
 
   const rawTokens = coalesced.map((c) => (c.khmer_text || c.text).trim()).filter(Boolean);
   if (rawTokens.length === 0) return "";
+
+  const englishTokens = coalesced.map((c) => c.text.trim().toLowerCase()).filter(Boolean).join(" ");
+  const khmerTokens = rawTokens.join(" ");
+
+  // Match against Khmer idiomatic & CADT20 gloss patterns
+  for (const { pattern, replacement } of KHMER_GLOSS_PATTERNS) {
+    if (pattern.test(englishTokens) || pattern.test(khmerTokens)) {
+      return replacement;
+    }
+  }
 
   // Filter out any entries that might be empty
   const joined = rawTokens.join(" ");
