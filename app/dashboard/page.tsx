@@ -477,7 +477,7 @@ export default function DashboardPage() {
 
   // Admin state
   const [isReloadingModel, setIsReloadingModel] = useState(false);
-  const [adminSubView, setAdminSubView] = useState<"reviews" | "users" | "models" | "training">("users");
+  const [adminSubView, setAdminSubView] = useState<"reviews" | "users" | "models" | "training" | "messages">("users");
   const [selectedTrainingDatasetId, setSelectedTrainingDatasetId] = useState<string | null>(null);
 
   // Role Capabilities Reference Modal state
@@ -1728,7 +1728,30 @@ export default function DashboardPage() {
             )}
           </button>
 
-          {/* Admin Feature 5: Reload AI Model */}
+          {/* Admin Feature 5: Direct Messages */}
+          <button
+            type="button"
+            onClick={() => {
+              setActiveNavTab("admin");
+              setAdminSubView("messages");
+              onSelect?.();
+            }}
+            className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-medium text-sm transition-all duration-150 cursor-pointer ${
+              activeNavTab === "admin" && adminSubView === "messages"
+                ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 font-semibold"
+                : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/50"
+            }`}
+          >
+            <div className="flex items-center gap-3">
+              <Mail className="w-4.5 h-4.5 text-amber-500 dark:text-amber-400" />
+              <span>{language === "kh" ? "សារពីអ្នកប្រើប្រាស់" : "Direct Messages"}</span>
+            </div>
+            {activeNavTab === "admin" && adminSubView === "messages" && (
+              <span className="w-1.5 h-1.5 rounded-full bg-amber-500 dark:bg-amber-400 animate-pulse" />
+            )}
+          </button>
+
+          {/* Admin Feature 6: Reload AI Model */}
           <button
             type="button"
             onClick={() => {
@@ -4746,6 +4769,18 @@ export default function DashboardPage() {
                 >
                   <FlaskConical className="w-4 h-4" />
                   <span>{language === "kh" ? "ស្ទូឌីយោបង្វឹកម៉ូដែល" : "Continuous Training"}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAdminSubView("messages")}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+                    adminSubView === "messages"
+                      ? "bg-amber-500 text-white shadow-md shadow-amber-500/20"
+                      : "bg-slate-100 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                  }`}
+                >
+                  <Mail className="w-4 h-4" />
+                  <span>{language === "kh" ? "សារពីអ្នកប្រើប្រាស់" : "Direct Messages"}</span>
                 </button>
               </div>
 

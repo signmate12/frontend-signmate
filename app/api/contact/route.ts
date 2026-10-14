@@ -44,34 +44,35 @@ export async function POST(request: Request) {
     const authHeader = request.headers.get("authorization");
     const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
-    // If an authenticated token is present, forward to backend identity service /api/v1/contact
-    if (authHeader) {
-      try {
-        const backendRes = await fetch(`${apiUrl}/api/v1/contact`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: authHeader,
+    // Forward to backend identity service so it is stored in database and visible to admin
+    try {
+      const endpoint = authHeader ? `${apiUrl}/api/v1/contact` : `${apiUrl}/api/v1/contact/public`;
+      const payload = authHeader
+        ? { subject: submission.subject, message: submission.message }
+        : { name: submission.name, email: submission.email, subject: submission.subject, message: submission.message };
+
+      const backendRes = await fetch(endpoint, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(authHeader ? { Authorization: authHeader } : {}),
+        },
+        body: JSON.stringify(payload),
+      });
+
+      if (backendRes.ok) {
+        const backendData = await backendRes.json().catch(() => null);
+        return NextResponse.json(
+          {
+            success: true,
+            message: "Thank you for reaching out! Your message has been received.",
+            data: { ...submission, backendId: backendData?.data?.id },
           },
-          body: JSON.stringify({
-            subject: submission.subject,
-            message: submission.message,
-          }),
-        });
-        if (backendRes.ok) {
-          const backendData = await backendRes.json().catch(() => null);
-          return NextResponse.json(
-            {
-              success: true,
-              message: "Thank you for reaching out! Your message has been received.",
-              data: { ...submission, backendId: backendData?.data?.id },
-            },
-            { status: 200 }
-          );
-        }
-      } catch (err) {
-        console.warn("[Contact Backend Forwarding Note]", err);
+          { status: 200 }
+        );
       }
+    } catch (err) {
+      console.warn("[Contact Backend Forwarding Note]", err);
     }
 
     // In a live environment, log submission received locally or unauthenticated

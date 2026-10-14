@@ -1840,4 +1840,86 @@ export async function submitPredictionFeedback(
   return resData.data;
 }
 
+export type AdminContactMessage = {
+  id: string;
+  user_id: string;
+  sender_name: string | null;
+  sender_email: string | null;
+  subject: string | null;
+  message: string;
+  created_at: string;
+};
+
+export type AdminContactMessagesPage = {
+  items: AdminContactMessage[];
+  total: number;
+  page: number;
+  limit: number;
+};
+
+export async function getAdminContactMessages(
+  baseUrl: string,
+  options: { page?: number; limit?: number } = {},
+  token?: string,
+  fetcher: Fetcher = fetch,
+): Promise<AdminContactMessagesPage> {
+  const headers: HeadersInit = {};
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  const params = new URLSearchParams();
+  params.set("page", String(options.page ?? 1));
+  params.set("limit", String(options.limit ?? 50));
+
+  const response = await fetcher(
+    `${baseUrl.replace(/\/$/, "")}/api/v1/admin/contact-messages?${params.toString()}`,
+    { method: "GET", headers },
+  );
+
+  const payload = (await response.json().catch(() => ({}))) as {
+    data?: AdminContactMessagesPage;
+    detail?: string;
+    message?: string;
+  };
+
+  if (!response.ok) {
+    throw new Error(payload.message || payload.detail || `Failed to fetch contact messages (HTTP ${response.status})`);
+  }
+
+  const data = payload.data ?? (payload as unknown as AdminContactMessagesPage);
+  return {
+    items: data.items ?? [],
+    page: data.page ?? 1,
+    limit: data.limit ?? 50,
+    total: data.total ?? (data.items ?? []).length,
+  };
+}
+
+export async function deleteAdminContactMessage(
+  baseUrl: string,
+  messageId: string,
+  token: string,
+  fetcher: Fetcher = fetch,
+): Promise<boolean> {
+  const headers: HeadersInit = {
+    Authorization: `Bearer ${token}`,
+  };
+
+  const response = await fetcher(
+    `${baseUrl.replace(/\/$/, "")}/api/v1/admin/contact-messages/${encodeURIComponent(messageId)}`,
+    { method: "DELETE", headers },
+  );
+
+  const payload = (await response.json().catch(() => ({}))) as {
+    detail?: string;
+    message?: string;
+  };
+
+  if (!response.ok) {
+    throw new Error(payload.message || payload.detail || `Failed to delete contact message (HTTP ${response.status})`);
+  }
+
+  return true;
+}
+
+
 

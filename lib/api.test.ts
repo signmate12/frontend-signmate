@@ -42,6 +42,8 @@ import {
   listResearcherTrainingJobs,
   getResearcherTrainingJob,
   getResearcherTrainingJobEvents,
+  getAdminContactMessages,
+  deleteAdminContactMessage,
 } from "./api";
 
 
@@ -1251,6 +1253,85 @@ describe("api helpers", () => {
       "http://localhost:8000/api/v1/admin/models/releases/rel-1/events",
       expect.objectContaining({
         method: "GET",
+        headers: { Authorization: "Bearer admin-token" },
+      }),
+    );
+  });
+
+  it("getAdminContactMessages fetches contact inquiries with pagination", async () => {
+    const mockMessages = [
+      {
+        id: "msg-1",
+        user_id: "anonymous",
+        sender_name: "Test Visitor",
+        sender_email: "visitor@example.com",
+        subject: "Question about SignMate",
+        message: "Hello team!",
+        created_at: "2026-10-14T00:00:00Z",
+      },
+    ];
+    const fetcher = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          data: {
+            items: mockMessages,
+            total: 1,
+            page: 1,
+            limit: 50,
+          },
+        }),
+        {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        },
+      ),
+    );
+
+    const result = await getAdminContactMessages(
+      "http://localhost:8000",
+      { page: 1, limit: 50 },
+      "admin-token",
+      fetcher,
+    );
+
+    expect(result.items).toHaveLength(1);
+    expect(result.items[0].sender_name).toBe("Test Visitor");
+    expect(result.total).toBe(1);
+    expect(fetcher).toHaveBeenCalledWith(
+      "http://localhost:8000/api/v1/admin/contact-messages?page=1&limit=50",
+      expect.objectContaining({
+        method: "GET",
+        headers: { Authorization: "Bearer admin-token" },
+      }),
+    );
+  });
+
+  it("deleteAdminContactMessage deletes message by id", async () => {
+    const fetcher = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          message: "Contact message deleted",
+          data: { id: "msg-1" },
+        }),
+        {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        },
+      ),
+    );
+
+    const result = await deleteAdminContactMessage(
+      "http://localhost:8000",
+      "msg-1",
+      "admin-token",
+      fetcher,
+    );
+
+    expect(result).toBe(true);
+    expect(fetcher).toHaveBeenCalledWith(
+      "http://localhost:8000/api/v1/admin/contact-messages/msg-1",
+      expect.objectContaining({
+        method: "DELETE",
         headers: { Authorization: "Bearer admin-token" },
       }),
     );

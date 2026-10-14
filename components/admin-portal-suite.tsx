@@ -46,6 +46,9 @@ import {
   ShieldAlert,
   Archive,
   History,
+  Inbox,
+  MessageSquare,
+  Send,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useLanguage } from "@/components/language-provider";
@@ -106,6 +109,9 @@ import {
   approveModelCandidate,
   rejectModelCandidate,
   getCadt38PromotionReport,
+  type AdminContactMessage,
+  getAdminContactMessages,
+  deleteAdminContactMessage,
 } from "@/lib/api";
 import { getPublicDatasets, type PublicDataset } from "@/lib/datasets";
 
@@ -137,8 +143,8 @@ export interface AdminPortalSuiteProps {
   token: string | null | undefined;
   onReloadModel?: () => void;
   isReloadingModel?: boolean;
-  initialTab?: "users" | "models" | "training";
-  onTabChange?: (tab: "users" | "models" | "training") => void;
+  initialTab?: "users" | "models" | "training" | "messages";
+  onTabChange?: (tab: "users" | "models" | "training" | "messages") => void;
   targetDatasetId?: string | null;
 }
 
@@ -153,7 +159,7 @@ export function AdminPortalSuite({
   const { t, language } = useLanguage();
 
   // Navigation tab inside admin suite
-  const [activeTab, setActiveTab] = useState<"users" | "models" | "training">(initialTab);
+  const [activeTab, setActiveTab] = useState<"users" | "models" | "training" | "messages">(initialTab);
 
   useEffect(() => {
     if (initialTab) {
@@ -241,6 +247,27 @@ export function AdminPortalSuite({
   const [cadt38Report, setCadt38Report] = useState<Cadt38PromotionReport | null>(null);
   const [isCadt38ModalOpen, setIsCadt38ModalOpen] = useState(false);
   const [isCadt38Loading, setIsCadt38Loading] = useState(false);
+
+  // ─────────────────────────────────────────────────────────────
+  // 4. CONTACT MESSAGES STATE
+  // ─────────────────────────────────────────────────────────────
+  const [contactMessages, setContactMessages] = useState<AdminContactMessage[]>([]);
+  const [contactMessagesTotal, setContactMessagesTotal] = useState(0);
+  const [messagesLoading, setMessagesLoading] = useState(false);
+  const [messageSearch, setMessageSearch] = useState("");
+  const [deletingMessageId, setDeletingMessageId] = useState<string | null>(null);
+  const [selectedMessage, setSelectedMessage] = useState<AdminContactMessage | null>(null);
+
+  const filteredMessages = useMemo(() => {
+    const q = messageSearch.trim().toLowerCase();
+    if (!q) return contactMessages;
+    return contactMessages.filter((msg) =>
+      (msg.sender_name || "").toLowerCase().includes(q) ||
+      (msg.sender_email || "").toLowerCase().includes(q) ||
+      (msg.subject || "").toLowerCase().includes(q) ||
+      (msg.message || "").toLowerCase().includes(q)
+    );
+  }, [contactMessages, messageSearch]);
 
 
   useEffect(() => {
@@ -408,7 +435,46 @@ export function AdminPortalSuite({
     }
   };
 
+  // Contact Messages operations
+  const fetchContactMessages = useCallback(async () => {
+    if (!token) return;
+    setMessagesLoading(true);
+    try {
+      const data = await getAdminContactMessages(apiUrl, { page: 1, limit: 100 }, token);
+      setContactMessages(data.items || []);
+      setContactMessagesTotal(data.total ?? (data.items || []).length);
+    } catch (err: unknown) {
+      console.warn("Failed to load contact messages", err);
+    } finally {
+      setMessagesLoading(false);
+    }
+  }, [token]);
+
+  const handleDeleteContactMessage = async (messageId: string) => {
+    if (!token || deletingMessageId) return;
+    setDeletingMessageId(messageId);
+    try {
+      await deleteAdminContactMessage(apiUrl, messageId, token);
+      toast.success(language === "kh" ? "បានលុបសារដោយជោគជ័យ" : "Contact message deleted successfully");
+      setContactMessages((prev) => prev.filter((m) => m.id !== messageId));
+      setContactMessagesTotal((prev) => Math.max(0, prev - 1));
+      if (selectedMessage?.id === messageId) {
+        setSelectedMessage(null);
+      }
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to delete contact message");
+    } finally {
+      setDeletingMessageId(null);
+    }
+  };
+
   // Initial & Tab-switch Loads
+
+  useEffect(() => {
+    if (token) {
+      fetchContactMessages();
+    }
+  }, [token, fetchContactMessages]);
 
   useEffect(() => {
     if (activeTab === "users") {
@@ -420,8 +486,10 @@ export function AdminPortalSuite({
     } else if (activeTab === "training") {
       fetchTrainingData();
       fetchCandidates();
+    } else if (activeTab === "messages") {
+      fetchContactMessages();
     }
-  }, [activeTab, fetchUsers, fetchModel, fetchModelVersions, fetchModelReleases, fetchTrainingData, fetchCandidates]);
+  }, [activeTab, fetchUsers, fetchModel, fetchModelVersions, fetchModelReleases, fetchTrainingData, fetchCandidates, fetchContactMessages]);
 
   useEffect(() => {
     if (activeTab === "models") {
@@ -882,6 +950,27 @@ export function AdminPortalSuite({
             <span>{language === "kh" ? "ការបង្វឹកម៉ូដែល" : "Dataset Training"}</span>
             {trainingJobs.some((j) => j.state === "running") && (
               <span className="w-2 h-2 rounded-full bg-blue-500 animate-ping" />
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab("messages");
+              onTabChange?.("messages");
+            }}
+            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+              activeTab === "messages"
+                ? "bg-white dark:bg-slate-800 text-teal-700 dark:text-teal-300 shadow-xs border border-slate-200/60 dark:border-slate-700/60"
+                : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+            }`}
+          >
+            <Mail className="w-3.5 h-3.5 text-teal-500" />
+            <span>{language === "kh" ? "សារពីអ្នកប្រើ" : "Direct Messages"}</span>
+            {contactMessagesTotal > 0 && (
+              <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-teal-100 dark:bg-teal-900/60 text-teal-700 dark:text-teal-300 font-mono font-bold">
+                {contactMessagesTotal}
+              </span>
             )}
           </button>
         </div>
@@ -2231,6 +2320,334 @@ export function AdminPortalSuite({
                   )}
                 </tbody>
               </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ══════════════════════════════════════════════════════════════
+          TAB 4: DIRECT USER MESSAGES & CONTACT INQUIRIES
+          ══════════════════════════════════════════════════════════════ */}
+      {activeTab === "messages" && (
+        <div className="space-y-4 animate-in fade-in duration-200">
+          {/* Search & Actions Bar */}
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-4 rounded-2xl bg-white dark:bg-[#080d1a] border border-slate-200 dark:border-slate-800/80 shadow-xs">
+            {/* Search Input */}
+            <div className="relative flex-1 max-w-md">
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+              <input
+                type="text"
+                value={messageSearch}
+                onChange={(e) => setMessageSearch(e.target.value)}
+                placeholder={
+                  language === "kh"
+                    ? "ស្វែងរកតាមឈ្មោះ អ៊ីមែល ប្រធានបទ ឬខ្លឹមសារសារ..."
+                    : "Search messages by sender, email, subject, or content..."
+                }
+                className="w-full pl-10 pr-4 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+              />
+            </div>
+
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-slate-500 font-mono">
+                {language === "kh" ? `សរុប ${contactMessagesTotal} សារ` : `${contactMessagesTotal} total messages`}
+              </span>
+
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={fetchContactMessages}
+                disabled={messagesLoading}
+                className="h-8 px-2.5 rounded-xl text-xs border-slate-200 dark:border-slate-800 text-slate-500 hover:text-slate-900 dark:hover:text-white cursor-pointer ml-1"
+                title={language === "kh" ? "ផ្ទុកសារឡើងវិញ" : "Refresh messages"}
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${messagesLoading ? "animate-spin" : ""}`} />
+              </Button>
+            </div>
+          </div>
+
+          {/* Messages Table Card */}
+          <div className="rounded-3xl bg-white dark:bg-[#080d1a] border border-slate-200 dark:border-slate-800/80 shadow-xs overflow-hidden">
+            <div className="p-5 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <Mail className="w-4 h-4 text-teal-600 dark:text-teal-400" />
+                  <span>
+                    {language === "kh"
+                      ? "ប្រអប់សារផ្ទាល់ និងសំណួរពីអ្នកប្រើប្រាស់ (Direct User Messages)"
+                      : "Direct Inquiries & User Messages"}
+                  </span>
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  {language === "kh"
+                    ? "សារដែលបានផ្ញើពីទម្រង់ទំនាក់ទំនង (Contact Form) និងសំណួរពីភ្ញៀវ ឬអ្នកប្រើប្រាស់"
+                    : "Inquiries submitted through the landing page contact form and direct user outreach."}
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <Badge variant="outline" className="border-teal-500/30 text-teal-600 dark:text-teal-400 bg-teal-500/10 text-xs">
+                  {contactMessages.length} {language === "kh" ? "សារបានផ្ទុក" : "Loaded"}
+                </Badge>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40 text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider text-[10px]">
+                    <th className="py-3 px-5">{language === "kh" ? "អ្នកផ្ញើ" : "Sender"}</th>
+                    <th className="py-3 px-4">{language === "kh" ? "ប្រធានបទ & ខ្លឹមសារ" : "Subject & Content"}</th>
+                    <th className="py-3 px-4">{language === "kh" ? "កាលបរិច្ឆេទ" : "Received At"}</th>
+                    <th className="py-3 px-5 text-right">{language === "kh" ? "សកម្មភាព" : "Actions"}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
+                  {messagesLoading ? (
+                    Array.from({ length: 4 }).map((_, i) => (
+                      <tr key={i} className="animate-pulse">
+                        <td className="py-4 px-5" colSpan={4}>
+                          <div className="h-10 bg-slate-100 dark:bg-slate-900 rounded-xl" />
+                        </td>
+                      </tr>
+                    ))
+                  ) : filteredMessages.length === 0 ? (
+                    <tr>
+                      <td colSpan={4} className="py-12 text-center">
+                        <div className="flex flex-col items-center justify-center max-w-sm mx-auto text-slate-400 dark:text-slate-500">
+                          <div className="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800/60 flex items-center justify-center mb-3">
+                            <Inbox className="w-6 h-6 text-slate-400" />
+                          </div>
+                          <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
+                            {messageSearch
+                              ? (language === "kh" ? "រកមិនឃើញសារដែលត្រូវនឹងពាក្យស្វែងរកទេ" : "No matching messages found")
+                              : (language === "kh" ? "មិនទាន់មានសារពីអ្នកប្រើប្រាស់នៅឡើយទេ" : "No direct messages yet")}
+                          </p>
+                          <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">
+                            {messageSearch
+                              ? (language === "kh" ? "សូមសាកល្បងពាក្យគន្លឹះផ្សេងទៀត" : "Try searching with different terms")
+                              : (language === "kh" ? "សារដែលបានផ្ញើពីទម្រង់ទំនាក់ទំនងលើទំព័រដើមនឹងបង្ហាញនៅទីនេះ" : "Public inquiries sent through the website contact form will appear here in real-time.")}
+                          </p>
+                        </div>
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredMessages.map((msg) => (
+                      <tr
+                        key={msg.id}
+                        className="hover:bg-slate-50/80 dark:hover:bg-slate-900/40 transition-colors"
+                      >
+                        {/* Sender info */}
+                        <td className="py-3.5 px-5 align-top">
+                          <div className="flex items-center gap-3">
+                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-teal-500/10 text-teal-600 dark:text-teal-400 font-bold text-xs border border-teal-500/20">
+                              {getInitials(msg.sender_name, msg.sender_email)}
+                            </div>
+                            <div className="min-w-0 max-w-[200px]">
+                              <p className="font-semibold text-slate-900 dark:text-white truncate">
+                                {msg.sender_name || (language === "kh" ? "ភ្ញៀវអនាមិក" : "Anonymous Visitor")}
+                              </p>
+                              {msg.sender_email && (
+                                <a
+                                  href={`mailto:${msg.sender_email}?subject=Re: ${encodeURIComponent(msg.subject || "SignMate Inquiry")}`}
+                                  className="text-[11px] text-teal-600 dark:text-teal-400 hover:underline truncate block font-mono"
+                                  title={msg.sender_email}
+                                >
+                                  {msg.sender_email}
+                                </a>
+                              )}
+                            </div>
+                          </div>
+                        </td>
+
+                        {/* Subject & Message Preview */}
+                        <td className="py-3.5 px-4 align-top">
+                          <div className="max-w-md space-y-1">
+                            <div className="flex items-center gap-2">
+                              <span className="font-semibold text-slate-900 dark:text-white text-xs">
+                                {msg.subject || (language === "kh" ? "គ្មានប្រធានបទ" : "No Subject")}
+                              </span>
+                              {msg.user_id === "anonymous" && (
+                                <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 border border-slate-200 dark:border-slate-700">
+                                  Public
+                                </span>
+                              )}
+                            </div>
+                            <p
+                              onClick={() => setSelectedMessage(msg)}
+                              className="text-xs text-slate-600 dark:text-slate-400 line-clamp-2 cursor-pointer hover:text-teal-600 dark:hover:text-teal-400 transition-colors"
+                            >
+                              {msg.message}
+                            </p>
+                          </div>
+                        </td>
+
+                        {/* Timestamp */}
+                        <td className="py-3.5 px-4 align-top font-mono text-[11px] text-slate-500 whitespace-nowrap">
+                          {msg.created_at
+                            ? new Date(msg.created_at).toLocaleString(language === "kh" ? "km-KH" : "en-US", {
+                                year: "numeric",
+                                month: "short",
+                                day: "numeric",
+                                hour: "2-digit",
+                                minute: "2-digit",
+                              })
+                            : "—"}
+                        </td>
+
+                        {/* Actions */}
+                        <td className="py-3.5 px-5 align-top text-right whitespace-nowrap">
+                          <div className="flex items-center justify-end gap-1.5">
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => setSelectedMessage(msg)}
+                              className="h-8 px-2.5 rounded-xl text-xs text-teal-600 dark:text-teal-400 hover:bg-teal-500/10 font-semibold gap-1.5 cursor-pointer"
+                              title={language === "kh" ? "អានសារពេញលេញ" : "View message"}
+                            >
+                              <MessageSquare className="w-3.5 h-3.5" />
+                              <span className="hidden sm:inline">{language === "kh" ? "មើល" : "View"}</span>
+                            </Button>
+
+                            {msg.sender_email && (
+                              <a
+                                href={`mailto:${msg.sender_email}?subject=Re: ${encodeURIComponent(msg.subject || "SignMate Inquiry")}`}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center justify-center h-8 px-2.5 rounded-xl text-xs border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold gap-1.5 transition-colors cursor-pointer"
+                                title={language === "kh" ? "ឆ្លើយតបតាមអ៊ីមែល" : "Reply via email"}
+                              >
+                                <Send className="w-3 h-3 text-teal-500" />
+                                <span className="hidden sm:inline">{language === "kh" ? "ឆ្លើយតប" : "Reply"}</span>
+                              </a>
+                            )}
+
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => handleDeleteContactMessage(msg.id)}
+                              disabled={deletingMessageId === msg.id}
+                              className="h-8 w-8 p-0 rounded-xl text-rose-500 hover:bg-rose-500/10 hover:text-rose-600 cursor-pointer"
+                              title={language === "kh" ? "លុបសារនេះ" : "Delete message"}
+                            >
+                              {deletingMessageId === msg.id ? (
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              ) : (
+                                <Trash2 className="w-3.5 h-3.5" />
+                              )}
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ══════════════════════════════════════════════════════════════
+          MODAL: VIEW FULL CONTACT MESSAGE
+          ══════════════════════════════════════════════════════════════ */}
+      {selectedMessage && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md animate-in fade-in duration-150">
+          <div className="w-full max-w-lg bg-white dark:bg-[#0c111f] border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-2xl space-y-5 animate-in zoom-in-95 duration-150 text-slate-900 dark:text-white">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-slate-800">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-2xl bg-teal-500/10 text-teal-600 dark:text-teal-400 flex items-center justify-center border border-teal-500/20 font-bold text-sm">
+                  {getInitials(selectedMessage.sender_name, selectedMessage.sender_email)}
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                    {selectedMessage.sender_name || (language === "kh" ? "ភ្ញៀវអនាមិក" : "Anonymous Visitor")}
+                  </h3>
+                  <p className="text-xs text-slate-400 font-mono">
+                    {selectedMessage.sender_email || "No email"}
+                  </p>
+                </div>
+              </div>
+
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={() => setSelectedMessage(null)}
+                className="h-8 w-8 rounded-full text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </Button>
+            </div>
+
+            <div className="space-y-4">
+              <div className="rounded-xl bg-slate-50 dark:bg-slate-900/60 p-3.5 border border-slate-200 dark:border-slate-800 space-y-1">
+                <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">
+                  {language === "kh" ? "ប្រធានបទ (Subject)" : "Subject"}
+                </span>
+                <p className="text-sm font-bold text-slate-900 dark:text-white">
+                  {selectedMessage.subject || (language === "kh" ? "គ្មានប្រធានបទ" : "No Subject")}
+                </p>
+                <span className="text-[11px] text-slate-400 font-mono block pt-1">
+                  {selectedMessage.created_at
+                    ? new Date(selectedMessage.created_at).toLocaleString(language === "kh" ? "km-KH" : "en-US", {
+                        dateStyle: "full",
+                        timeStyle: "short",
+                      })
+                    : ""}
+                </span>
+              </div>
+
+              <div className="rounded-xl bg-slate-50 dark:bg-slate-900/60 p-4 border border-slate-200 dark:border-slate-800 space-y-2">
+                <span className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block">
+                  {language === "kh" ? "ខ្លឹមសារសារ (Message Body)" : "Message Content"}
+                </span>
+                <p className="text-xs sm:text-sm text-slate-800 dark:text-slate-200 whitespace-pre-wrap leading-relaxed select-text">
+                  {selectedMessage.message}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between pt-3 border-t border-slate-200 dark:border-slate-800">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => handleDeleteContactMessage(selectedMessage.id)}
+                disabled={deletingMessageId === selectedMessage.id}
+                className="rounded-xl text-xs border-rose-500/40 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 gap-1.5 cursor-pointer"
+              >
+                {deletingMessageId === selectedMessage.id ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Trash2 className="w-3.5 h-3.5" />
+                )}
+                <span>{language === "kh" ? "លុបសារនេះ" : "Delete"}</span>
+              </Button>
+
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setSelectedMessage(null)}
+                  className="rounded-xl text-xs border-slate-300 dark:border-slate-700 cursor-pointer"
+                >
+                  {language === "kh" ? "បិទ" : "Close"}
+                </Button>
+
+                {selectedMessage.sender_email && (
+                  <a
+                    href={`mailto:${selectedMessage.sender_email}?subject=Re: ${encodeURIComponent(selectedMessage.subject || "SignMate Inquiry")}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center justify-center h-8 px-4 rounded-xl text-xs bg-teal-600 hover:bg-teal-500 text-white font-bold gap-1.5 cursor-pointer shadow-xs transition-colors"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    <span>{language === "kh" ? "ឆ្លើយតបអ៊ីមែល" : "Reply via Email"}</span>
+                  </a>
+                )}
+              </div>
             </div>
           </div>
         </div>
