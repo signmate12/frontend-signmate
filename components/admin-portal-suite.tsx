@@ -377,7 +377,8 @@ export function AdminPortalSuite({
       const data = await getModelCandidates(apiUrl, token, candidateFilter === "all" ? undefined : candidateFilter);
       setCandidates(data);
     } catch (err: unknown) {
-      console.error("Failed to load candidates", err);
+      console.warn("Failed to load candidates (upstream training service may be starting or offline):", err);
+      setCandidates([]);
     } finally {
       setCandidatesLoading(false);
     }
