@@ -550,9 +550,11 @@ export function AdminPortalSuite({
       try {
         const freshJobs = await listTrainingJobs(apiUrl, token);
         setTrainingJobs((prevJobs) => {
+          let hasNewSuccess = false;
           freshJobs.forEach((newJob) => {
             const prev = prevJobs.find((p) => p.id === newJob.id);
             if (prev && (prev.state === "queued" || prev.state === "running") && newJob.state === "succeeded") {
+              hasNewSuccess = true;
               toast.success(
                 language === "kh"
                   ? `ការបង្វឹកម៉ូដែល ${newJob.model_version || ""} បានបញ្ចប់ដោយជោគជ័យ!`
@@ -566,6 +568,9 @@ export function AdminPortalSuite({
               );
             }
           });
+          if (hasNewSuccess) {
+            void fetchCandidates();
+          }
           return freshJobs;
         });
       } catch {
@@ -574,7 +579,7 @@ export function AdminPortalSuite({
     }, 2500);
 
     return () => clearInterval(interval);
-  }, [token, hasActiveTrainingJobs, language]);
+  }, [token, hasActiveTrainingJobs, language, fetchCandidates]);
 
   useEffect(() => {
     if (activeTab === "users") {
@@ -2121,9 +2126,16 @@ export function AdminPortalSuite({
                             <div className="font-mono font-bold text-slate-900 dark:text-white">
                               {job.model_version || "Incremental"}
                             </div>
-                            <span className="text-[10px] text-slate-400 font-mono">
-                              #{job.id.slice(0, 8)}
-                            </span>
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="text-[10px] text-slate-400 font-mono">
+                                #{job.id.slice(0, 8)}
+                              </span>
+                              {Boolean(job.metrics?.test_accuracy) && (
+                                <span className="text-[10px] font-mono font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-1.5 py-0.2 rounded-md">
+                                  {(Number(job.metrics?.test_accuracy) * 100).toFixed(1)}% acc
+                                </span>
+                              )}
+                            </div>
                           </td>
 
                           <td className="py-3.5 px-4">

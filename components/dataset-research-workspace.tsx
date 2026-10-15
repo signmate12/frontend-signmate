@@ -2447,6 +2447,14 @@ export function DatasetResearchWorkspace({
                                         </div>
                                       </div>
                                     )}
+                                    {Boolean(job.metrics?.test_accuracy) && (
+                                      <div className="flex items-center gap-2 text-[11px] text-emerald-600 dark:text-emerald-400 font-mono pt-0.5">
+                                        <span>Test Accuracy: {(Number(job.metrics?.test_accuracy) * 100).toFixed(1)}%</span>
+                                        {Boolean(job.metrics?.num_classes) && (
+                                          <span>• {String(job.metrics?.num_classes)} classes</span>
+                                        )}
+                                      </div>
+                                    )}
                                     {job.error_summary && (
                                       <p className="text-[11px] text-rose-600 dark:text-rose-400 font-mono">
                                         Error: {job.error_summary}
