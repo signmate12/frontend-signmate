@@ -112,6 +112,7 @@ import {
   type AdminContactMessage,
   getAdminContactMessages,
   deleteAdminContactMessage,
+  replyToAdminContactMessage,
 } from "@/lib/api";
 import { getPublicDatasets, type PublicDataset } from "@/lib/datasets";
 
@@ -257,6 +258,12 @@ export function AdminPortalSuite({
   const [messageSearch, setMessageSearch] = useState("");
   const [deletingMessageId, setDeletingMessageId] = useState<string | null>(null);
   const [selectedMessage, setSelectedMessage] = useState<AdminContactMessage | null>(null);
+  const [replyText, setReplyText] = useState("");
+  const [replying, setReplying] = useState(false);
+
+  useEffect(() => {
+    setReplyText("");
+  }, [selectedMessage?.id]);
 
   const filteredMessages = useMemo(() => {
     const q = messageSearch.trim().toLowerCase();
@@ -466,6 +473,28 @@ export function AdminPortalSuite({
       toast.error(err instanceof Error ? err.message : "Failed to delete contact message");
     } finally {
       setDeletingMessageId(null);
+    }
+  };
+
+  const handleSendReply = async () => {
+    const text = replyText.trim();
+    if (!token || !selectedMessage || !text || replying) return;
+    setReplying(true);
+    try {
+      const result = await replyToAdminContactMessage(apiUrl, selectedMessage.id, text, token);
+      const updated = { ...selectedMessage, reply_message: result.reply_message, replied_at: result.replied_at };
+      setContactMessages((prev) => prev.map((m) => (m.id === updated.id ? updated : m)));
+      setSelectedMessage(updated);
+      setReplyText("");
+      toast.success(
+        language === "kh"
+          ? `បានផ្ញើការឆ្លើយតបទៅ ${selectedMessage.sender_email}`
+          : `Reply emailed to ${selectedMessage.sender_email}`,
+      );
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to send reply");
+    } finally {
+      setReplying(false);
     }
   };
 
@@ -2511,16 +2540,19 @@ export function AdminPortalSuite({
                             </Button>
 
                             {msg.sender_email && (
-                              <a
-                                href={`mailto:${msg.sender_email}?subject=Re: ${encodeURIComponent(msg.subject || "SignMate Inquiry")}`}
-                                target="_blank"
-                                rel="noreferrer"
+                              <button
+                                type="button"
+                                onClick={() => setSelectedMessage(msg)}
                                 className="inline-flex items-center justify-center h-8 px-2.5 rounded-xl text-xs border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 font-semibold gap-1.5 transition-colors cursor-pointer"
-                                title={language === "kh" ? "ឆ្លើយតបតាមអ៊ីមែល" : "Reply via email"}
+                                title={language === "kh" ? "ឆ្លើយតប" : "Reply"}
                               >
                                 <Send className="w-3 h-3 text-teal-500" />
-                                <span className="hidden sm:inline">{language === "kh" ? "ឆ្លើយតប" : "Reply"}</span>
-                              </a>
+                                <span className="hidden sm:inline">
+                                  {msg.replied_at
+                                    ? language === "kh" ? "បានឆ្លើយតប" : "Replied"
+                                    : language === "kh" ? "ឆ្លើយតប" : "Reply"}
+                                </span>
+                              </button>
                             )}
 
                             <Button
@@ -2607,6 +2639,48 @@ export function AdminPortalSuite({
                   {selectedMessage.message}
                 </p>
               </div>
+
+              {selectedMessage.reply_message && (
+                <div className="rounded-xl bg-teal-500/5 p-4 border border-teal-500/20 space-y-2">
+                  <span className="text-[11px] font-semibold text-teal-600 dark:text-teal-400 uppercase tracking-wider block">
+                    {language === "kh" ? "ការឆ្លើយតបដែលបានផ្ញើ" : "Reply sent"}
+                    {selectedMessage.replied_at
+                      ? ` · ${new Date(selectedMessage.replied_at).toLocaleString(language === "kh" ? "km-KH" : "en-US", { dateStyle: "medium", timeStyle: "short" })}`
+                      : ""}
+                  </span>
+                  <p className="text-xs sm:text-sm text-slate-800 dark:text-slate-200 whitespace-pre-wrap leading-relaxed select-text">
+                    {selectedMessage.reply_message}
+                  </p>
+                </div>
+              )}
+
+              {selectedMessage.sender_email ? (
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="contact-reply"
+                    className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider block"
+                  >
+                    {language === "kh" ? "សរសេរការឆ្លើយតប" : "Your reply"}
+                    <span className="normal-case font-normal text-slate-400">
+                      {` — ${language === "kh" ? "នឹងផ្ញើទៅ" : "will be emailed to"} ${selectedMessage.sender_email}`}
+                    </span>
+                  </label>
+                  <textarea
+                    id="contact-reply"
+                    value={replyText}
+                    onChange={(e) => setReplyText(e.target.value)}
+                    maxLength={5000}
+                    rows={4}
+                    disabled={replying}
+                    placeholder={language === "kh" ? "វាយការឆ្លើយតបរបស់អ្នកនៅទីនេះ..." : "Type your reply here..."}
+                    className="w-full rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/60 p-3 text-xs sm:text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500/40 resize-y"
+                  />
+                </div>
+              ) : (
+                <p className="text-xs text-slate-500">
+                  {language === "kh" ? "សារនេះមិនមានអ៊ីមែលអ្នកផ្ញើទេ" : "This message has no sender email, so it can't be replied to."}
+                </p>
+              )}
             </div>
 
             <div className="flex items-center justify-between pt-3 border-t border-slate-200 dark:border-slate-800">
@@ -2638,15 +2712,22 @@ export function AdminPortalSuite({
                 </Button>
 
                 {selectedMessage.sender_email && (
-                  <a
-                    href={`mailto:${selectedMessage.sender_email}?subject=Re: ${encodeURIComponent(selectedMessage.subject || "SignMate Inquiry")}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center justify-center h-8 px-4 rounded-xl text-xs bg-teal-600 hover:bg-teal-500 text-white font-bold gap-1.5 cursor-pointer shadow-xs transition-colors"
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={handleSendReply}
+                    disabled={replying || !replyText.trim()}
+                    className="h-8 px-4 rounded-xl text-xs bg-teal-600 hover:bg-teal-500 text-white font-bold gap-1.5 cursor-pointer shadow-xs transition-colors"
                   >
-                    <Send className="w-3.5 h-3.5" />
-                    <span>{language === "kh" ? "ឆ្លើយតបអ៊ីមែល" : "Reply via Email"}</span>
-                  </a>
+                    {replying ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
+                    <span>
+                      {language === "kh"
+                        ? "ផ្ញើការឆ្លើយតប"
+                        : selectedMessage.replied_at
+                          ? "Send another reply"
+                          : "Send reply"}
+                    </span>
+                  </Button>
                 )}
               </div>
             </div>

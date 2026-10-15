@@ -44,6 +44,7 @@ import {
   getResearcherTrainingJobEvents,
   getAdminContactMessages,
   deleteAdminContactMessage,
+  replyToAdminContactMessage,
 } from "./api";
 
 
@@ -1335,6 +1336,49 @@ describe("api helpers", () => {
         headers: { Authorization: "Bearer admin-token" },
       }),
     );
+  });
+
+  it("replyToAdminContactMessage posts the reply and returns the saved result", async () => {
+    const fetcher = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          message: "Reply sent",
+          data: { id: "msg-1", reply_message: "Thanks!", replied_at: "2026-10-15T00:00:00Z" },
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      ),
+    );
+
+    const result = await replyToAdminContactMessage(
+      "http://localhost:8000",
+      "msg-1",
+      "Thanks!",
+      "admin-token",
+      fetcher,
+    );
+
+    expect(result.reply_message).toBe("Thanks!");
+    expect(fetcher).toHaveBeenCalledWith(
+      "http://localhost:8000/api/v1/admin/contact-messages/msg-1/reply",
+      expect.objectContaining({
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer admin-token" },
+        body: JSON.stringify({ message: "Thanks!" }),
+      }),
+    );
+  });
+
+  it("replyToAdminContactMessage surfaces the server error when the email fails", async () => {
+    const fetcher = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ detail: "Reply email could not be sent" }), {
+        status: 502,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+
+    await expect(
+      replyToAdminContactMessage("http://localhost:8000", "msg-1", "Thanks!", "admin-token", fetcher),
+    ).rejects.toThrow("Reply email could not be sent");
   });
 });
 

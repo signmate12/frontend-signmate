@@ -1848,6 +1848,8 @@ export type AdminContactMessage = {
   subject: string | null;
   message: string;
   created_at: string;
+  reply_message?: string | null;
+  replied_at?: string | null;
 };
 
 export type AdminContactMessagesPage = {
@@ -1923,3 +1925,39 @@ export async function deleteAdminContactMessage(
 
 
 
+export type AdminContactReplyResult = {
+  id: string;
+  reply_message: string;
+  replied_at: string;
+};
+
+export async function replyToAdminContactMessage(
+  baseUrl: string,
+  messageId: string,
+  message: string,
+  token: string,
+  fetcher: Fetcher = fetch,
+): Promise<AdminContactReplyResult> {
+  const response = await fetcher(
+    `${baseUrl.replace(/\/$/, "")}/api/v1/admin/contact-messages/${encodeURIComponent(messageId)}/reply`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ message }),
+    },
+  );
+
+  const payload = (await response.json().catch(() => ({}))) as {
+    data?: AdminContactReplyResult;
+    detail?: string;
+    message?: string;
+  };
+
+  if (!response.ok) {
+    throw new Error(payload.detail || payload.message || `Failed to send reply (HTTP ${response.status})`);
+  }
+  if (!payload.data) {
+    throw new Error("Invalid reply response");
+  }
+  return payload.data;
+}
