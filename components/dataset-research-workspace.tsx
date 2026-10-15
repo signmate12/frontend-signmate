@@ -17,10 +17,13 @@ import {
   FolderTree,
   Info,
   Loader2,
+  Link2,
   Plus,
   RefreshCw,
   Search,
   ShieldCheck,
+  Sparkles,
+  Upload,
   UploadCloud,
 } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
@@ -44,6 +47,7 @@ import {
   createImport,
   createVersion,
   decideAccessRequest,
+  directUploadDataset,
   getDatasetVersion,
   getDatasetDownloads,
   getImport,
@@ -183,6 +187,16 @@ export function DatasetResearchWorkspace({
   const [labelCategory, setLabelCategory] = useState<string>("all");
   const [showLabelReference, setShowLabelReference] = useState(false);
   const [showFolderGuide, setShowFolderGuide] = useState(true);
+
+  // Quick Direct Upload (Single Step) State
+  const [newDatasetMode, setNewDatasetMode] = useState<"quick" | "advanced">("quick");
+  const [uploadMode, setUploadMode] = useState<"zip" | "url">("zip");
+  const [directTitle, setDirectTitle] = useState("");
+  const [directDescription, setDirectDescription] = useState("");
+  const [directFile, setDirectFile] = useState<File | null>(null);
+  const [directUrl, setDirectUrl] = useState("");
+  const [uploadingDirect, setUploadingDirect] = useState(false);
+  const [directUploadPercent, setDirectUploadPercent] = useState(0);
 
   const handleCopySlug = useCallback((slug: string) => {
     if (typeof navigator !== "undefined" && navigator.clipboard) {
@@ -397,6 +411,63 @@ export function DatasetResearchWorkspace({
       void loadAssignments();
     }
   }, [loadCollections, loadOwnerRequests, loadAssignments, initialView]);
+
+  const handleDirectUploadSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!token) return;
+    if (!directTitle.trim()) {
+      setError((copy.title || "Title") + " is required.");
+      return;
+    }
+    if (uploadMode === "zip" && !directFile) {
+      setError("Please select a .zip archive file to upload.");
+      return;
+    }
+    if (uploadMode === "url" && !directUrl.trim()) {
+      setError("Please enter a direct download URL.");
+      return;
+    }
+
+    setUploadingDirect(true);
+    setError("");
+    setNotice("");
+    setDirectUploadPercent(25);
+    try {
+      const result = await directUploadDataset(
+        apiUrl,
+        {
+          title: directTitle.trim(),
+          description: directDescription.trim() || undefined,
+          file: uploadMode === "zip" ? directFile! : undefined,
+          url: uploadMode === "url" ? directUrl.trim() : undefined,
+        },
+        token,
+      );
+      setDirectUploadPercent(100);
+      setNotice(
+        `${copy.directUploadSuccess} (${result.sample_count} ${copy.samples}, ${result.label_count} ${copy.labelCount}).`
+      );
+      setDirectTitle("");
+      setDirectDescription("");
+      setDirectFile(null);
+      setDirectUrl("");
+      setShowNewDatasetForm(false);
+
+      // Refresh collections and select newly created dataset version
+      const refreshed = await run(() => listCollections(apiUrl, token));
+      if (refreshed && refreshed.items.length > 0) {
+        setCollections(refreshed.items);
+        const createdCol = refreshed.items.find((c) => c.id === result.collection_id) || refreshed.items[0];
+        setSelectedCollection(createdCol);
+        await loadVersions(createdCol, result.id, "train");
+      }
+    } catch (cause) {
+      setError(errorMessage(cause));
+    } finally {
+      setUploadingDirect(false);
+      setDirectUploadPercent(0);
+    }
+  };
 
   const startDataset = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -759,39 +830,205 @@ export function DatasetResearchWorkspace({
                 <CardContent className="space-y-3">
                   {/* Create New Dataset Form */}
                   {(showNewDatasetForm || collections.length === 0) && (
-                    <form onSubmit={(event) => void startDataset(event)} className="space-y-3 rounded-xl border border-dashed p-3.5 bg-muted/20">
-                      <div>
-                        <h4 className="font-semibold text-sm">{copy.newDataset}</h4>
-                        <p className="mt-1 text-xs text-muted-foreground">{copy.createDatasetHelp}</p>
+                    <div className="space-y-3 rounded-xl border border-primary/30 p-3.5 bg-primary/5 shadow-2xs">
+                      {/* Method Toggle */}
+                      <div className="flex items-center justify-between pb-1">
+                        <div className="flex items-center gap-1.5 font-semibold text-xs text-foreground">
+                          <Sparkles className="h-3.5 w-3.5 text-primary" />
+                          <span>{copy.newDataset}</span>
+                        </div>
+                        <div className="flex rounded-lg border bg-muted/50 p-0.5 text-[10px]">
+                          <button
+                            type="button"
+                            onClick={() => setNewDatasetMode("quick")}
+                            className={`px-2 py-0.5 rounded-md font-medium transition-colors cursor-pointer ${
+                              newDatasetMode === "quick" ? "bg-background text-foreground shadow-xs font-semibold" : "text-muted-foreground hover:text-foreground"
+                            }`}
+                          >
+                            Quick (ZIP/URL)
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setNewDatasetMode("advanced")}
+                            className={`px-2 py-0.5 rounded-md font-medium transition-colors cursor-pointer ${
+                              newDatasetMode === "advanced" ? "bg-background text-foreground shadow-xs font-semibold" : "text-muted-foreground hover:text-foreground"
+                            }`}
+                          >
+                            Multi-Step
+                          </button>
+                        </div>
                       </div>
-                      <Input
-                        required
-                        maxLength={255}
-                        value={newTitle}
-                        onChange={(event) => setNewTitle(event.target.value)}
-                        placeholder={copy.title}
-                        className="text-xs"
-                      />
-                      <textarea
-                        value={newDescription}
-                        onChange={(event) => setNewDescription(event.target.value)}
-                        maxLength={4000}
-                        rows={2}
-                        placeholder={copy.description}
-                        className="w-full rounded-xl border bg-background p-2.5 text-xs focus:ring-1 focus:ring-primary focus:outline-hidden"
-                      />
-                      <div className="flex gap-2">
-                        <Button type="submit" size="sm" disabled={saving || !token || !newTitle.trim()} className="text-xs">
-                          {saving ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
-                          {copy.create}
-                        </Button>
-                        {collections.length > 0 && (
-                          <Button type="button" variant="ghost" size="sm" onClick={() => setShowNewDatasetForm(false)} className="text-xs">
-                            {copy.cancel}
-                          </Button>
-                        )}
-                      </div>
-                    </form>
+
+                      {newDatasetMode === "quick" ? (
+                        <form onSubmit={(event) => void handleDirectUploadSubmit(event)} className="space-y-3">
+                          <p className="text-[11px] text-muted-foreground leading-relaxed">
+                            {copy.quickUploadSubtitle}
+                          </p>
+
+                          {/* Upload Type Switcher (ZIP vs URL) */}
+                          <div className="grid grid-cols-2 gap-1.5 p-0.5 rounded-lg border bg-background/80">
+                            <button
+                              type="button"
+                              onClick={() => setUploadMode("zip")}
+                              className={`flex items-center justify-center gap-1.5 py-1 text-xs rounded-md font-medium transition-all cursor-pointer ${
+                                uploadMode === "zip"
+                                  ? "bg-primary text-primary-foreground shadow-xs font-semibold"
+                                  : "text-muted-foreground hover:text-foreground"
+                              }`}
+                            >
+                              <Upload className="h-3 w-3" />
+                              <span>{copy.uploadModeZip}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setUploadMode("url")}
+                              className={`flex items-center justify-center gap-1.5 py-1 text-xs rounded-md font-medium transition-all cursor-pointer ${
+                                uploadMode === "url"
+                                  ? "bg-primary text-primary-foreground shadow-xs font-semibold"
+                                  : "text-muted-foreground hover:text-foreground"
+                              }`}
+                            >
+                              <Link2 className="h-3 w-3" />
+                              <span>{copy.uploadModeUrl}</span>
+                            </button>
+                          </div>
+
+                          <Input
+                            required
+                            maxLength={255}
+                            value={directTitle}
+                            onChange={(event) => setDirectTitle(event.target.value)}
+                            placeholder={copy.title + " (e.g. CADT20 Sign Collection)"}
+                            className="text-xs"
+                          />
+
+                          <textarea
+                            value={directDescription}
+                            onChange={(event) => setDirectDescription(event.target.value)}
+                            maxLength={4000}
+                            rows={2}
+                            placeholder={copy.description + " (optional)"}
+                            className="w-full rounded-xl border bg-background p-2.5 text-xs focus:ring-1 focus:ring-primary focus:outline-hidden"
+                          />
+
+                          {uploadMode === "zip" ? (
+                            <label className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-primary/30 bg-background/80 hover:bg-background p-3 text-center cursor-pointer transition-colors">
+                              <UploadCloud className="h-5 w-5 text-primary mb-1" />
+                              <span className="text-xs font-medium text-foreground">
+                                {directFile ? directFile.name : copy.dragAndDropZip}
+                              </span>
+                              {directFile ? (
+                                <span className="text-[10px] text-muted-foreground mt-0.5">
+                                  {(directFile.size / (1024 * 1024)).toFixed(2)} MB
+                                </span>
+                              ) : (
+                                <span className="text-[10px] text-muted-foreground mt-0.5">
+                                  .zip files up to 2 GB
+                                </span>
+                              )}
+                              <input
+                                type="file"
+                                accept=".zip,application/zip,application/x-zip-compressed"
+                                className="hidden"
+                                onChange={(e) => {
+                                  const file = e.target.files?.[0];
+                                  if (file) setDirectFile(file);
+                                }}
+                              />
+                            </label>
+                          ) : (
+                            <Input
+                              required
+                              type="url"
+                              value={directUrl}
+                              onChange={(event) => setDirectUrl(event.target.value)}
+                              placeholder={copy.datasetZipUrlPlaceholder || "https://example.com/cadt20_dataset.zip"}
+                              className="text-xs"
+                            />
+                          )}
+
+                          <div className="rounded-lg bg-background/80 border p-2 text-[10px] text-muted-foreground">
+                            ✓ {copy.directUploadNote}
+                          </div>
+
+                          {uploadingDirect && (
+                            <div className="space-y-1 rounded-lg border p-2 bg-background/80">
+                              <div className="flex justify-between text-[11px] font-medium text-foreground">
+                                <span>{copy.directUploading}</span>
+                                <span>{directUploadPercent}%</span>
+                              </div>
+                              <progress value={directUploadPercent} max={100} className="h-1.5 w-full accent-primary rounded-full overflow-hidden" />
+                            </div>
+                          )}
+
+                          <div className="flex gap-2">
+                            <Button
+                              type="submit"
+                              size="sm"
+                              disabled={
+                                uploadingDirect ||
+                                !token ||
+                                !directTitle.trim() ||
+                                (uploadMode === "zip" ? !directFile : !directUrl.trim())
+                              }
+                              className="text-xs flex-1 cursor-pointer"
+                            >
+                              {uploadingDirect ? (
+                                <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                              ) : (
+                                <Sparkles className="mr-1.5 h-3.5 w-3.5" />
+                              )}
+                              {uploadingDirect ? copy.directUploading : copy.directUploadButton}
+                            </Button>
+                            {collections.length > 0 && (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => setShowNewDatasetForm(false)}
+                                className="text-xs cursor-pointer"
+                              >
+                                {copy.cancel}
+                              </Button>
+                            )}
+                          </div>
+                        </form>
+                      ) : (
+                        <form onSubmit={(event) => void startDataset(event)} className="space-y-3">
+                          <div>
+                            <h4 className="font-semibold text-sm">{copy.newDataset}</h4>
+                            <p className="mt-1 text-xs text-muted-foreground">{copy.createDatasetHelp}</p>
+                          </div>
+                          <Input
+                            required
+                            maxLength={255}
+                            value={newTitle}
+                            onChange={(event) => setNewTitle(event.target.value)}
+                            placeholder={copy.title}
+                            className="text-xs"
+                          />
+                          <textarea
+                            value={newDescription}
+                            onChange={(event) => setNewDescription(event.target.value)}
+                            maxLength={4000}
+                            rows={2}
+                            placeholder={copy.description}
+                            className="w-full rounded-xl border bg-background p-2.5 text-xs focus:ring-1 focus:ring-primary focus:outline-hidden"
+                          />
+                          <div className="flex gap-2">
+                            <Button type="submit" size="sm" disabled={saving || !token || !newTitle.trim()} className="text-xs cursor-pointer">
+                              {saving ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
+                              {copy.create}
+                            </Button>
+                            {collections.length > 0 && (
+                              <Button type="button" variant="ghost" size="sm" onClick={() => setShowNewDatasetForm(false)} className="text-xs cursor-pointer">
+                                {copy.cancel}
+                              </Button>
+                            )}
+                          </div>
+                        </form>
+                      )}
+                    </div>
                   )}
 
                   {collections.length === 0 && !loading && !showNewDatasetForm && (
@@ -875,21 +1112,34 @@ export function DatasetResearchWorkspace({
             {/* Right Main Area: Selected Dataset & Workflow Stages */}
             <div className="space-y-5 min-w-0">
               {!selectedCollection ? (
-                <Card className="rounded-2xl p-10 text-center space-y-4 border-dashed bg-muted/10">
+                <Card className="rounded-2xl p-8 sm:p-10 text-center space-y-4 border-dashed bg-muted/10">
                   <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
                     <Database className="h-7 w-7" />
                   </div>
-                  <div className="space-y-1.5">
-                    <h3 className="text-lg font-bold">{copy.selectCollection}</h3>
-                    <p className="text-xs sm:text-sm text-muted-foreground max-w-md mx-auto leading-relaxed">
-                      {copy.selectDatasetPrompt || "Select a dataset from the list to view its versions and manage uploads."}
+                  <div className="space-y-1.5 max-w-md mx-auto">
+                    <h3 className="text-lg font-bold">{copy.quickUploadTitle}</h3>
+                    <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+                      {copy.quickUploadSubtitle}
                     </p>
                   </div>
-                  {collections.length > 0 && (
-                    <Button variant="outline" size="sm" onClick={() => void loadVersions(collections[0])}>
-                      {copy.overviewTab}: {collections[0].title}
+                  <div className="flex flex-wrap justify-center gap-2 pt-2">
+                    <Button
+                      size="sm"
+                      onClick={() => {
+                        setShowNewDatasetForm(true);
+                        setNewDatasetMode("quick");
+                      }}
+                      className="cursor-pointer text-xs"
+                    >
+                      <Sparkles className="mr-1.5 h-3.5 w-3.5" />
+                      {copy.quickUploadTitle}
                     </Button>
-                  )}
+                    {collections.length > 0 && (
+                      <Button variant="outline" size="sm" onClick={() => void loadVersions(collections[0])} className="cursor-pointer text-xs">
+                        {copy.overviewTab}: {collections[0].title}
+                      </Button>
+                    )}
+                  </div>
                 </Card>
               ) : (
                 <>
@@ -906,16 +1156,31 @@ export function DatasetResearchWorkspace({
                             <p className="mt-1 text-xs text-muted-foreground">{selectedCollection.description}</p>
                           )}
                         </div>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          disabled={saving || !token}
-                          onClick={() => void createNewVersion()}
-                          className="self-start sm:self-auto text-xs cursor-pointer"
-                        >
-                          {saving ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
-                          + {copy.createVersion}
-                        </Button>
+                        <div className="flex items-center gap-2 self-start sm:self-auto">
+                          <Button
+                            variant="default"
+                            size="sm"
+                            onClick={() => {
+                              setShowNewDatasetForm(true);
+                              setNewDatasetMode("quick");
+                              setDirectTitle(selectedCollection.title + " (Direct Import)");
+                            }}
+                            className="text-xs cursor-pointer"
+                          >
+                            <Sparkles className="mr-1.5 h-3.5 w-3.5" />
+                            {copy.uploadModeZip} / {copy.uploadModeUrl}
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={saving || !token}
+                            onClick={() => void createNewVersion()}
+                            className="text-xs cursor-pointer"
+                          >
+                            {saving ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
+                            + {copy.createVersion}
+                          </Button>
+                        </div>
                       </div>
 
                       {/* Versions Bar */}
@@ -926,6 +1191,7 @@ export function DatasetResearchWorkspace({
                             <div className="flex flex-wrap gap-1.5">
                               {versions.map((ver, idx) => {
                                 const isVerSelected = selectedVersion?.id === ver.id;
+                                const isReady = ver.state === "immutable" && ver.review_status === "approved";
                                 return (
                                   <button
                                     key={ver.id}
@@ -940,6 +1206,11 @@ export function DatasetResearchWorkspace({
                                     <span className="font-mono">v{versions.length - idx} ({ver.id.slice(0, 8)})</span>
                                     <span className="inline-block h-1.5 w-1.5 rounded-full bg-current opacity-70" />
                                     <span className="text-[10px] uppercase font-medium">{ver.state}</span>
+                                    {isReady && (
+                                      <span className="rounded-full bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 px-1 py-0 text-[9px] font-bold">
+                                        ✓ Ready
+                                      </span>
+                                    )}
                                   </button>
                                 );
                               })}
@@ -1037,6 +1308,9 @@ export function DatasetResearchWorkspace({
                             >
                               <Cpu className="h-3.5 w-3.5" />
                               <span>Step 6: {copy.trainModel}</span>
+                              <span className="rounded-full bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 px-1.5 py-0.2 text-[10px] font-bold">
+                                {copy.readyForTraining}
+                              </span>
                             </button>
                           )}
                         </div>
@@ -1461,6 +1735,26 @@ export function DatasetResearchWorkspace({
                           <span>·</span>
                           <span>{copy.publication}: {statusLabel(selectedVersion.publication_status, copy)}</span>
                         </div>
+
+                        {selectedVersion.state === "immutable" && selectedVersion.review_status === "approved" && (
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3.5">
+                            <div className="flex items-center gap-2 text-sm font-semibold text-emerald-800 dark:text-emerald-300">
+                              <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                              <span>{copy.readyForTraining}: All CADT20 sign classes validated. Ready for model training.</span>
+                            </div>
+                            <Button
+                              size="sm"
+                              onClick={() => {
+                                setStage("train");
+                                void loadTrainingJobs();
+                              }}
+                              className="text-xs h-8 cursor-pointer shrink-0"
+                            >
+                              <Cpu className="h-3.5 w-3.5 mr-1" />
+                              {copy.trainModel} →
+                            </Button>
+                          </div>
+                        )}
 
                         <div className="flex flex-wrap gap-2 pt-1">
                           {selectedVersion.state === "draft" && (

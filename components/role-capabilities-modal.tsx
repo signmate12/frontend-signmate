@@ -265,8 +265,8 @@ export function RoleCapabilitiesModal({
               </h3>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 mb-3">
                 {language === "kh"
-                  ? "សិទ្ធិបង្កើតសំណុំទិន្នន័យ & ពិនិត្យកាយវិការ"
-                  : "Dataset curation, chunked uploads, and peer review queue"}
+                  ? "បង្ហោះសំណុំទិន្នន័យកាយវិការ និងរៀបចំសម្រាប់បង្វឹក"
+                  : "Dataset curation, direct ZIP/URL uploads, and training readiness"}
               </p>
 
               <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800/80 text-xs">
@@ -275,15 +275,15 @@ export function RoleCapabilitiesModal({
                 </p>
                 <div className="flex items-start gap-2 text-slate-700 dark:text-slate-300">
                   <Check className="w-3.5 h-3.5 text-teal-500 shrink-0 mt-0.5" />
-                  <span>{language === "kh" ? "បង្កើត & គ្រប់គ្រងសំណុំទិន្នន័យ (Collections)" : "Manage dataset collections & drafts"}</span>
+                  <span>{language === "kh" ? "បង្ហោះឯកសារ ZIP ឬភ្ជាប់តំណ URL ផ្ទាល់" : "Direct ZIP file upload & URL import"}</span>
                 </div>
                 <div className="flex items-start gap-2 text-slate-700 dark:text-slate-300">
                   <Check className="w-3.5 h-3.5 text-teal-500 shrink-0 mt-0.5" />
-                  <span>{language === "kh" ? "បង្ហោះវីដេអូបំបែក Chunk 16MB & អាជ្ញាប័ណ្ណ" : "Chunked 16MB video upload & licenses"}</span>
+                  <span>{language === "kh" ? "បង្កើតសំណុំទិន្នន័យរួចរាល់សម្រាប់ការបង្វឹកភ្លាមៗ" : "Instant dataset readiness for model training"}</span>
                 </div>
                 <div className="flex items-start gap-2 text-slate-700 dark:text-slate-300">
                   <Check className="w-3.5 h-3.5 text-teal-500 shrink-0 mt-0.5" />
-                  <span>{language === "kh" ? "ជួរពិនិត្យផ្ទៀងផ្ទាត់ (Peer Review Queue)" : "Peer review audit & verdict submission"}</span>
+                  <span>{language === "kh" ? "គ្រប់គ្រងសំណុំទិន្នន័យផ្ទាល់ខ្លួន" : "Manage personal dataset archives"}</span>
                 </div>
                 <div className="flex items-start gap-2 text-slate-700 dark:text-slate-300">
                   <Check className="w-3.5 h-3.5 text-teal-500 shrink-0 mt-0.5" />
@@ -441,7 +441,7 @@ export function RoleCapabilitiesModal({
                 </p>
                 <div className="flex items-start gap-2 text-slate-700 dark:text-slate-300">
                   <Check className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5" />
-                  <span>{language === "kh" ? "អនុម័ត ឬបដិសេធសំណុំទិន្នន័យ (Review Decisions)" : "Approve, request changes, or reject submissions"}</span>
+                  <span>{language === "kh" ? "បង្វឹកម៉ូដែល AI ថ្មីដោយផ្ទាល់ពីសំណុំទិន្នន័យ" : "Train new AI models directly from datasets"}</span>
                 </div>
                 <div className="flex items-start gap-2 text-slate-700 dark:text-slate-300">
                   <Check className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5" />

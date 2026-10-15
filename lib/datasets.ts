@@ -350,3 +350,77 @@ export function getDatasetVersionSamples(
 }
 
 
+
+
+export type DirectUploadDatasetInput = {
+  title: string;
+  description?: string;
+  label_set?: string;
+  file?: File | Blob;
+  url?: string;
+};
+
+export type DirectUploadResult = {
+  id: string;
+  collection_id: string;
+  title: string;
+  sample_count: number;
+  label_count: number;
+  labels: string[];
+  state: string;
+  validation_status: string;
+  review_status: string;
+  published: boolean;
+  message: string;
+};
+
+export type ResearcherDatasetItem = {
+  version_id: string;
+  collection_id: string;
+  title: string;
+  description: string | null;
+  label_set: string;
+  state: string;
+  validation_status: string;
+  review_status: string;
+  sample_count: number;
+  is_published: boolean;
+  created_at: string;
+};
+
+export async function directUploadDataset(
+  baseUrl: string,
+  input: DirectUploadDatasetInput,
+  token: string,
+  fetcher: DatasetFetch = fetch,
+): Promise<DirectUploadResult> {
+  const form = new FormData();
+  form.set("title", input.title.trim());
+  if (input.description) form.set("description", input.description.trim());
+  form.set("label_set", input.label_set || "cadt20-v1");
+  if (input.file) {
+    form.set("file", input.file);
+  }
+  if (input.url) {
+    form.set("url", input.url.trim());
+  }
+  return datasetRequest<DirectUploadResult>(
+    baseUrl,
+    "/upload",
+    { token, method: "POST", body: form },
+    fetcher,
+  );
+}
+
+export function listResearcherDatasets(
+  baseUrl: string,
+  token: string,
+  fetcher: DatasetFetch = fetch,
+): Promise<{ items: ResearcherDatasetItem[] }> {
+  return datasetRequest<{ items: ResearcherDatasetItem[] }>(
+    baseUrl,
+    "/researcher/datasets",
+    { token },
+    fetcher,
+  );
+}

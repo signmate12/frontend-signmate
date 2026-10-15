@@ -153,5 +153,108 @@ describe("dataset API helpers", () => {
     expect(url).toBe("http://localhost:8000/api/v1/datasets/versions/ver-123/samples?split=train&label=book&page=1&limit=20");
     expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer researcher-token");
   });
+
+  it("submits directUploadDataset with a ZIP file and sets authorization", async () => {
+    const { directUploadDataset } = await import("./datasets");
+    const responseBody = {
+      id: "v-direct-1",
+      collection_id: "c-direct-1",
+      title: "Batch 1",
+      sample_count: 50,
+      label_count: 5,
+      labels: ["book", "where"],
+      state: "immutable",
+      validation_status: "ready",
+      review_status: "approved",
+      published: true,
+      message: "Direct upload succeeded",
+    };
+    const fetcher = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify(responseBody), {
+        status: 201,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+    const fakeFile = new Blob(["fake zip content"], { type: "application/zip" });
+    const result = await directUploadDataset(
+      "http://localhost:8000",
+      { title: "Batch 1", description: "First batch", file: fakeFile },
+      "researcher-token",
+      fetcher,
+    );
+    expect(result).toEqual(responseBody);
+    const [url, init] = fetcher.mock.calls[0];
+    expect(url).toBe("http://localhost:8000/api/v1/datasets/upload");
+    expect(init?.method).toBe("POST");
+    expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer researcher-token");
+    expect(init?.body).toBeInstanceOf(FormData);
+  });
+
+  it("submits directUploadDataset with a download URL", async () => {
+    const { directUploadDataset } = await import("./datasets");
+    const responseBody = {
+      id: "v-direct-2",
+      collection_id: "c-direct-2",
+      title: "URL Batch",
+      sample_count: 100,
+      label_count: 20,
+      labels: ["book"],
+      state: "immutable",
+      validation_status: "ready",
+      review_status: "approved",
+      published: true,
+      message: "Direct upload succeeded",
+    };
+    const fetcher = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify(responseBody), {
+        status: 201,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+    const result = await directUploadDataset(
+      "http://localhost:8000",
+      { title: "URL Batch", url: "https://example.com/dataset.zip" },
+      "researcher-token",
+      fetcher,
+    );
+    expect(result).toEqual(responseBody);
+    const [url, init] = fetcher.mock.calls[0];
+    expect(url).toBe("http://localhost:8000/api/v1/datasets/upload");
+    expect(init?.method).toBe("POST");
+    expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer researcher-token");
+  });
+
+  it("lists researcher datasets", async () => {
+    const { listResearcherDatasets } = await import("./datasets");
+    const responseBody = {
+      items: [
+        {
+          version_id: "v-1",
+          collection_id: "c-1",
+          title: "My Dataset",
+          description: "Desc",
+          label_set: "cadt20-v1",
+          state: "immutable",
+          validation_status: "ready",
+          review_status: "approved",
+          sample_count: 42,
+          is_published: true,
+          created_at: "2026-09-24T10:00:00Z",
+        },
+      ],
+    };
+    const fetcher = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify(responseBody), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+    const result = await listResearcherDatasets("http://localhost:8000", "researcher-token", fetcher);
+    expect(result).toEqual(responseBody);
+    const [url, init] = fetcher.mock.calls[0];
+    expect(url).toBe("http://localhost:8000/api/v1/datasets/researcher/datasets");
+    expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer researcher-token");
+  });
 });
+
 
