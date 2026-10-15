@@ -424,3 +424,25 @@ export function listResearcherDatasets(
     fetcher,
   );
 }
+
+export type DatasetAlertItem = {
+  id: string;
+  title: string;
+  description: string | null;
+  sample_count: number;
+  contributor: string;
+  published_at: string;
+};
+
+export function getAdminDatasetAlerts(
+  baseUrl: string,
+  token: string,
+  fetcher: DatasetFetch = fetch,
+): Promise<{ items: DatasetAlertItem[] }> {
+  return datasetRequest<{ items: DatasetAlertItem[] }>(
+    baseUrl,
+    "/admin/alerts",
+    { token },
+    fetcher,
+  );
+}

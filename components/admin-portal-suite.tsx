@@ -49,6 +49,7 @@ import {
   Inbox,
   MessageSquare,
   Send,
+  Bell,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useLanguage } from "@/components/language-provider";
@@ -114,7 +115,7 @@ import {
   deleteAdminContactMessage,
   replyToAdminContactMessage,
 } from "@/lib/api";
-import { getPublicDatasets, type PublicDataset } from "@/lib/datasets";
+import { getPublicDatasets, getAdminDatasetAlerts, type PublicDataset, type DatasetAlertItem } from "@/lib/datasets";
 
 
 const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
@@ -224,6 +225,24 @@ export function AdminPortalSuite({
   const [availableDatasets, setAvailableDatasets] = useState<PublicDataset[]>([]);
   const [datasetsLoading, setDatasetsLoading] = useState(false);
   const [selectedDatasetId, setSelectedDatasetId] = useState(targetDatasetId || "");
+  const [datasetAlerts, setDatasetAlerts] = useState<DatasetAlertItem[]>([]);
+  const [dismissedAlertIds, setDismissedAlertIds] = useState<string[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const saved = localStorage.getItem("signmate_dismissed_dataset_alerts");
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const untrainedAlerts = useMemo(() => {
+    const trainedIds = new Set(trainingJobs.map((j) => j.dataset_version_id).filter(Boolean));
+    return datasetAlerts.filter(
+      (alert) => !trainedIds.has(alert.id) && !dismissedAlertIds.includes(alert.id)
+    );
+  }, [datasetAlerts, trainingJobs, dismissedAlertIds]);
+
   const [newModelVersionSlug, setNewModelVersionSlug] = useState("");
   const [isStartingTraining, setIsStartingTraining] = useState(false);
   const [cancellingJobId, setCancellingJobId] = useState<string | null>(null);
@@ -357,9 +376,10 @@ export function AdminPortalSuite({
     setTrainingJobsLoading(true);
     setDatasetsLoading(true);
     try {
-      const [jobs, datasetPage] = await Promise.allSettled([
+      const [jobs, datasetPage, alerts] = await Promise.allSettled([
         listTrainingJobs(apiUrl, token),
         getPublicDatasets(apiUrl, { page: 1, limit: 50 }),
+        getAdminDatasetAlerts(apiUrl, token),
       ]);
       if (jobs.status === "fulfilled") {
         setTrainingJobs(jobs.value);
@@ -369,6 +389,9 @@ export function AdminPortalSuite({
         if (datasetPage.value.items?.length && !selectedDatasetId) {
           setSelectedDatasetId(datasetPage.value.items[0].id);
         }
+      }
+      if (alerts.status === "fulfilled") {
+        setDatasetAlerts(alerts.value.items || []);
       }
     } finally {
       setTrainingJobsLoading(false);
@@ -503,8 +526,55 @@ export function AdminPortalSuite({
   useEffect(() => {
     if (token) {
       fetchContactMessages();
+      getAdminDatasetAlerts(apiUrl, token)
+        .then((res) => {
+          if (res?.items) setDatasetAlerts(res.items);
+        })
+        .catch(() => {});
+      listTrainingJobs(apiUrl, token)
+        .then((jobs) => {
+          if (jobs) setTrainingJobs(jobs);
+        })
+        .catch(() => {});
     }
   }, [token, fetchContactMessages]);
+
+  const hasActiveTrainingJobs = useMemo(
+    () => trainingJobs.some((j) => j.state === "queued" || j.state === "running"),
+    [trainingJobs]
+  );
+
+  useEffect(() => {
+    if (!token || !hasActiveTrainingJobs) return;
+    const interval = setInterval(async () => {
+      try {
+        const freshJobs = await listTrainingJobs(apiUrl, token);
+        setTrainingJobs((prevJobs) => {
+          freshJobs.forEach((newJob) => {
+            const prev = prevJobs.find((p) => p.id === newJob.id);
+            if (prev && (prev.state === "queued" || prev.state === "running") && newJob.state === "succeeded") {
+              toast.success(
+                language === "kh"
+                  ? `ការបង្វឹកម៉ូដែល ${newJob.model_version || ""} បានបញ្ចប់ដោយជោគជ័យ!`
+                  : `Model training run ${newJob.model_version || ""} completed successfully!`
+              );
+            } else if (prev && (prev.state === "queued" || prev.state === "running") && newJob.state === "failed") {
+              toast.error(
+                language === "kh"
+                  ? `ការបង្វឹកម៉ូដែល ${newJob.model_version || ""} បានបរាជ័យ`
+                  : `Model training run ${newJob.model_version || ""} failed: ${newJob.error || newJob.error_summary || "Unknown error"}`
+              );
+            }
+          });
+          return freshJobs;
+        });
+      } catch {
+        // silent polling catch
+      }
+    }, 2500);
+
+    return () => clearInterval(interval);
+  }, [token, hasActiveTrainingJobs, language]);
 
   useEffect(() => {
     if (activeTab === "users") {
@@ -978,9 +1048,13 @@ export function AdminPortalSuite({
           >
             <Zap className="w-3.5 h-3.5 text-amber-500" />
             <span>{language === "kh" ? "ការបង្វឹកម៉ូដែល" : "Dataset Training"}</span>
-            {trainingJobs.some((j) => j.state === "running") && (
+            {untrainedAlerts.length > 0 ? (
+              <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-amber-500 text-white font-mono font-bold animate-pulse">
+                NEW
+              </span>
+            ) : trainingJobs.some((j) => j.state === "running") ? (
               <span className="w-2 h-2 rounded-full bg-blue-500 animate-ping" />
-            )}
+            ) : null}
           </button>
 
           <button
@@ -1005,6 +1079,64 @@ export function AdminPortalSuite({
           </button>
         </div>
       </div>
+
+      {/* ─────────────────────────────────────────────────────────────
+          ADMIN IN-APP ALERT FOR NEW DATASETS
+          ───────────────────────────────────────────────────────────── */}
+      {untrainedAlerts.length > 0 && (
+        <div className="mb-6 p-4 rounded-2xl border border-amber-500/30 bg-gradient-to-r from-amber-500/10 via-orange-500/5 to-transparent flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs animate-in fade-in slide-in-from-top-2 duration-300">
+          <div className="flex items-start gap-3">
+            <div className="p-2 rounded-xl bg-amber-500/20 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5 sm:mt-0">
+              <Bell className="w-4 h-4 animate-bounce" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400">
+                  {language === "kh" ? "សំណុំទិន្នន័យថ្មីត្រូវបានផ្ទុកឡើង" : "New Training-Ready Dataset Available"}
+                </span>
+                <Badge variant="outline" className="text-[10px] bg-amber-500/10 text-amber-600 border-amber-500/20 font-bold">
+                  {untrainedAlerts.length} {untrainedAlerts.length === 1 ? "New" : "New Datasets"}
+                </Badge>
+              </div>
+              <p className="text-xs text-slate-700 dark:text-slate-300 mt-0.5">
+                <span className="font-semibold text-slate-900 dark:text-white">{untrainedAlerts[0].title}</span>
+                {" "}({untrainedAlerts[0].sample_count} {language === "kh" ? "គំរូ" : "samples"} • {language === "kh" ? "បានផ្ទៀងផ្ទាត់រួចរាល់" : "Verified by"} {untrainedAlerts[0].contributor}) {language === "kh" ? "គឺរួចរាល់សម្រាប់ការបង្វឹកម៉ូដែលថ្មី។" : "is validated and ready to train a new model version."}
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
+            <Button
+              size="sm"
+              onClick={() => {
+                setSelectedDatasetId(untrainedAlerts[0].id);
+                if (!newModelVersionSlug) {
+                  setNewModelVersionSlug(`cadt20-${untrainedAlerts[0].title.toLowerCase().replace(/[^a-z0-9]/g, "-").slice(0, 15)}`);
+                }
+                setActiveTab("training");
+                onTabChange?.("training");
+              }}
+              className="h-8 px-3 rounded-xl bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-white font-bold text-xs gap-1.5 cursor-pointer shadow-sm"
+            >
+              <Zap className="w-3.5 h-3.5 fill-white" />
+              <span>{language === "kh" ? "បង្វឹកឥឡូវនេះ" : "Train Model Now"}</span>
+            </Button>
+            <button
+              type="button"
+              onClick={() => {
+                const newDismissed = [...dismissedAlertIds, untrainedAlerts[0].id];
+                setDismissedAlertIds(newDismissed);
+                try {
+                  localStorage.setItem("signmate_dismissed_dataset_alerts", JSON.stringify(newDismissed));
+                } catch {}
+              }}
+              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+              title={language === "kh" ? "បិទការជូនដំណឹង" : "Dismiss alert"}
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* ══════════════════════════════════════════════════════════════
           TAB 1: USER ACCOUNTS & ROLES GOVERNANCE
@@ -1872,11 +2004,14 @@ export function AdminPortalSuite({
                   ) : availableDatasets.length === 0 ? (
                     <option value="">No published datasets available</option>
                   ) : (
-                    availableDatasets.map((ds) => (
-                      <option key={ds.id} value={ds.id}>
-                        {ds.title} ({ds.sample_count} samples • {ds.licenses || "Verified Rights"})
-                      </option>
-                    ))
+                    availableDatasets.map((ds) => {
+                      const isNewAlert = untrainedAlerts.some((a) => a.id === ds.id);
+                      return (
+                        <option key={ds.id} value={ds.id}>
+                          {isNewAlert ? "✨ NEW: " : ""}{ds.title} ({ds.sample_count} samples • {ds.licenses || "Verified Rights"})
+                        </option>
+                      );
+                    })
                   )}
                 </select>
                 <p className="text-[11px] text-slate-400">
@@ -2002,35 +2137,73 @@ export function AdminPortalSuite({
                             )}
                           </td>
 
-                          <td className="py-3.5 px-4">
-                            <span
-                              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full font-semibold text-[10px] border ${
-                                isSucceeded
-                                  ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
-                                  : isRunning
-                                  ? "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20"
-                                  : isQueued
-                                  ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20"
-                                  : isCancelled
-                                  ? "bg-slate-500/10 text-slate-600 dark:text-slate-400 border-slate-500/20"
-                                  : "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20"
-                              }`}
-                            >
-                              <span
-                                className={`w-1.5 h-1.5 rounded-full ${
-                                  isSucceeded
-                                    ? "bg-emerald-500"
-                                    : isRunning
-                                    ? "bg-blue-500 animate-ping"
-                                    : isQueued
-                                    ? "bg-amber-500 animate-pulse"
-                                    : isCancelled
-                                    ? "bg-slate-400"
-                                    : "bg-rose-500"
-                                }`}
-                              />
-                              <span className="capitalize">{job.state}</span>
-                            </span>
+                          <td className="py-3.5 px-4 min-w-[200px]">
+                            <div className="space-y-1.5">
+                              <div className="flex items-center justify-between gap-2">
+                                <span
+                                  className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full font-semibold text-[10px] border ${
+                                    isSucceeded
+                                      ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
+                                      : isRunning
+                                      ? "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20"
+                                      : isQueued
+                                      ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20"
+                                      : isCancelled
+                                      ? "bg-slate-500/10 text-slate-600 dark:text-slate-400 border-slate-500/20"
+                                      : "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20"
+                                  }`}
+                                >
+                                  <span
+                                    className={`w-1.5 h-1.5 rounded-full ${
+                                      isSucceeded
+                                        ? "bg-emerald-500"
+                                        : isRunning
+                                        ? "bg-blue-500 animate-ping"
+                                        : isQueued
+                                        ? "bg-amber-500 animate-pulse"
+                                        : isCancelled
+                                        ? "bg-slate-400"
+                                        : "bg-rose-500"
+                                    }`}
+                                  />
+                                  <span className="capitalize">{job.state}</span>
+                                </span>
+                                {(isRunning || isQueued || job.progress_percent !== undefined) && (
+                                  <span className="font-mono text-[10px] font-bold text-slate-600 dark:text-slate-300">
+                                    {job.progress_percent ?? (isQueued ? 5 : isRunning ? 20 : 100)}%
+                                  </span>
+                                )}
+                              </div>
+
+                              {(isRunning || isQueued || isSucceeded || isFailed) && (
+                                <div className="space-y-1">
+                                  <div className="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-1.5 overflow-hidden">
+                                    <div
+                                      className={`h-1.5 transition-all duration-500 rounded-full ${
+                                        isSucceeded
+                                          ? "bg-emerald-500"
+                                          : isFailed
+                                          ? "bg-rose-500"
+                                          : isRunning
+                                          ? "bg-blue-500 animate-pulse"
+                                          : "bg-amber-500"
+                                      }`}
+                                      style={{
+                                        width: `${job.progress_percent ?? (isQueued ? 5 : isRunning ? 20 : 100)}%`,
+                                      }}
+                                    />
+                                  </div>
+                                  {(job.current_message || job.current_stage) && (
+                                    <p
+                                      className="text-[10px] text-slate-500 dark:text-slate-400 truncate max-w-[220px]"
+                                      title={job.current_message || job.current_stage || ""}
+                                    >
+                                      {job.current_message || job.current_stage}
+                                    </p>
+                                  )}
+                                </div>
+                              )}
+                            </div>
                           </td>
 
                           <td className="py-3.5 px-4 text-slate-500 font-mono text-[11px]">

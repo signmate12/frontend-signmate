@@ -353,6 +353,37 @@ export function DatasetResearchWorkspace({
     setLoading(false);
   }, [loadSamples, loadTrainingJobs, run, token]);
 
+  const hasActiveResearcherJobs = useMemo(
+    () => trainingJobs.some((j) => j.state === "queued" || j.state === "running"),
+    [trainingJobs]
+  );
+
+  useEffect(() => {
+    if (!token || !hasActiveResearcherJobs) return;
+    const interval = setInterval(async () => {
+      try {
+        const freshJobs = await listResearcherTrainingJobs(apiUrl, token);
+        setTrainingJobs((prevJobs) => {
+          freshJobs.forEach((newJob) => {
+            const prev = prevJobs.find((p) => p.id === newJob.id);
+            if (prev && (prev.state === "queued" || prev.state === "running") && newJob.state === "succeeded") {
+              setNotice(
+                language === "kh"
+                  ? `ការបង្វឹកម៉ូដែល ${newJob.model_version || ""} បានបញ្ចប់ដោយជោគជ័យ!`
+                  : `Training job for ${newJob.model_version || "model"} finished successfully!`
+              );
+            }
+          });
+          return freshJobs;
+        });
+      } catch {
+        // silent polling catch
+      }
+    }, 2500);
+
+    return () => clearInterval(interval);
+  }, [token, hasActiveResearcherJobs, language]);
+
   const loadVersions = useCallback(async (collection: DatasetCollection, autoSelectVersionId?: string, preferredStage?: "list" | "source" | "upload" | "samples" | "train") => {
     if (!token) return;
     selectedCollectionRef.current = collection;
@@ -2388,6 +2419,34 @@ export function DatasetResearchWorkspace({
                                         <span>Created: {new Date(job.created_at).toLocaleString()}</span>
                                       )}
                                     </div>
+                                    {(job.state === "running" || job.state === "queued" || job.progress_percent !== undefined) && (
+                                      <div className="space-y-1 pt-1">
+                                        <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                                          <span className="truncate max-w-[280px]" title={job.current_message || job.current_stage || ""}>
+                                            {job.current_message || job.current_stage || (job.state === "queued" ? "Queued in pipeline" : "Training model")}
+                                          </span>
+                                          <span className="font-mono font-medium">
+                                            {job.progress_percent ?? (job.state === "queued" ? 5 : job.state === "running" ? 20 : 100)}%
+                                          </span>
+                                        </div>
+                                        <div className="w-full bg-muted rounded-full h-1.5 overflow-hidden">
+                                          <div
+                                            className={`h-1.5 transition-all duration-500 rounded-full ${
+                                              job.state === "succeeded"
+                                                ? "bg-emerald-500"
+                                                : job.state === "failed"
+                                                ? "bg-rose-500"
+                                                : job.state === "running"
+                                                ? "bg-blue-500 animate-pulse"
+                                                : "bg-amber-500"
+                                            }`}
+                                            style={{
+                                              width: `${job.progress_percent ?? (job.state === "queued" ? 5 : job.state === "running" ? 20 : 100)}%`,
+                                            }}
+                                          />
+                                        </div>
+                                      </div>
+                                    )}
                                     {job.error_summary && (
                                       <p className="text-[11px] text-rose-600 dark:text-rose-400 font-mono">
                                         Error: {job.error_summary}

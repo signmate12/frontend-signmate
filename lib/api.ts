@@ -1090,6 +1090,9 @@ export async function submitResearcherApplication(
 export type TrainingJobItem = {
   id: string;
   state: "queued" | "running" | "succeeded" | "failed" | "cancelled";
+  current_stage?: string | null;
+  current_message?: string | null;
+  progress_percent?: number | null;
   dataset_version_id?: string | null;
   model_version?: string | null;
   dataset_title?: string | null;

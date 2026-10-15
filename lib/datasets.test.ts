@@ -255,6 +255,33 @@ describe("dataset API helpers", () => {
     expect(url).toBe("http://localhost:8000/api/v1/datasets/researcher/datasets");
     expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer researcher-token");
   });
+
+  it("fetches admin dataset alerts with authentication", async () => {
+    const { getAdminDatasetAlerts } = await import("./datasets");
+    const responseBody = {
+      items: [
+        {
+          id: "alert-1",
+          title: "New Khmer Signs",
+          description: "Fresh dataset for model training",
+          sample_count: 50,
+          contributor: "Researcher Alpha",
+          published_at: "2026-10-15T12:00:00Z",
+        },
+      ],
+    };
+    const fetcher = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify(responseBody), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+    const result = await getAdminDatasetAlerts("http://localhost:8000", "admin-token", fetcher);
+    expect(result).toEqual(responseBody);
+    const [url, init] = fetcher.mock.calls[0];
+    expect(url).toBe("http://localhost:8000/api/v1/datasets/admin/alerts");
+    expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer admin-token");
+  });
 });
 
 
