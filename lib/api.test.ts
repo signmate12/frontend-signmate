@@ -1498,6 +1498,45 @@ describe("api helpers", () => {
       getCandidateBenchmark("http://localhost:8000", "admin-token", "cand-999", fetcher)
     ).rejects.toThrow("Candidate not found");
   });
+
+  it("sendTestNotification dispatches dataset and training test emails", async () => {
+    const { sendTestNotification } = await import("./api");
+    const mockResponse = {
+      smtp_configured: true,
+      delivered: true,
+      recipient: "admin@signmate.app",
+      message: "Test training notification email dispatched successfully.",
+    };
+
+    const fetcher = vi.fn().mockImplementation(() =>
+      Promise.resolve(
+        new Response(JSON.stringify(mockResponse), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        }),
+      ),
+    );
+
+    const result = await sendTestNotification("http://localhost:8000", "admin-token", "training", "admin@signmate.app", fetcher);
+    expect(result).toEqual(mockResponse);
+    expect(fetcher).toHaveBeenCalledWith(
+      "http://localhost:8000/api/v1/training/admin/notifications/test?recipient=admin%40signmate.app",
+      expect.objectContaining({
+        method: "POST",
+        headers: { Authorization: "Bearer admin-token" },
+      }),
+    );
+
+    const datasetResult = await sendTestNotification("http://localhost:8000", "admin-token", "dataset", undefined, fetcher);
+    expect(datasetResult).toEqual(mockResponse);
+    expect(fetcher).toHaveBeenCalledWith(
+      "http://localhost:8000/api/v1/datasets/admin/notifications/test",
+      expect.objectContaining({
+        method: "POST",
+        headers: { Authorization: "Bearer admin-token" },
+      }),
+    );
+  });
 });
 
 

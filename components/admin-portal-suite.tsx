@@ -117,6 +117,7 @@ import {
   getAdminContactMessages,
   deleteAdminContactMessage,
   replyToAdminContactMessage,
+  sendTestNotification,
 } from "@/lib/api";
 import { getPublicDatasets, getAdminDatasetAlerts, type PublicDataset, type DatasetAlertItem } from "@/lib/datasets";
 
@@ -257,6 +258,7 @@ export function AdminPortalSuite({
   const [eventsData, setEventsData] = useState<TrainingJobEvent[] | null>(null);
   const [isEventsLoading, setIsEventsLoading] = useState(false);
   const [isEventsModalOpen, setIsEventsModalOpen] = useState(false);
+  const [isSendingTestEmail, setIsSendingTestEmail] = useState(false);
 
   // Candidate Approval Queue & CADT38 Review State
   const [candidates, setCandidates] = useState<ModelCandidate[]>([]);
@@ -1168,6 +1170,40 @@ export function AdminPortalSuite({
               <Zap className="w-3.5 h-3.5 fill-white" />
               <span>{language === "kh" ? "បង្វឹកឥឡូវនេះ" : "Train Model Now"}</span>
             </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={isSendingTestEmail}
+              onClick={async () => {
+                if (!token) return;
+                setIsSendingTestEmail(true);
+                try {
+                  const res = await sendTestNotification(apiUrl, token, "dataset");
+                  if (res.delivered) {
+                    toast.success(
+                      language === "kh"
+                        ? "អ៊ីមែលជូនដំណឹងសាកល្បងត្រូវបានបញ្ជូនដោយជោគជ័យ!"
+                        : `Test alert email delivered to ${res.recipient}!`
+                    );
+                  } else {
+                    toast.info(
+                      language === "kh"
+                        ? "មិនទាន់បានកំណត់រចនាសម្ព័ន្ធម៉ាស៊ីនបម្រើ SMTP នៅឡើយទេ។"
+                        : "SMTP host not configured on backend; check SMTP settings."
+                    );
+                  }
+                } catch (err: any) {
+                  toast.error(err.message || "Failed to dispatch test alert email");
+                } finally {
+                  setIsSendingTestEmail(false);
+                }
+              }}
+              className="h-8 px-2.5 rounded-xl border-amber-500/30 text-amber-700 dark:text-amber-300 hover:bg-amber-500/10 text-xs font-semibold gap-1.5 cursor-pointer"
+              title={language === "kh" ? "សាកល្បងផ្ញើអ៊ីមែលជូនដំណឹង" : "Test automated email alert dispatch"}
+            >
+              {isSendingTestEmail ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Mail className="w-3.5 h-3.5" />}
+              <span className="hidden sm:inline">{language === "kh" ? "សាកល្បងអ៊ីមែល" : "Test Email"}</span>
+            </Button>
             <button
               type="button"
               onClick={() => {
@@ -2059,9 +2095,46 @@ export function AdminPortalSuite({
                 </p>
               </div>
 
-              <Badge variant="outline" className="border-amber-500/30 text-amber-600 dark:text-amber-400 bg-amber-500/10 text-xs self-start sm:self-auto">
+              <div className="flex items-center gap-2 self-start sm:self-auto">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={isSendingTestEmail}
+                  onClick={async () => {
+                    if (!token) return;
+                    setIsSendingTestEmail(true);
+                    try {
+                      const res = await sendTestNotification(apiUrl, token, "training");
+                      if (res.delivered) {
+                        toast.success(
+                          language === "kh"
+                            ? "អ៊ីមែលជូនដំណឹងសាកល្បងត្រូវបានបញ្ជូនដោយជោគជ័យ!"
+                            : `Test training notification delivered to ${res.recipient}!`
+                        );
+                      } else {
+                        toast.info(
+                          language === "kh"
+                            ? "មិនទាន់បានកំណត់រចនាសម្ព័ន្ធម៉ាស៊ីនបម្រើ SMTP នៅឡើយទេ។"
+                            : "SMTP host not configured on backend; check backend SMTP settings."
+                        );
+                      }
+                    } catch (err: any) {
+                      toast.error(err.message || "Failed to dispatch test notification");
+                    } finally {
+                      setIsSendingTestEmail(false);
+                    }
+                  }}
+                  className="h-7 px-2.5 rounded-xl border-blue-500/30 text-blue-600 dark:text-blue-400 hover:bg-blue-500/10 text-xs font-semibold gap-1.5 cursor-pointer"
+                  title={language === "kh" ? "សាកល្បងផ្ញើអ៊ីមែលជូនដំណឹង" : "Test automated training completion email dispatch"}
+                >
+                  {isSendingTestEmail ? <Loader2 className="w-3 h-3 animate-spin" /> : <Mail className="w-3 h-3" />}
+                  <span>{language === "kh" ? "សាកល្បងអ៊ីមែល" : "Test Email"}</span>
+                </Button>
+                <Badge variant="outline" className="border-amber-500/30 text-amber-600 dark:text-amber-400 bg-amber-500/10 text-xs">
                 Incremental Centroids Pipeline
               </Badge>
+              </div>
             </div>
 
             {/* Launch Training Form */}

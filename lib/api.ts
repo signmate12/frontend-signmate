@@ -2073,3 +2073,37 @@ export async function replyToAdminContactMessage(
   }
   return payload.data;
 }
+
+export type NotificationTestResponse = {
+  smtp_configured: boolean;
+  delivered: boolean;
+  recipient: string;
+  message: string;
+};
+
+export async function sendTestNotification(
+  baseUrl: string,
+  token: string,
+  type: "dataset" | "training" = "training",
+  recipient?: string,
+  fetcher: Fetcher = fetch,
+): Promise<NotificationTestResponse> {
+  const path =
+    type === "dataset"
+      ? "/api/v1/datasets/admin/notifications/test"
+      : "/api/v1/training/admin/notifications/test";
+  const query = recipient ? `?recipient=${encodeURIComponent(recipient)}` : "";
+  const response = await fetcher(`${baseUrl.replace(/\/$/, "")}${path}${query}`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+
+  const payload = (await response.json().catch(() => ({}))) as NotificationTestResponse & { detail?: string };
+  if (!response.ok) {
+    throw new Error(payload.detail || `Failed to send test ${type} notification`);
+  }
+  return payload;
+}
+

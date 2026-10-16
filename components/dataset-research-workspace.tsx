@@ -27,6 +27,7 @@ import {
   UploadCloud,
   Camera,
   BarChart3,
+  Mail,
 } from "lucide-react";
 import { LiveModelTestingModal } from "./live-model-testing-modal";
 import { DatasetAnalyticsDashboard } from "./dataset-analytics-dashboard";
@@ -2432,6 +2433,10 @@ export function DatasetResearchWorkspace({
                               <p className="text-[11px] text-muted-foreground">
                                 {copy.modelVersionHelp}
                               </p>
+                              <div className="flex items-center gap-1.5 text-[11px] text-blue-600 dark:text-blue-400 font-medium pt-0.5">
+                                <Mail className="h-3.5 w-3.5 shrink-0" />
+                                <span>{copy.trainingEmailNotice}</span>
+                              </div>
                             </div>
                           </form>
                         )}
