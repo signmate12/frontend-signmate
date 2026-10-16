@@ -53,6 +53,7 @@ import {
   Camera,
 } from "lucide-react";
 import { LiveModelTestingModal, type ModelOption } from "./live-model-testing-modal";
+import { ModelBenchmarkModal } from "./model-benchmark-modal";
 import { toast } from "sonner";
 import { useLanguage } from "@/components/language-provider";
 import { Button } from "@/components/ui/button";
@@ -263,6 +264,7 @@ export function AdminPortalSuite({
   const [candidateFilter, setCandidateFilter] = useState<string>("all");
   const [approvingCandidateId, setApprovingCandidateId] = useState<string | null>(null);
   const [rejectingCandidate, setRejectingCandidate] = useState<ModelCandidate | null>(null);
+  const [benchmarkingCandidate, setBenchmarkingCandidate] = useState<ModelCandidate | null>(null);
   const [rejectionReason, setRejectionReason] = useState("");
   const [isSubmittingRejection, setIsSubmittingRejection] = useState(false);
 
@@ -2558,6 +2560,17 @@ export function AdminPortalSuite({
                                   <Camera className="w-3.5 h-3.5" />
                                   <span>{language === "kh" ? "សាកល្បង" : "Test Live"}</span>
                                 </Button>
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => setBenchmarkingCandidate(cand)}
+                                  className="h-7 text-xs rounded-xl border-teal-500/40 text-teal-600 dark:text-teal-400 hover:bg-teal-500/10 font-semibold gap-1.5 cursor-pointer"
+                                  title={language === "kh" ? "ការប្រៀបធៀប និងវាយតម្លៃ" : "Benchmark & Compare"}
+                                >
+                                  <Award className="w-3.5 h-3.5" />
+                                  <span>{language === "kh" ? "ប្រៀបធៀប" : "Benchmark"}</span>
+                                </Button>
+
 
                               {isPending && (
                                 <>
@@ -4093,6 +4106,29 @@ export function AdminPortalSuite({
         initialModelVersion={liveTesterModelVersion}
         availableModels={availableTestingModels}
       />
+      {/* Model Candidate Benchmark Modal */}
+      <ModelBenchmarkModal
+        isOpen={Boolean(benchmarkingCandidate)}
+        onClose={() => setBenchmarkingCandidate(null)}
+        candidateId={benchmarkingCandidate?.id || null}
+        candidateModelVersion={benchmarkingCandidate?.model_version || undefined}
+        apiUrl={apiUrl}
+        accessToken={token || undefined}
+        onApprove={(cid) => {
+          handleApproveCandidate(cid);
+        }}
+        onReject={(cid) => {
+          const cand = candidates.find((c) => c.id === cid) || benchmarkingCandidate;
+          if (cand) {
+            setRejectingCandidate(cand);
+            setRejectionReason("");
+          }
+        }}
+        onTestLive={(version) => {
+          openLiveTester(version);
+        }}
+      />
+
     </div>
   );
 }

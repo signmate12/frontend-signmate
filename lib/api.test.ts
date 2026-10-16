@@ -46,6 +46,7 @@ import {
   deleteAdminContactMessage,
   replyToAdminContactMessage,
   testModelPrediction,
+  getCandidateBenchmark,
 } from "./api";
 
 
@@ -1441,6 +1442,61 @@ describe("api helpers", () => {
     await expect(
       testModelPrediction("http://localhost:8000", [[[0.1, 0.2, 0.3]]], undefined, "invalid-ver", fetcher)
     ).rejects.toThrow("Model artifact not found");
+  });
+
+  it("getCandidateBenchmark fetches benchmark comparison data", async () => {
+    const mockBenchmark = {
+      candidate_id: "cand-123",
+      candidate_model_version: "cadt38-v2-candidate",
+      active_model_version: "cadt38-v1",
+      candidate_accuracy: 0.89,
+      active_accuracy: 0.83,
+      accuracy_delta: 0.06,
+      candidate_samples: 1450,
+      active_samples: 1200,
+      samples_delta: 250,
+      verdict: "promotable",
+      recommendation: "PROMOTE_RECOMMENDED",
+      quality_gates: [
+        { key: "accuracy_threshold", title: "Min Accuracy", passed: true, detail: "89.0%" },
+        { key: "regression_check", title: "Regression Check", passed: true, detail: "+6.0%" },
+        { key: "class_coverage", title: "Coverage", passed: true, detail: "20 classes" },
+        { key: "artifact_integrity", title: "Artifact Hash", passed: true, detail: "SHA-256 verified" },
+      ],
+      class_matrix: [
+        { label: "hello", english_name: "Hello", khmer_name: "ជំរាបសួរ", active_samples: 50, candidate_samples: 65, sample_delta: 15, status: "improved" },
+      ],
+    };
+
+    const fetcher = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ data: mockBenchmark }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      })
+    );
+
+    const result = await getCandidateBenchmark("http://localhost:8000", "admin-token", "cand-123", fetcher);
+    expect(result).toEqual(mockBenchmark);
+    expect(fetcher).toHaveBeenCalledWith(
+      "http://localhost:8000/api/v1/training/admin/candidates/cand-123/benchmark",
+      expect.objectContaining({
+        method: "GET",
+        headers: { Authorization: "Bearer admin-token" },
+      })
+    );
+  });
+
+  it("getCandidateBenchmark throws error on failure", async () => {
+    const fetcher = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ detail: "Candidate not found" }), {
+        status: 404,
+        headers: { "content-type": "application/json" },
+      })
+    );
+
+    await expect(
+      getCandidateBenchmark("http://localhost:8000", "admin-token", "cand-999", fetcher)
+    ).rejects.toThrow("Candidate not found");
   });
 });
 

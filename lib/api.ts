@@ -1570,6 +1570,70 @@ export async function getModelCandidate(
   return payload.data;
 }
 
+export type CandidateBenchmarkClass = {
+  label: string;
+  english_name: string;
+  khmer_name: string;
+  active_samples: number;
+  candidate_samples: number;
+  sample_delta: number;
+  status: "improved" | "maintained" | "new";
+};
+
+export type CandidateQualityGateCheck = {
+  key: string;
+  title: string;
+  passed: boolean;
+  detail: string;
+};
+
+export type CandidateBenchmarkData = {
+  candidate_id: string;
+  candidate_model_version: string;
+  active_model_version: string;
+  candidate_accuracy: number | null;
+  active_accuracy: number | null;
+  accuracy_delta: number | null;
+  candidate_samples: number;
+  active_samples: number;
+  samples_delta: number;
+  verdict: "promotable" | "neutral" | "degraded";
+  recommendation: "PROMOTE_RECOMMENDED" | "REVIEW_CAUTION" | "REJECT_RECOMMENDED";
+  quality_gates: CandidateQualityGateCheck[];
+  class_matrix: CandidateBenchmarkClass[];
+};
+
+export async function getCandidateBenchmark(
+  baseUrl: string,
+  token: string,
+  candidateId: string,
+  fetcher: Fetcher = fetch,
+): Promise<CandidateBenchmarkData> {
+  const response = await fetcher(
+    `${baseUrl.replace(/\/$/, "")}/api/v1/training/admin/candidates/${encodeURIComponent(candidateId)}/benchmark`,
+    {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    },
+  );
+
+  const payload = (await response.json().catch(() => ({}))) as {
+    data?: CandidateBenchmarkData;
+    detail?: string;
+    message?: string;
+  };
+
+  if (!response.ok) {
+    throw new Error(payload.message || payload.detail || "Failed to fetch candidate benchmark");
+  }
+
+  if (!payload.data) throw new Error("Candidate benchmark response is invalid");
+  return payload.data;
+}
+
+
 export async function approveModelCandidate(
   baseUrl: string,
   token: string,
