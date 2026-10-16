@@ -26,8 +26,10 @@ import {
   Upload,
   UploadCloud,
   Camera,
+  BarChart3,
 } from "lucide-react";
 import { LiveModelTestingModal } from "./live-model-testing-modal";
+import { DatasetAnalyticsDashboard } from "./dataset-analytics-dashboard";
 import { useLanguage } from "@/components/language-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -106,7 +108,7 @@ function statusLabel(status: string, copy: DatasetLanguageCopy) {
 interface DatasetResearchWorkspaceProps {
   token: string | undefined;
   initialView?: "mine" | "reviews";
-  initialStage?: "list" | "source" | "upload" | "samples" | "train";
+  initialStage?: "list" | "source" | "upload" | "samples" | "analytics" | "train";
 }
 
 export function DatasetResearchWorkspace({
@@ -132,7 +134,7 @@ export function DatasetResearchWorkspace({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [stage, setStage] = useState<"list" | "source" | "upload" | "samples" | "train">(initialStage);
+  const [stage, setStage] = useState<"list" | "source" | "upload" | "samples" | "analytics" | "train">(initialStage);
 
   const [isLiveTesterOpen, setIsLiveTesterOpen] = useState(false);
   const [liveTesterModelVersion, setLiveTesterModelVersion] = useState<string>("");
@@ -322,7 +324,7 @@ export function DatasetResearchWorkspace({
     }
   };
 
-  const openVersion = useCallback(async (versionId: string, preferredStage?: "list" | "source" | "upload" | "samples" | "train") => {
+  const openVersion = useCallback(async (versionId: string, preferredStage?: "list" | "source" | "upload" | "samples" | "analytics" | "train") => {
     if (!token) return;
     setLoading(true);
     const detail = await run(() => getDatasetVersion(apiUrl, versionId, token));
@@ -389,7 +391,7 @@ export function DatasetResearchWorkspace({
     return () => clearInterval(interval);
   }, [token, hasActiveResearcherJobs, language]);
 
-  const loadVersions = useCallback(async (collection: DatasetCollection, autoSelectVersionId?: string, preferredStage?: "list" | "source" | "upload" | "samples" | "train") => {
+  const loadVersions = useCallback(async (collection: DatasetCollection, autoSelectVersionId?: string, preferredStage?: "list" | "source" | "upload" | "samples" | "analytics" | "train") => {
     if (!token) return;
     selectedCollectionRef.current = collection;
     setSelectedCollection(collection);
@@ -1329,6 +1331,21 @@ export function DatasetResearchWorkspace({
                             </button>
                           )}
 
+                          {selectedVersion.sample_count > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => setStage("analytics")}
+                              className={`px-3 py-1.5 rounded-xl text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5 ${
+                                stage === "analytics"
+                                  ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 font-semibold"
+                                  : "text-muted-foreground hover:bg-muted/60"
+                              }`}
+                            >
+                              <BarChart3 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                              <span>Step 6: {copy.datasetHealthAnalytics}</span>
+                            </button>
+                          )}
+
                           {(selectedVersion.state === "immutable" || selectedVersion.review_status === "approved") && (
                             <button
                               type="button"
@@ -1343,7 +1360,7 @@ export function DatasetResearchWorkspace({
                               }`}
                             >
                               <Cpu className="h-3.5 w-3.5" />
-                              <span>Step 6: {copy.trainModel}</span>
+                              <span>Step 7: {copy.trainModel}</span>
                               <span className="rounded-full bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 px-1.5 py-0.2 text-[10px] font-bold">
                                 {copy.readyForTraining}
                               </span>
@@ -1838,6 +1855,17 @@ export function DatasetResearchWorkspace({
                               {copy.viewSamples} ({selectedVersion.sample_count})
                             </Button>
                           )}
+                          {selectedVersion.sample_count > 0 && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setStage("analytics")}
+                              className="cursor-pointer text-xs flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/10"
+                            >
+                              <BarChart3 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                              {copy.datasetHealthAnalytics}
+                            </Button>
+                          )}
                         </div>
 
                         {selectedVersion.findings.length > 0 && (
@@ -2021,6 +2049,18 @@ export function DatasetResearchWorkspace({
                                 <span>→</span>
                               </Button>
                             )}
+                            {selectedVersion.sample_count > 0 && (
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => setStage("analytics")}
+                                className="cursor-pointer text-xs flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/10"
+                              >
+                                <BarChart3 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                                <span>{copy.datasetHealthAnalytics}</span>
+                                <span>→</span>
+                              </Button>
+                            )}
                             {(selectedVersion.state === "immutable" || selectedVersion.review_status === "approved") && (
                               <Button
                                 size="sm"
@@ -2056,6 +2096,15 @@ export function DatasetResearchWorkspace({
                             </p>
                           </div>
                           <div className="flex items-center gap-2">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setStage("analytics")}
+                              className="h-8 text-xs cursor-pointer flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/10"
+                            >
+                              <BarChart3 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                              <span>{copy.datasetHealthAnalytics}</span>
+                            </Button>
                             <Button
                               variant="outline"
                               size="sm"
@@ -2263,26 +2312,57 @@ export function DatasetResearchWorkspace({
                           <Button variant="outline" size="sm" onClick={() => setStage("list")} className="cursor-pointer text-xs">
                             ← {copy.proceedToValidation || "Back to Validation"}
                           </Button>
-                          {(selectedVersion.state === "immutable" || selectedVersion.review_status === "approved") && (
+                          <div className="flex items-center gap-2">
                             <Button
+                              variant="outline"
                               size="sm"
-                              onClick={() => {
-                                setStage("train");
-                                void loadTrainingJobs();
-                              }}
-                              className="cursor-pointer text-xs flex items-center gap-1.5"
+                              onClick={() => setStage("analytics")}
+                              className="cursor-pointer text-xs flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/10"
                             >
-                              <Cpu className="h-3.5 w-3.5" />
-                              <span>{copy.trainModel}</span>
+                              <BarChart3 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                              <span>{copy.datasetHealthAnalytics}</span>
                               <span>→</span>
                             </Button>
-                          )}
+                            {(selectedVersion.state === "immutable" || selectedVersion.review_status === "approved") && (
+                              <Button
+                                size="sm"
+                                onClick={() => {
+                                  setStage("train");
+                                  void loadTrainingJobs();
+                                }}
+                                className="cursor-pointer text-xs flex items-center gap-1.5"
+                              >
+                                <Cpu className="h-3.5 w-3.5" />
+                                <span>{copy.trainModel}</span>
+                                <span>→</span>
+                              </Button>
+                            )}
+                          </div>
                         </div>
                       </CardContent>
                     </Card>
                   )}
 
-                  {/* ── STAGE 6: Researcher Self-Service Training ── */}
+                  {/* ── STAGE 6: Dataset Health & Class Balance Analytics ── */}
+                  {selectedVersion && stage === "analytics" && (
+                    <DatasetAnalyticsDashboard
+                      versionId={selectedVersion.id}
+                      apiUrl={apiUrl}
+                      token={token}
+                      versionTitle={selectedCollection?.title ? `${selectedCollection.title} (v${selectedVersion.id.slice(0, 8)})` : `Version ${selectedVersion.id.slice(0, 8)}`}
+                      onBack={() => setStage("samples")}
+                      onProceedToTrain={
+                        selectedVersion.state === "immutable" || selectedVersion.review_status === "approved"
+                          ? () => {
+                              setStage("train");
+                              void loadTrainingJobs();
+                            }
+                          : undefined
+                      }
+                    />
+                  )}
+
+                  {/* ── STAGE 7: Researcher Self-Service Training ── */}
                   {selectedVersion && stage === "train" && (
                     <Card className="rounded-2xl shadow-xs">
                       <CardHeader>
@@ -2492,6 +2572,15 @@ export function DatasetResearchWorkspace({
                         <div className="pt-2 border-t flex justify-between">
                           <Button variant="outline" size="sm" onClick={() => setStage("samples")} className="cursor-pointer text-xs">
                             ← {copy.samplesExplorer || "Back to Samples"}
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setStage("analytics")}
+                            className="cursor-pointer text-xs flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/10"
+                          >
+                            <BarChart3 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                            <span>{copy.datasetHealthAnalytics}</span>
                           </Button>
                         </div>
                       </CardContent>

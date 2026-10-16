@@ -446,3 +446,62 @@ export function getAdminDatasetAlerts(
     fetcher,
   );
 }
+
+
+export type DatasetClassDistributionItem = {
+  label: string;
+  english_name: string;
+  khmer_name: string;
+  category: string;
+  train_count: number;
+  validation_count: number;
+  test_count: number;
+  total_count: number;
+  distinct_signers: number;
+  percentage: number;
+  balance_status: "healthy" | "low" | "critical" | "missing";
+  suggested_acquisition: number;
+};
+
+export type DatasetVersionAnalytics = {
+  version_id: string;
+  total_samples: number;
+  total_classes: number;
+  expected_classes: number;
+  distinct_signers: number;
+  overall_health_score: number;
+  readiness_status: "HEALTHY_TRAINING_READY" | "IMBALANCED_TRAIN_WITH_CAVEATS" | "NEEDS_MORE_DATA";
+  imbalance_ratio: number;
+  min_samples_per_class: number;
+  max_samples_per_class: number;
+  splits_summary: {
+    train: { count: number; percentage: number };
+    validation: { count: number; percentage: number };
+    test: { count: number; percentage: number };
+  };
+  signer_diversity: {
+    total_distinct_signers: number;
+    average_signers_per_class: number;
+    score: number;
+  };
+  acquisition_summary: {
+    classes_below_threshold_count: number;
+    total_additional_samples_recommended: number;
+    classes_below_threshold: string[];
+  };
+  class_distribution: DatasetClassDistributionItem[];
+};
+
+export function getDatasetVersionAnalytics(
+  baseUrl: string,
+  versionId: string,
+  token: string,
+  fetcher: DatasetFetch = fetch,
+): Promise<DatasetVersionAnalytics> {
+  return datasetRequest<DatasetVersionAnalytics>(
+    baseUrl,
+    `/versions/${encodeURIComponent(versionId)}/analytics`,
+    { token },
+    fetcher,
+  );
+}

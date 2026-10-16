@@ -282,6 +282,69 @@ describe("dataset API helpers", () => {
     expect(url).toBe("http://localhost:8000/api/v1/datasets/admin/alerts");
     expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer admin-token");
   });
+
+  it("fetches dataset version analytics with class distribution and health score", async () => {
+    const { getDatasetVersionAnalytics } = await import("./datasets");
+    const mockAnalytics = {
+      version_id: "ver-123",
+      total_samples: 120,
+      total_classes: 20,
+      expected_classes: 20,
+      distinct_signers: 6,
+      overall_health_score: 92,
+      readiness_status: "HEALTHY_TRAINING_READY",
+      imbalance_ratio: 0.75,
+      min_samples_per_class: 22,
+      max_samples_per_class: 30,
+      splits_summary: {
+        train: { count: 84, percentage: 70 },
+        validation: { count: 18, percentage: 15 },
+        test: { count: 18, percentage: 15 },
+      },
+      signer_diversity: {
+        total_distinct_signers: 6,
+        average_signers_per_class: 3.2,
+        score: 90,
+      },
+      acquisition_summary: {
+        classes_below_threshold_count: 0,
+        total_additional_samples_recommended: 0,
+        classes_below_threshold: [],
+      },
+      class_distribution: [
+        {
+          label: "where",
+          english_name: "Where",
+          khmer_name: "កន្លែងណា",
+          category: "questions",
+          train_count: 20,
+          validation_count: 4,
+          test_count: 4,
+          total_count: 28,
+          distinct_signers: 4,
+          percentage: 23.3,
+          balance_status: "healthy",
+          suggested_acquisition: 0,
+        },
+      ],
+    };
+
+    const fetcher = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify(mockAnalytics), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+
+    const result = await getDatasetVersionAnalytics("http://localhost:8000", "ver-123", "token", fetcher);
+    expect(result).toEqual(mockAnalytics);
+    expect(fetcher).toHaveBeenCalledWith(
+      "http://localhost:8000/api/v1/datasets/versions/ver-123/analytics",
+      expect.objectContaining({
+        headers: expect.any(Headers),
+      }),
+    );
+  });
 });
 
 

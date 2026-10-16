@@ -213,6 +213,8 @@ export const datasetCopy = {
     readyForTraining: "Ready for Training",
     dragAndDropZip: "Drag and drop your CADT20 dataset ZIP archive here, or click to browse",
     directUploadNote: "Automatically validates CADT20 sign classes and extracts landmarks into training storage. No manual paperwork or peer-review queue required.",
+    datasetHealthAnalytics: "Health & Balance Analytics",
+    datasetHealthAnalyticsDesc: "Detailed class balance, signer diversity metrics, split breakdown, and training readiness evaluation.",
   },
   kh: {
     catalog: "សំណុំទិន្នន័យសាធារណៈ",
@@ -428,5 +430,7 @@ export const datasetCopy = {
     readyForTraining: "រួចរាល់សម្រាប់ការបង្វឹក",
     dragAndDropZip: "អូស និងទម្លាក់ឯកសារ ZIP សំណុំទិន្នន័យ CADT20 ទីនេះ ឬចុចដើម្បីជ្រើសរើស",
     directUploadNote: "ផ្ទៀងផ្ទាត់ស្លាកសញ្ញា CADT20 ដោយស្វ័យប្រវត្តិ និងស្រង់ទិន្នន័យចូលក្នុងឃ្លាំងបង្វឹក។ មិនចាំបាច់មានឯកសារស្មុគស្មាញ ឬរង់ចាំការត្រួតពិនិត្យឡើយ។",
+    datasetHealthAnalytics: "ការវិភាគតុល្យភាព និងសុខភាពទិន្នន័យ",
+    datasetHealthAnalyticsDesc: "ការវិភាគតុល្យភាពថ្នាក់សញ្ញា ភាពចម្រុះនៃអ្នកធ្វើសញ្ញា បំណែងចែកទិន្នន័យ និងការវាយតម្លៃការត្រៀមបង្វឹក។",
   },
 } as const;
