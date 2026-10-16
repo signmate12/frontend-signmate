@@ -51,6 +51,51 @@ export async function predictLandmarks(
   return payload as Prediction;
 }
 
+export type ModelTestCandidate = {
+  label: string;
+  text: string;
+  khmer_text: string;
+  confidence: number;
+};
+
+export type ModelTestResult = {
+  success: boolean;
+  text: string;
+  khmer_text: string;
+  category: string;
+  confidence: number;
+  model: string;
+  top_candidates: ModelTestCandidate[];
+  latency_ms: number;
+};
+
+export async function testModelPrediction(
+  baseUrl: string,
+  landmarks: number[][][],
+  token?: string,
+  modelVersion?: string,
+  fetcher: Fetcher = fetch,
+): Promise<ModelTestResult> {
+  const headers: HeadersInit = { "Content-Type": "application/json" };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const response = await fetcher(`${baseUrl.replace(/\/$/, "")}/api/v1/predictions/test`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      landmarks,
+      model_version: modelVersion || null,
+    }),
+  });
+
+  const payload = (await response.json()) as ModelTestResult | { detail?: string };
+  if (!response.ok) {
+    throw new Error("detail" in payload && payload.detail ? payload.detail : "Model test prediction request failed");
+  }
+
+  return payload as ModelTestResult;
+}
+
+
 export type ActiveModelInfo = {
   model_version: string;
   labels: string[];

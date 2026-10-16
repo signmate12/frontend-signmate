@@ -25,7 +25,9 @@ import {
   Sparkles,
   Upload,
   UploadCloud,
+  Camera,
 } from "lucide-react";
+import { LiveModelTestingModal } from "./live-model-testing-modal";
 import { useLanguage } from "@/components/language-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -131,6 +133,9 @@ export function DatasetResearchWorkspace({
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [stage, setStage] = useState<"list" | "source" | "upload" | "samples" | "train">(initialStage);
+
+  const [isLiveTesterOpen, setIsLiveTesterOpen] = useState(false);
+  const [liveTesterModelVersion, setLiveTesterModelVersion] = useState<string>("");
 
   const [samplesPage, setSamplesPage] = useState<DatasetSamplesPage | null>(null);
   const [samplesLoading, setSamplesLoading] = useState(false);
@@ -2460,6 +2465,23 @@ export function DatasetResearchWorkspace({
                                         Error: {job.error_summary}
                                       </p>
                                     )}
+                                    {job.state === "succeeded" && job.model_version && (
+                                      <div className="pt-1.5 flex items-center justify-end">
+                                        <Button
+                                          size="sm"
+                                          variant="outline"
+                                          onClick={() => {
+                                            setLiveTesterModelVersion(job.model_version || "");
+                                            setIsLiveTesterOpen(true);
+                                          }}
+                                          className="h-7 text-xs rounded-xl border-blue-500/40 text-blue-600 dark:text-blue-400 hover:bg-blue-500/10 font-semibold gap-1.5 cursor-pointer"
+                                        >
+                                          <Camera className="w-3.5 h-3.5" />
+                                          <span>{language === "kh" ? "សាកល្បងម៉ូដែលផ្ទាល់" : "Live Test Model"}</span>
+                                        </Button>
+                                      </div>
+                                    )}
+
                                   </div>
                                 );
                               })}
@@ -2633,6 +2655,21 @@ export function DatasetResearchWorkspace({
           </CardContent>
         </Card>
       )}
+
+      <LiveModelTestingModal
+        isOpen={isLiveTesterOpen}
+        onClose={() => setIsLiveTesterOpen(false)}
+        apiUrl={apiUrl}
+        accessToken={token}
+        initialModelVersion={liveTesterModelVersion}
+        availableModels={trainingJobs
+          .filter((j) => j.model_version && j.state === "succeeded")
+          .map((j) => ({
+            version: j.model_version!,
+            badge: "Trained",
+            accuracy: typeof j.metrics?.test_accuracy === "number" ? j.metrics.test_accuracy : undefined,
+          }))}
+      />
     </section>
   );
 }

@@ -50,7 +50,9 @@ import {
   MessageSquare,
   Send,
   Bell,
+  Camera,
 } from "lucide-react";
+import { LiveModelTestingModal, type ModelOption } from "./live-model-testing-modal";
 import { toast } from "sonner";
 import { useLanguage } from "@/components/language-provider";
 import { Button } from "@/components/ui/button";
@@ -267,6 +269,45 @@ export function AdminPortalSuite({
   const [cadt38Report, setCadt38Report] = useState<Cadt38PromotionReport | null>(null);
   const [isCadt38ModalOpen, setIsCadt38ModalOpen] = useState(false);
   const [isCadt38Loading, setIsCadt38Loading] = useState(false);
+
+  // Live Model Testing Playground State
+  const [isLiveTesterOpen, setIsLiveTesterOpen] = useState(false);
+  const [liveTesterModelVersion, setLiveTesterModelVersion] = useState<string>("");
+
+  const availableTestingModels: ModelOption[] = useMemo(() => {
+    const list: ModelOption[] = [];
+    if (modelInfo?.model_version) {
+      list.push({
+        version: modelInfo.model_version,
+        badge: "Active",
+        accuracy: modelInfo.test_accuracy,
+      });
+    }
+    candidates.forEach((c) => {
+      if (c.model_version && !list.some((m) => m.version === c.model_version)) {
+        list.push({
+          version: c.model_version,
+          badge: "Candidate",
+          accuracy: (c.metrics as Record<string, unknown> | undefined)?.test_accuracy as number | undefined,
+        });
+      }
+    });
+    modelVersions.forEach((v) => {
+      if (v.version && !list.some((m) => m.version === v.version)) {
+        list.push({
+          version: v.version,
+          badge: v.version === modelInfo?.model_version ? "Active" : "Archived",
+          accuracy: v.test_accuracy,
+        });
+      }
+    });
+    return list;
+  }, [modelInfo, candidates, modelVersions]);
+
+  const openLiveTester = (version?: string) => {
+    setLiveTesterModelVersion(version || modelInfo?.model_version || "");
+    setIsLiveTesterOpen(true);
+  };
 
   // ─────────────────────────────────────────────────────────────
   // 4. CONTACT MESSAGES STATE
@@ -1520,6 +1561,15 @@ export function AdminPortalSuite({
                 <UploadCloud className="w-4 h-4 text-emerald-200" />
                 <span>{language === "kh" ? "បង្ហោះម៉ូដែលថ្មី" : "Upload New Model"}</span>
               </Button>
+              <Button
+                size="sm"
+                onClick={() => openLiveTester(modelInfo?.model_version)}
+                className="h-10 px-4 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-bold gap-2 cursor-pointer shadow-lg shadow-indigo-900/30"
+              >
+                <Camera className="w-4 h-4 text-indigo-200" />
+                <span>{language === "kh" ? "សាកល្បងផ្ទាល់ជាមួយកាមេរ៉ា" : "Live Camera Test"}</span>
+              </Button>
+
 
               {previousModel && (
                 <Button
@@ -1690,12 +1740,34 @@ export function AdminPortalSuite({
                           </td>
                           <td className="py-3.5 px-5 text-right">
                             {isActive ? (
-                              <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-bold text-xs">
-                                <Check className="w-3.5 h-3.5" />
-                                <span>Current Active</span>
-                              </span>
+                              <div className="flex items-center justify-end gap-2">
+                                <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-bold text-xs">
+                                  <Check className="w-3.5 h-3.5" />
+                                  <span>Current Active</span>
+                                </span>
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => openLiveTester(mv.version)}
+                                  className="h-7 text-xs rounded-xl border-blue-500/40 text-blue-600 dark:text-blue-400 hover:bg-blue-500/10 font-semibold gap-1.5 cursor-pointer"
+                                >
+                                  <Camera className="w-3.5 h-3.5" />
+                                  <span>{language === "kh" ? "សាកល្បង" : "Test Live"}</span>
+                                </Button>
+                              </div>
                             ) : (
                               <div className="flex items-center justify-end gap-2">
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => openLiveTester(mv.version)}
+                                  className="h-7 text-xs rounded-xl border-blue-500/40 text-blue-600 dark:text-blue-400 hover:bg-blue-500/10 font-semibold gap-1.5 cursor-pointer"
+                                  title={language === "kh" ? "សាកល្បងជាមួយកាមេរ៉ា" : "Live Camera Test"}
+                                >
+                                  <Camera className="w-3.5 h-3.5" />
+                                  <span>{language === "kh" ? "សាកល្បង" : "Test Live"}</span>
+                                </Button>
+
                                 {mv.is_previous ? (
                                   <Button
                                     size="sm"
@@ -2477,6 +2549,16 @@ export function AdminPortalSuite({
 
                           <td className="py-3.5 px-5 text-right">
                             <div className="flex items-center justify-end gap-2">
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => openLiveTester(cand.model_version || cand.id)}
+                                  className="h-7 text-xs rounded-xl border-blue-500/40 text-blue-600 dark:text-blue-400 hover:bg-blue-500/10 font-semibold gap-1.5 cursor-pointer"
+                                >
+                                  <Camera className="w-3.5 h-3.5" />
+                                  <span>{language === "kh" ? "សាកល្បង" : "Test Live"}</span>
+                                </Button>
+
                               {isPending && (
                                 <>
                                   <Button
@@ -4001,7 +4083,18 @@ export function AdminPortalSuite({
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Live Model Testing Playground Modal */}
+      <LiveModelTestingModal
+        isOpen={isLiveTesterOpen}
+        onClose={() => setIsLiveTesterOpen(false)}
+        apiUrl={apiUrl}
+        accessToken={token || undefined}
+        initialModelVersion={liveTesterModelVersion}
+        availableModels={availableTestingModels}
+      />
     </div>
   );
 }
+
 

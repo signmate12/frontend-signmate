@@ -45,6 +45,7 @@ import {
   getAdminContactMessages,
   deleteAdminContactMessage,
   replyToAdminContactMessage,
+  testModelPrediction,
 } from "./api";
 
 
@@ -1379,6 +1380,67 @@ describe("api helpers", () => {
     await expect(
       replyToAdminContactMessage("http://localhost:8000", "msg-1", "Thanks!", "admin-token", fetcher),
     ).rejects.toThrow("Reply email could not be sent");
+  });
+
+  it("testModelPrediction posts landmarks and optional modelVersion returning candidates and latency", async () => {
+    const mockResult = {
+      success: true,
+      text: "hello",
+      khmer_text: "ជំរាបសួរ",
+      category: "greeting",
+      confidence: 0.95,
+      model: "candidate-v3",
+      top_candidates: [
+        { label: "hello", text: "Hello", khmer_text: "ជំរាបសួរ", confidence: 0.95 },
+        { label: "thank_you", text: "Thank You", khmer_text: "អរគុណ", confidence: 0.04 },
+      ],
+      latency_ms: 12.4,
+    };
+
+    const fetcher = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify(mockResult), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      })
+    );
+
+    const landmarks = [[[0.1, 0.2, 0.3]]];
+    const result = await testModelPrediction(
+      "http://localhost:8000",
+      landmarks,
+      "test-token",
+      "candidate-v3",
+      fetcher
+    );
+
+    expect(result).toEqual(mockResult);
+    expect(fetcher).toHaveBeenCalledWith(
+      "http://localhost:8000/api/v1/predictions/test",
+      expect.objectContaining({
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer test-token",
+        },
+        body: JSON.stringify({
+          landmarks,
+          model_version: "candidate-v3",
+        }),
+      })
+    );
+  });
+
+  it("testModelPrediction throws detail message on failure", async () => {
+    const fetcher = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ detail: "Model artifact not found" }), {
+        status: 404,
+        headers: { "content-type": "application/json" },
+      })
+    );
+
+    await expect(
+      testModelPrediction("http://localhost:8000", [[[0.1, 0.2, 0.3]]], undefined, "invalid-ver", fetcher)
+    ).rejects.toThrow("Model artifact not found");
   });
 });
 
