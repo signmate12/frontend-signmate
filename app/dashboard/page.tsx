@@ -126,6 +126,7 @@ import { AdminPortalSuite } from "@/components/admin-portal-suite";
 import { RoleCapabilitiesModal } from "@/components/role-capabilities-modal";
 import { AdminUploadSignModal } from "@/components/admin-upload-sign-modal";
 import { PredictionFeedbackModal } from "@/components/prediction-feedback-modal";
+import { SignPracticeQuizModal } from "@/components/sign-practice-quiz-modal";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -267,6 +268,7 @@ export default function DashboardPage() {
 
   // Prediction Feedback Modal state
   const [feedbackModalOpen, setFeedbackModalOpen] = useState(false);
+  const [isPracticeQuizOpen, setIsPracticeQuizOpen] = useState(false);
   const [feedbackMeta, setFeedbackMeta] = useState<{
     predictedLabel: string;
     khmerLabel?: string;
@@ -2729,6 +2731,24 @@ export default function DashboardPage() {
                             type="button"
                             variant="ghost"
                             size="icon"
+                            onClick={() =>
+                              openFeedbackModal({
+                                predictedLabel: item.english,
+                                khmerLabel: item.khmer,
+                                confidence: item.confidence,
+                                modelVersion: activeModel?.model_version,
+                                inputMode: item.mode,
+                              })
+                            }
+                            className="h-8 w-8 text-slate-400 hover:text-amber-500 hover:bg-amber-500/10 rounded-lg cursor-pointer"
+                            title={language === "kh" ? "រាយការណ៍ ឬកែតម្រូវ" : "Report or correct translation"}
+                          >
+                            <Flag className="w-3.5 h-3.5" />
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
                             onClick={() => void handleDeleteHistoryItem(item.id)}
                             className="h-8 w-8 text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 rounded-lg cursor-pointer"
                             title="Delete entry"
@@ -4321,14 +4341,24 @@ export default function DashboardPage() {
                     : "Explore core Cambodian Sign Language vocabulary with native Khmer text-to-speech audio"}
                 </p>
               </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setActiveNavTab("dashboard")}
-                className="rounded-xl text-xs border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 self-start sm:self-auto cursor-pointer"
-              >
-                ← {language === "kh" ? "ត្រឡប់ទៅទិដ្ឋភាពទូទៅ" : "Back to Overview"}
-              </Button>
+              <div className="flex items-center gap-2 self-start sm:self-auto">
+                <Button
+                  size="sm"
+                  onClick={() => setIsPracticeQuizOpen(true)}
+                  className="rounded-xl text-xs bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold gap-1.5 cursor-pointer shadow-xs"
+                >
+                  <Award className="w-3.5 h-3.5" />
+                  <span>{language === "kh" ? "សាកល្បងចំណេះដឹង (Quiz)" : "Practice Quiz"}</span>
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setActiveNavTab("dashboard")}
+                  className="rounded-xl text-xs border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                >
+                  ← {language === "kh" ? "ត្រឡប់ទៅទិដ្ឋភាពទូទៅ" : "Back to Overview"}
+                </Button>
+              </div>
             </div>
 
             {/* Modal video player for reviewed clips */}
@@ -5407,6 +5437,23 @@ export default function DashboardPage() {
         inputMode={feedbackMeta.inputMode}
         apiUrl={apiUrl}
         token={token || ""}
+      />
+
+      {/* Interactive Sign Practice & Self-Test Mastery Quiz Modal */}
+      <SignPracticeQuizModal
+        isOpen={isPracticeQuizOpen}
+        onClose={() => setIsPracticeQuizOpen(false)}
+        signs={KHMER_ESSENTIAL_SIGNS.map((s, idx) => ({
+          id: `dash-vocab-${idx}`,
+          khmer: s.khmer,
+          english: s.english,
+          categoryEn: s.category,
+          categoryKh: s.categoryKh,
+          difficulty: (s.difficulty as "Beginner" | "Intermediate" | "Essential") || "Beginner",
+          descriptionEn: `${s.english} (${s.phonetic})`,
+          descriptionKh: `${s.khmer} (${s.phonetic})`,
+          handshape: s.category,
+        }))}
       />
 
       {/* Account Suspended / Disabled Blocking Screen */}

@@ -55,6 +55,7 @@ import {
 } from "lucide-react";
 import { LiveModelTestingModal, type ModelOption } from "./live-model-testing-modal";
 import { ModelBenchmarkModal } from "./model-benchmark-modal";
+import { PredictionFeedbackTriageCard } from "./prediction-feedback-triage-card";
 import { toast } from "sonner";
 import { useLanguage } from "@/components/language-provider";
 import { Button } from "@/components/ui/button";
@@ -2741,6 +2742,8 @@ export function AdminPortalSuite({
               </table>
             </div>
           </div>
+
+          <PredictionFeedbackTriageCard apiUrl={apiUrl} token={token || undefined} />
         </div>
       )}
 

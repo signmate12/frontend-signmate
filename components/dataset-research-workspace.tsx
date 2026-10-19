@@ -31,6 +31,7 @@ import {
 } from "lucide-react";
 import { LiveModelTestingModal } from "./live-model-testing-modal";
 import { DatasetAnalyticsDashboard } from "./dataset-analytics-dashboard";
+import { PredictionFeedbackTriageCard } from "./prediction-feedback-triage-card";
 import { useLanguage } from "@/components/language-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -2346,21 +2347,24 @@ export function DatasetResearchWorkspace({
 
                   {/* ── STAGE 6: Dataset Health & Class Balance Analytics ── */}
                   {selectedVersion && stage === "analytics" && (
-                    <DatasetAnalyticsDashboard
-                      versionId={selectedVersion.id}
-                      apiUrl={apiUrl}
-                      token={token}
-                      versionTitle={selectedCollection?.title ? `${selectedCollection.title} (v${selectedVersion.id.slice(0, 8)})` : `Version ${selectedVersion.id.slice(0, 8)}`}
-                      onBack={() => setStage("samples")}
-                      onProceedToTrain={
-                        selectedVersion.state === "immutable" || selectedVersion.review_status === "approved"
-                          ? () => {
-                              setStage("train");
-                              void loadTrainingJobs();
-                            }
-                          : undefined
-                      }
-                    />
+                    <div className="space-y-4">
+                      <DatasetAnalyticsDashboard
+                        versionId={selectedVersion.id}
+                        apiUrl={apiUrl}
+                        token={token}
+                        versionTitle={selectedCollection?.title ? `${selectedCollection.title} (v${selectedVersion.id.slice(0, 8)})` : `Version ${selectedVersion.id.slice(0, 8)}`}
+                        onBack={() => setStage("samples")}
+                        onProceedToTrain={
+                          selectedVersion.state === "immutable" || selectedVersion.review_status === "approved"
+                            ? () => {
+                                setStage("train");
+                                void loadTrainingJobs();
+                              }
+                            : undefined
+                        }
+                      />
+                      <PredictionFeedbackTriageCard apiUrl={apiUrl} token={token} />
+                    </div>
                   )}
 
                   {/* ── STAGE 7: Researcher Self-Service Training ── */}
