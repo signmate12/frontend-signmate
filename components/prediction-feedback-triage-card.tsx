@@ -13,6 +13,8 @@ import {
   Image as ImageIcon,
   Video,
   Loader2,
+  Check,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useLanguage } from "@/components/language-provider";
@@ -21,6 +23,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import {
   getAdminPredictionFeedback,
+  updateAdminPredictionFeedbackStatus,
   type PredictionFeedbackSummary,
 } from "@/lib/api";
 
@@ -41,6 +44,7 @@ export function PredictionFeedbackTriageCard({
     top_misclassifications: [],
   });
   const [isLoading, setIsLoading] = useState(false);
+  const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [modeFilter, setModeFilter] = useState<"all" | "camera" | "image" | "video">("all");
 
@@ -62,6 +66,36 @@ export function PredictionFeedbackTriageCard({
     void loadFeedback();
   }, [loadFeedback]);
 
+  const handleStatusUpdate = async (
+    feedbackId: string,
+    newStatus: "resolved" | "dismissed" | "pending",
+  ) => {
+    if (!token) return;
+    setUpdatingId(feedbackId);
+    try {
+      await updateAdminPredictionFeedbackStatus(apiUrl, token, feedbackId, newStatus);
+      setSummary((prev) => ({
+        ...prev,
+        items: prev.items.map((item) =>
+          item.id === feedbackId ? { ...item, status: newStatus } : item,
+        ),
+      }));
+      toast.success(
+        newStatus === "resolved"
+          ? language === "kh"
+            ? "បានកត់ត្រាថាបានដោះស្រាយ និងដាក់ចូលការបណ្តុះបណ្តាលឡើងវិញ"
+            : "Marked as resolved for active-learning retraining"
+          : language === "kh"
+          ? "បានច្រានចោលរបាយការណ៍"
+          : "Feedback report dismissed",
+      );
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to update feedback status");
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
   const filteredItems = useMemo(() => {
     if (modeFilter === "all") return summary.items;
     return summary.items.filter(
@@ -79,6 +113,7 @@ export function PredictionFeedbackTriageCard({
       "suggested_label",
       "confidence_pct",
       "rating",
+      "status",
       "model_version",
       "reason",
     ];
@@ -90,6 +125,7 @@ export function PredictionFeedbackTriageCard({
       `"${(item.suggested_label || "").replace(/"/g, '""')}"`,
       item.confidence != null ? Math.round(item.confidence * 100) : "",
       item.rating ?? "",
+      `"${(item.status || "pending").replace(/"/g, '""')}"`,
       `"${(item.model_version || "").replace(/"/g, '""')}"`,
       `"${(item.reason || "").replace(/"/g, '""')}"`,
     ]);
@@ -309,13 +345,17 @@ export function PredictionFeedbackTriageCard({
                     {language === "kh" ? "ពិន្ទុ" : "Rating"}
                   </th>
                   <th className="py-2.5 px-3 font-semibold">
-                    {language === "kh" ? "មូលហេតុ / ចំណាំ" : "Notes"}
+                    {language === "kh" ? "ស្ថានភាព" : "Status"}
+                  </th>
+                  <th className="py-2.5 px-3 font-semibold text-right">
+                    {language === "kh" ? "សកម្មភាព" : "Triage Action"}
                   </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/70">
                 {filteredItems.slice(0, 12).map((item) => {
                   const mode = (item.input_mode || "camera").toLowerCase();
+                  const statusVal = item.status || "pending";
                   return (
                     <tr
                       key={item.id}
@@ -346,6 +386,11 @@ export function PredictionFeedbackTriageCard({
                             {item.suggested_label}
                           </span>
                         </div>
+                        {item.reason && (
+                          <p className="text-[11px] text-slate-400 truncate max-w-xs mt-0.5">
+                            {item.reason}
+                          </p>
+                        )}
                       </td>
                       <td className="py-2.5 px-3 font-mono text-[11px] text-slate-600 dark:text-slate-300">
                         {item.confidence != null
@@ -362,8 +407,45 @@ export function PredictionFeedbackTriageCard({
                           "—"
                         )}
                       </td>
-                      <td className="py-2.5 px-3 text-slate-500 dark:text-slate-400 max-w-xs truncate">
-                        {item.reason || "—"}
+                      <td className="py-2.5 px-3">
+                        <Badge
+                          variant="outline"
+                          className={`text-[10px] capitalize ${
+                            statusVal === "resolved"
+                              ? "border-emerald-500/30 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10"
+                              : statusVal === "dismissed"
+                              ? "border-slate-400/30 text-slate-500 bg-slate-500/10"
+                              : "border-amber-500/30 text-amber-600 dark:text-amber-400 bg-amber-500/10"
+                          }`}
+                        >
+                          {statusVal}
+                        </Badge>
+                      </td>
+                      <td className="py-2.5 px-3 text-right">
+                        <div className="inline-flex items-center gap-1">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            disabled={updatingId === item.id || statusVal === "resolved"}
+                            onClick={() => void handleStatusUpdate(item.id, "resolved")}
+                            className="h-7 px-2 text-[11px] rounded-lg border-emerald-500/30 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 cursor-pointer gap-1"
+                          >
+                            <Check className="w-3 h-3" />
+                            <span>{language === "kh" ? "ដោះស្រាយ" : "Resolve"}</span>
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            disabled={updatingId === item.id || statusVal === "dismissed"}
+                            onClick={() => void handleStatusUpdate(item.id, "dismissed")}
+                            className="h-7 px-2 text-[11px] rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 cursor-pointer"
+                            title={language === "kh" ? "ច្រានចោល" : "Dismiss"}
+                          >
+                            <X className="w-3 h-3" />
+                          </Button>
+                        </div>
                       </td>
                     </tr>
                   );

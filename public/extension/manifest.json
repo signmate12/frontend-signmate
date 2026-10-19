@@ -1,0 +1,35 @@
+{
+  "manifest_version": 3,
+  "name": "SignMate Live Video Call Translator (KSL)",
+  "version": "1.2.0",
+  "description": "Real-time Cambodian Sign Language (KSL) to Khmer & English live captions overlay for Google Meet, Zoom, Microsoft Teams, and WebRTC video calls.",
+  "permissions": [
+    "storage",
+    "activeTab"
+  ],
+  "host_permissions": [
+    "https://meet.google.com/*",
+    "https://*.zoom.us/*",
+    "https://teams.microsoft.com/*",
+    "https://teams.live.com/*",
+    "http://localhost:8000/*",
+    "http://localhost:3000/*"
+  ],
+  "action": {
+    "default_title": "SignMate Video Call Captions",
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://meet.google.com/*",
+        "https://*.zoom.us/*",
+        "https://teams.microsoft.com/*",
+        "https://teams.live.com/*",
+        "http://localhost:3000/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

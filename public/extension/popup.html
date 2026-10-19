@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>SignMate Call Translator</title>
+  <style>
+    body {
+      width: 310px;
+      margin: 0;
+      padding: 16px;
+      background: #080c18;
+      color: #f8fafc;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid #1e293b;
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+    }
+    .title {
+      font-size: 14px;
+      font-weight: 800;
+      color: #34d399;
+    }
+    .badge {
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: rgba(16, 185, 129, 0.15);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.3);
+    }
+    label {
+      display: block;
+      font-size: 11px;
+      color: #94a3b8;
+      margin-bottom: 4px;
+      font-weight: 600;
+    }
+    input {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 7px 10px;
+      border-radius: 8px;
+      border: 1px solid #1e293b;
+      background: #0f172a;
+      color: #ffffff;
+      font-size: 12px;
+      margin-bottom: 10px;
+    }
+    button {
+      width: 100%;
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: none;
+      background: #10b981;
+      color: #022c22;
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .platforms {
+      margin-top: 12px;
+      font-size: 11px;
+      color: #64748b;
+      line-height: 1.4;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <span class="title">SignMate Call Companion</span>
+    <span class="badge">MV3 v1.2</span>
+  </div>
+  <label for="api-url">SignMate API Gateway URL</label>
+  <input id="api-url" type="text" value="http://localhost:8000" />
+  <label for="api-token">Access Token (Optional)</label>
+  <input id="api-token" type="password" placeholder="Paste Bearer token..." />
+  <button id="save-btn">Save &amp; Sync to Active Call</button>
+  <div id="status-msg" style="font-size:11px;color:#34d399;margin-top:8px;display:none;">
+    Settings saved!
+  </div>
+  <div class="platforms">
+    Supported: Google Meet, Zoom Web, Microsoft Teams, and WebRTC calls.
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>

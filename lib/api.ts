@@ -1926,6 +1926,7 @@ export type PredictionFeedbackResult = {
   reason?: string | null;
   rating?: number | null;
   input_mode?: string | null;
+  status?: "pending" | "resolved" | "dismissed";
   created_at: string;
 };
 
@@ -2166,4 +2167,37 @@ export async function getAdminPredictionFeedback(
     }
   );
 }
+
+export async function updateAdminPredictionFeedbackStatus(
+  baseUrl: string,
+  token: string,
+  feedbackId: string,
+  status: "pending" | "resolved" | "dismissed",
+  fetcher: Fetcher = fetch,
+): Promise<{ id: string; status: string }> {
+  const response = await fetcher(
+    `${baseUrl.replace(/\/$/, "")}/api/v1/admin/predictions/feedback/${encodeURIComponent(feedbackId)}`,
+    {
+      method: "PATCH",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ status }),
+    },
+  );
+
+  const payload = (await response.json().catch(() => ({}))) as {
+    data?: { id: string; status: string };
+    detail?: string;
+    message?: string;
+  };
+
+  if (!response.ok) {
+    throw new Error(payload.message || payload.detail || "Failed to update feedback status");
+  }
+
+  return payload.data ?? { id: feedbackId, status };
+}
+
 
