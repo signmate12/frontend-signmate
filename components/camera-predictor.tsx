@@ -7,7 +7,11 @@ import { toast } from "sonner";
 
 import { getRecognitionRules, predictLandmarks, type Prediction } from "@/lib/api";
 import { buildPredictionSequence, type DetectedHand } from "@/lib/camera";
-import { PredictionEventGate, type RecognitionRules } from "@/lib/recognition";
+import {
+  PredictionEventGate,
+  TemporalPredictionSmoother,
+  type RecognitionRules,
+} from "@/lib/recognition";
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/components/language-provider";
 
@@ -46,6 +50,14 @@ export function CameraPredictor({
   const lastTimestampRef = useRef<number>(0);
   const lastHandSeenMsRef = useRef<number>(0);
   const handPresenceEmittedRef = useRef<boolean>(false);
+  const smootherRef = useRef<TemporalPredictionSmoother>(
+    new TemporalPredictionSmoother({
+      windowSize: 3,
+      minMajorityCount: 1,
+      emaAlpha: 0.65,
+      minCalibratedConfidence: 0.5,
+    })
+  );
 
   const onPredictionRef = useRef(onPrediction);
   onPredictionRef.current = onPrediction;
@@ -60,6 +72,7 @@ export function CameraPredictor({
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [handsCount, setHandsCount] = useState<number>(0);
+  const [stabilityRatio, setStabilityRatio] = useState<number | null>(null);
 
   const { t, language } = useLanguage();
 
@@ -76,6 +89,7 @@ export function CameraPredictor({
     landmarkerRef.current?.close();
     landmarkerRef.current = null;
     eventGate.reset();
+    smootherRef.current.reset();
     rulesRef.current = null;
     lastVideoTimeRef.current = -1;
     lastTimestampRef.current = 0;
@@ -83,6 +97,7 @@ export function CameraPredictor({
     handPresenceEmittedRef.current = false;
     onHandPresenceRef.current?.(false);
     setHandsCount(0);
+    setStabilityRatio(null);
     setRunning(false);
     onStatusRef.current(language === "kh" ? "កាមេរ៉ាត្រូវបានបញ្ឈប់។" : "Camera stopped.");
   }
@@ -97,6 +112,7 @@ export function CameraPredictor({
       rulesRef.current = rules;
       eventGate.updateRules(rules);
       eventGate.reset();
+      smootherRef.current.reset();
 
       // 1. Check browser mediaDevices support
       if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
@@ -282,11 +298,13 @@ export function CameraPredictor({
           lastRequestRef.current = now;
           predictLandmarks(apiUrl, buildPredictionSequence(hands), fetch, accessToken)
             .then((res) => {
-              onPredictionRef.current(res);
+              const smoothed = smootherRef.current.push(res, Date.now());
+              setStabilityRatio(smoothed.stabilityRatio);
+              onPredictionRef.current(smoothed.prediction);
               onStatusRef.current(
                 language === "kh"
-                  ? `បានរកឃើញ: ${res.khmer_text || res.text} (${Math.round(res.confidence * 100)}%)`
-                  : `Detected: ${res.text} (${Math.round(res.confidence * 100)}%)`
+                  ? `បានរកឃើញ: ${smoothed.prediction.khmer_text || smoothed.prediction.text} (${Math.round(smoothed.prediction.confidence * 100)}%)`
+                  : `Detected: ${smoothed.prediction.text} (${Math.round(smoothed.prediction.confidence * 100)}%)`
               );
             })
             .catch((error) => {
@@ -418,11 +436,22 @@ export function CameraPredictor({
           </div>
         )}
 
-        {/* Live hand presence indicator */}
+        {/* Live hand presence & temporal smoother indicator */}
         {running && handsCount > 0 && (
-          <div className="absolute top-4 right-4 flex items-center gap-1.5 rounded-full bg-emerald-950/80 border border-emerald-500/40 px-3 py-1 text-xs font-semibold text-emerald-400 backdrop-blur-md shadow-lg">
-            <span className="h-2 w-2 rounded-full bg-emerald-400 animate-ping" />
-            <span>{language === "kh" ? `ចាប់បានដៃ (${handsCount})` : `Hand Detected (${handsCount})`}</span>
+          <div className="absolute top-4 right-4 flex flex-col items-end gap-1.5">
+            <div className="flex items-center gap-1.5 rounded-full bg-emerald-950/80 border border-emerald-500/40 px-3 py-1 text-xs font-semibold text-emerald-400 backdrop-blur-md shadow-lg">
+              <span className="h-2 w-2 rounded-full bg-emerald-400 animate-ping" />
+              <span>{language === "kh" ? `ចាប់បានដៃ (${handsCount})` : `Hand Detected (${handsCount})`}</span>
+            </div>
+            {stabilityRatio !== null && stabilityRatio > 0 && (
+              <div className="flex items-center gap-1.5 rounded-full bg-slate-950/80 border border-cyan-500/30 px-2.5 py-0.5 text-[10px] font-mono text-cyan-300 backdrop-blur-md">
+                <span>
+                  {language === "kh"
+                    ? `ស្ថិរភាព EMA: ${Math.round(stabilityRatio * 100)}%`
+                    : `EMA Stabilized · ${Math.round(stabilityRatio * 100)}%`}
+                </span>
+              </div>
+            )}
           </div>
         )}
       </div>

@@ -1537,6 +1537,33 @@ describe("api helpers", () => {
       }),
     );
   });
+
+  it("getAdminPredictionFeedback fetches user feedback triage summary", async () => {
+    const { getAdminPredictionFeedback } = await import("./api");
+    const mockSummary = {
+      items: [],
+      total_reports: 3,
+      average_rating: 3.5,
+      top_misclassifications: [{ predicted_label: "pen", suggested_label: "blue_pen", count: 2 }],
+    };
+
+    const fetcher = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ success: true, data: mockSummary }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+
+    const res = await getAdminPredictionFeedback("http://localhost:8000", "admin-token", 25, fetcher);
+    expect(res).toEqual(mockSummary);
+    expect(fetcher).toHaveBeenCalledWith(
+      "http://localhost:8000/api/v1/admin/predictions/feedback?limit=25",
+      expect.objectContaining({
+        method: "GET",
+        headers: { Authorization: "Bearer admin-token" },
+      }),
+    );
+  });
 });
 
 

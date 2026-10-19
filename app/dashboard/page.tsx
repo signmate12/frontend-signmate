@@ -2643,14 +2643,41 @@ export default function DashboardPage() {
                 <div className="flex items-center gap-2">
                   <span className="text-[11px] text-slate-500 dark:text-slate-400">{history.length} {language === "kh" ? "កំណត់ត្រា" : "records"}</span>
                   {history.length > 0 && (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => setHistory([])}
-                      className="h-6 text-[10px] text-slate-400 hover:text-rose-400 cursor-pointer"
-                    >
-                      {language === "kh" ? "សម្អាត" : "Clear"}
-                    </Button>
+                    <>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          const headers = ["time", "khmer", "english", "confidence_pct"];
+                          const rows = history.map((h) => [
+                            `"${(h.time || "").replace(/"/g, '""')}"`,
+                            `"${(h.khmer || "").replace(/"/g, '""')}"`,
+                            `"${(h.english || "").replace(/"/g, '""')}"`,
+                            Math.round((h.confidence || 0) * 100),
+                          ]);
+                          const csv = "\uFEFF" + [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
+                          const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+                          const url = URL.createObjectURL(blob);
+                          const a = document.createElement("a");
+                          a.href = url;
+                          a.download = `signmate-translation-transcript.csv`;
+                          a.click();
+                          URL.revokeObjectURL(url);
+                          toast.success(language === "kh" ? "បានទាញយកប្រវត្តិបកប្រែ CSV" : "Translation transcript CSV exported");
+                        }}
+                        className="h-6 px-2 text-[10px] rounded-lg border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 cursor-pointer"
+                      >
+                        {language === "kh" ? "ទាញយក CSV" : "Export CSV"}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => setHistory([])}
+                        className="h-6 text-[10px] text-slate-400 hover:text-rose-400 cursor-pointer"
+                      >
+                        {language === "kh" ? "សម្អាត" : "Clear"}
+                      </Button>
+                    </>
                   )}
                 </div>
               </div>

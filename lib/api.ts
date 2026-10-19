@@ -2118,3 +2118,52 @@ export async function sendTestNotification(
   return payload;
 }
 
+export type MisclassificationPair = {
+  predicted_label: string;
+  suggested_label: string;
+  count: number;
+};
+
+export type PredictionFeedbackSummary = {
+  items: PredictionFeedbackResult[];
+  total_reports: number;
+  average_rating: number | null;
+  top_misclassifications: MisclassificationPair[];
+};
+
+export async function getAdminPredictionFeedback(
+  baseUrl: string,
+  token: string,
+  limit = 50,
+  fetcher: Fetcher = fetch,
+): Promise<PredictionFeedbackSummary> {
+  const response = await fetcher(
+    `${baseUrl.replace(/\/$/, "")}/api/v1/admin/predictions/feedback?limit=${encodeURIComponent(String(limit))}`,
+    {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    },
+  );
+
+  const payload = (await response.json().catch(() => ({}))) as {
+    data?: PredictionFeedbackSummary;
+    detail?: string;
+    message?: string;
+  };
+
+  if (!response.ok) {
+    throw new Error(payload.message || payload.detail || "Failed to fetch prediction feedback triage");
+  }
+
+  return (
+    payload.data ?? {
+      items: [],
+      total_reports: 0,
+      average_rating: null,
+      top_misclassifications: [],
+    }
+  );
+}
+

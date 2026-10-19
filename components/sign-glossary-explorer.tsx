@@ -12,6 +12,7 @@ import {
   Check,
   Copy,
   ExternalLink,
+  Award,
 } from "lucide-react";
 import { toast } from "sonner";
 import { speakTranslation, playAudioChime } from "@/lib/speech";
@@ -19,6 +20,7 @@ import { useLanguage } from "@/components/language-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SignPracticeQuizModal } from "@/components/sign-practice-quiz-modal";
 
 interface SignItem {
   id: string;
@@ -172,6 +174,7 @@ export function SignGlossaryExplorer() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [isQuizOpen, setIsQuizOpen] = useState(false);
 
   const categories = useMemo(() => {
     const cats = new Set<string>();
@@ -241,6 +244,21 @@ export function SignGlossaryExplorer() {
             ? "រៀនសូត្រពីកាយវិការមូលដ្ឋាន ស្ដាប់សំឡេងអានទ្វេភាសា និងសាកល្បងហាត់អនុវត្តដោយផ្ទាល់។"
             : "Browse verified foundational signs, hear dual-language pronunciation, and discover proper hand shapes before testing live in the AI studio."}
         </p>
+
+        <div className="pt-2">
+          <Button
+            type="button"
+            onClick={() => setIsQuizOpen(true)}
+            className="rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs sm:text-sm font-bold gap-2 px-5 h-10 shadow-md shadow-emerald-900/20 cursor-pointer"
+          >
+            <Award className="w-4 h-4" />
+            <span>
+              {language === "kh"
+                ? "ប្រឡងសាកល្បងចំណេះដឹងកាយវិការ (Interactive Quiz)"
+                : "Start Interactive Sign Mastery Quiz"}
+            </span>
+          </Button>
+        </div>
       </div>
 
       {/* Search & Filter Controls */}
@@ -406,6 +424,12 @@ export function SignGlossaryExplorer() {
           </Link>
         </Button>
       </div>
+
+      <SignPracticeQuizModal
+        isOpen={isQuizOpen}
+        onClose={() => setIsQuizOpen(false)}
+        signs={GLOSSARY_SIGNS}
+      />
     </section>
   );
 }

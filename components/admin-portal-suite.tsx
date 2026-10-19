@@ -51,6 +51,7 @@ import {
   Send,
   Bell,
   Camera,
+  Download,
 } from "lucide-react";
 import { LiveModelTestingModal, type ModelOption } from "./live-model-testing-modal";
 import { ModelBenchmarkModal } from "./model-benchmark-modal";
@@ -1908,6 +1909,41 @@ export function AdminPortalSuite({
                   <RefreshCw className={`w-3.5 h-3.5 ${modelReleasesLoading ? "animate-spin" : ""}`} />
                   <span>{language === "kh" ? "ផ្ទុកឡើងវិញ" : "Refresh"}</span>
                 </Button>
+
+                {modelReleases.length > 0 && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      const headers = ["id", "model_version", "state", "source", "num_classes", "test_accuracy", "events_count", "created_at", "retirement_reason"];
+                      const rows = modelReleases.map((r) => [
+                        r.id,
+                        r.model_version,
+                        r.state,
+                        r.source,
+                        r.num_classes ?? "",
+                        r.test_accuracy ?? "",
+                        r.events_count,
+                        r.created_at,
+                        `"${(r.retirement_reason || "").replace(/"/g, '""')}"`,
+                      ]);
+                      const csv = "\uFEFF" + [headers.join(","), ...rows.map((row) => row.join(","))].join("\n");
+                      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+                      const url = URL.createObjectURL(blob);
+                      const a = document.createElement("a");
+                      a.href = url;
+                      a.download = "signmate-model-release-audit.csv";
+                      a.click();
+                      URL.revokeObjectURL(url);
+                      toast.success(language === "kh" ? "បានទាញយករបាយការណ៍ប្រវត្តិកំណែ CSV" : "Model release audit CSV exported");
+                    }}
+                    className="h-8 px-2.5 rounded-xl text-xs gap-1.5 cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>{language === "kh" ? "ទាញយក CSV" : "Export CSV"}</span>
+                  </Button>
+                )}
+
               </div>
             </div>
 
