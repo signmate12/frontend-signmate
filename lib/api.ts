@@ -1601,6 +1601,17 @@ export type CandidateBenchmarkData = {
   recommendation: "PROMOTE_RECOMMENDED" | "REVIEW_CAUTION" | "REJECT_RECOMMENDED";
   quality_gates: CandidateQualityGateCheck[];
   class_matrix: CandidateBenchmarkClass[];
+  confusable_pairs?: {
+    label_a: string;
+    label_b: string;
+    english_a: string;
+    english_b: string;
+    khmer_a: string;
+    khmer_b: string;
+    similarity: number;
+    risk_level: "high" | "moderate" | "low";
+    mitigation_tip: string;
+  }[];
 };
 
 export async function getCandidateBenchmark(

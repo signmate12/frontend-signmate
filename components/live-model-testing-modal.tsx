@@ -24,6 +24,7 @@ import { toast } from "sonner";
 
 import { testModelPrediction, type ModelTestResult, type ModelTestCandidate } from "@/lib/api";
 import { buildPredictionSequence, type DetectedHand } from "@/lib/camera";
+import { TemporalPredictionSmoother } from "@/lib/recognition";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -108,6 +109,9 @@ export function LiveModelTestingModal({
 
   const frameCountRef = useRef<number>(0);
   const lastFpsCheckRef = useRef<number>(performance.now());
+  const smootherRef = useRef<TemporalPredictionSmoother>(
+    new TemporalPredictionSmoother({ windowSize: 3, minMajorityCount: 2, emaAlpha: 0.6, minCalibratedConfidence: 0.5 })
+  );
 
   // Update selected version if initialModelVersion changes
   useEffect(() => {
@@ -135,6 +139,7 @@ export function LiveModelTestingModal({
     landmarkerRef.current = null;
     lastVideoTimeRef.current = -1;
     lastTimestampRef.current = 0;
+    smootherRef.current.reset();
     setHandsCount(0);
     setRunning(false);
     setLoading(false);
@@ -249,19 +254,35 @@ export function LiveModelTestingModal({
             .then((res) => {
               const latency = Math.round(performance.now() - reqStart);
               setRttMs(latency);
-              setCurrentResult(res);
 
-              if (res.confidence >= 0.45 && res.text !== "waiting") {
+              const smoothed = smootherRef.current.push(
+                {
+                  text: res.text,
+                  khmer_text: res.khmer_text,
+                  confidence: res.confidence,
+                  model: res.model,
+                },
+                Date.now()
+              );
+
+              setCurrentResult({
+                ...res,
+                text: smoothed.prediction.text,
+                khmer_text: smoothed.prediction.khmer_text || res.khmer_text,
+                confidence: smoothed.prediction.confidence,
+              });
+
+              if (smoothed.isStable && smoothed.prediction.confidence >= 0.45 && smoothed.prediction.text !== "waiting") {
                 setHistory((prev) => {
                   const last = prev[0];
-                  if (last && last.text === res.text && Date.now() - new Date(last.timestamp).getTime() < 3000) {
+                  if (last && last.text === smoothed.prediction.text && Date.now() - new Date(last.timestamp).getTime() < 3000) {
                     return prev;
                   }
                   const newEntry: HistoryEntry = {
                     id: `${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
-                    text: res.text,
-                    khmer_text: res.khmer_text,
-                    confidence: res.confidence,
+                    text: smoothed.prediction.text,
+                    khmer_text: smoothed.prediction.khmer_text || res.khmer_text,
+                    confidence: smoothed.prediction.confidence,
                     timestamp: new Date().toLocaleTimeString(),
                     model: res.model,
                   };

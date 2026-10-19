@@ -12,6 +12,7 @@ import {
   CheckCircle2,
   Cpu,
   Database,
+  Download,
   Flame,
   Layers,
   Loader2,
@@ -141,6 +142,58 @@ export function DatasetAnalyticsDashboard({
     );
   }
 
+  const handleExportCsv = () => {
+    if (!analytics) return;
+    const headers = [
+      "label",
+      "english_name",
+      "khmer_name",
+      "category",
+      "total_count",
+      "train_count",
+      "val_count",
+      "test_count",
+      "unique_signers",
+      "balance_status",
+      "deficit_to_recommended",
+    ];
+    const rows = analytics.class_distribution.map((c) => [
+      c.label,
+      `"${(c.english_name || "").replace(/"/g, '""')}"`,
+      `"${(c.khmer_name || "").replace(/"/g, '""')}"`,
+      c.category,
+      c.total_count,
+      c.train_count,
+      c.validation_count,
+      c.test_count,
+      c.distinct_signers,
+      c.balance_status,
+      c.suggested_acquisition,
+    ]);
+    const csvContent = "\uFEFF" + [headers.join(","), ...rows.map((r) => r.join(","))].join("\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `signmate-dataset-audit-${versionId.slice(0, 8)}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+    toast.success(language === "kh" ? "បានទាញយករបាយការណ៍ CSV ជោគជ័យ" : "Dataset CSV audit report exported");
+  };
+
+  const handleExportJson = () => {
+    if (!analytics) return;
+    const jsonContent = JSON.stringify(analytics, null, 2);
+    const blob = new Blob([jsonContent], { type: "application/json;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `signmate-dataset-audit-${versionId.slice(0, 8)}.json`;
+    link.click();
+    URL.revokeObjectURL(url);
+    toast.success(language === "kh" ? "បានទាញយករបាយការណ៍ JSON ជោគជ័យ" : "Dataset JSON audit report exported");
+  };
+
   const scoreColor =
     analytics.overall_health_score >= 80
       ? "text-emerald-500 border-emerald-500/40 bg-emerald-500/10"
@@ -179,7 +232,27 @@ export function DatasetAnalyticsDashboard({
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleExportCsv}
+            className="h-8 rounded-xl text-xs gap-1.5 cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>{language === "kh" ? "ទាញយក CSV" : "Export CSV"}</span>
+          </Button>
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleExportJson}
+            className="h-8 rounded-xl text-xs gap-1.5 cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>{language === "kh" ? "ទាញយក JSON" : "Export JSON"}</span>
+          </Button>
+
           <Button
             variant="ghost"
             size="sm"

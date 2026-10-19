@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { PredictionEventGate, type RecognitionRules } from "./recognition";
+import {
+  PredictionEventGate,
+  TemporalPredictionSmoother,
+  type RecognitionRules,
+} from "./recognition";
 
 const rules: RecognitionRules = {
   duplicate_policy: "gesture_transition",
@@ -87,5 +91,71 @@ describe("PredictionEventGate", () => {
     expect(gate.accept(prediction("hello"), 0)).toBe(true);
     gate.reset();
     expect(gate.accept(prediction("hello"), 1)).toBe(true);
+  });
+
+  it("requires consecutive frames when smoothing_window > 1 to suppress single-frame jitter", () => {
+    const smoothedGate = new PredictionEventGate({
+      ...rules,
+      smoothing_window: 2,
+    });
+
+    // First frame of "hello" is buffered, second frame confirms and emits
+    expect(smoothedGate.accept(prediction("hello"), 0)).toBe(false);
+    expect(smoothedGate.accept(prediction("hello"), 400)).toBe(true);
+
+    // Single-frame spike of "pen" followed by "hello" does not emit "pen"
+    expect(smoothedGate.accept(prediction("pen"), 800)).toBe(false);
+    expect(smoothedGate.accept(prediction("hello"), 1200)).toBe(false);
+
+    // Two consecutive frames of "thanks" emits "thanks"
+    expect(smoothedGate.accept(prediction("thanks"), 1600)).toBe(false);
+    expect(smoothedGate.accept(prediction("thanks"), 2000)).toBe(true);
+  });
+});
+
+describe("TemporalPredictionSmoother", () => {
+  it("stabilizes majority label across a sliding window and suppresses single-frame jitter", () => {
+    const smoother = new TemporalPredictionSmoother({
+      windowSize: 3,
+      minMajorityCount: 2,
+      emaAlpha: 0.6,
+      minCalibratedConfidence: 0.55,
+    });
+
+    // Frame 1: "hello" (1/1 in window, count < 2 -> not yet stable)
+    const r1 = smoother.push(prediction("hello", 0.8), 100);
+    expect(r1.isStable).toBe(false);
+    expect(r1.dominantLabel).toBe("hello");
+
+    // Frame 2: "hello" (2/2 in window, count >= 2 -> stable!)
+    const r2 = smoother.push(prediction("hello", 0.9), 500);
+    expect(r2.isStable).toBe(true);
+    expect(r2.prediction.text).toBe("hello");
+    expect(r2.smoothedConfidence).toBeCloseTo(0.86, 2);
+
+    // Frame 3: single-frame transition spike "blue_pen" (window has 2 "hello", 1 "blue_pen")
+    const r3 = smoother.push(prediction("blue_pen", 0.75), 900);
+    expect(r3.dominantLabel).toBe("hello");
+    expect(r3.jitterSuppressed).toBe(true);
+    expect(r3.prediction.text).toBe("hello");
+  });
+
+  it("calibrates confidence using exponential moving average and resets cleanly", () => {
+    const smoother = new TemporalPredictionSmoother({
+      windowSize: 3,
+      minMajorityCount: 1,
+      emaAlpha: 0.5,
+      minCalibratedConfidence: 0.5,
+    });
+
+    const first = smoother.push(prediction("pen", 0.8), 0);
+    expect(first.smoothedConfidence).toBe(0.8);
+
+    const second = smoother.push(prediction("pen", 0.6), 400);
+    expect(second.smoothedConfidence).toBe(0.7);
+
+    smoother.reset();
+    const afterReset = smoother.push(prediction("pen", 0.9), 800);
+    expect(afterReset.smoothedConfidence).toBe(0.9);
   });
 });
