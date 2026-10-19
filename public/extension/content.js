@@ -73,6 +73,16 @@
   canvas.height = 240;
   const ctx = canvas.getContext("2d");
 
+  function updatePredictionUI(pred) {
+    if (pred && (pred.text || pred.label)) {
+      const labelEn = pred.text || pred.label;
+      const labelKh = pred.khmer_text || pred.khmer_label || labelEn;
+      const conf = Math.round((pred.confidence || 0) * 100);
+      mainTextEl.textContent = `${labelKh} (${labelEn})`;
+      subTextEl.textContent = `EMA Stabilized · ${conf}% confidence · Live Call Feed`;
+    }
+  }
+
   async function captureAndPredictFrame() {
     if (!isCapturing || !ctx) return;
     const videos = Array.from(document.querySelectorAll("video")).filter(
@@ -85,7 +95,28 @@
 
     const targetVideo = videos[0];
     ctx.drawImage(targetVideo, 0, 0, canvas.width, canvas.height);
+    const dataUrl = canvas.toDataURL("image/jpeg", 0.8);
 
+    // Try background worker message first (bypasses mixed-content and page CORS)
+    if (typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.sendMessage) {
+      try {
+        chrome.runtime.sendMessage(
+          { action: "PREDICT_FRAME", dataUrl, apiUrl, token },
+          (response) => {
+            if (response && response.success && response.data) {
+              const payload = response.data;
+              const pred = payload?.data || payload?.prediction;
+              updatePredictionUI(pred);
+            }
+          }
+        );
+        return;
+      } catch (_e) {
+        // Fallback to direct fetch below
+      }
+    }
+
+    // Direct fetch fallback
     canvas.toBlob(
       async (blob) => {
         if (!blob) return;
@@ -102,12 +133,8 @@
           });
           if (!response.ok) return;
           const payload = await response.json();
-          const pred = payload?.data?.prediction || payload?.prediction;
-          if (pred && pred.label) {
-            const conf = Math.round((pred.confidence || 0) * 100);
-            mainTextEl.textContent = `${pred.khmer_label || pred.label} (${pred.label})`;
-            subTextEl.textContent = `EMA Stabilized · ${conf}% confidence · Live Call Feed`;
-          }
+          const pred = payload?.data || payload?.prediction;
+          updatePredictionUI(pred);
         } catch (_err) {
           // Ignore transient network errors during live stream
         }

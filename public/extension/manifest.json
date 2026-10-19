@@ -13,8 +13,12 @@
     "https://teams.microsoft.com/*",
     "https://teams.live.com/*",
     "http://localhost:8000/*",
+    "http://localhost:8003/*",
     "http://localhost:3000/*"
   ],
+  "background": {
+    "service_worker": "background.js"
+  },
   "action": {
     "default_title": "SignMate Video Call Captions",
     "default_popup": "popup.html"
