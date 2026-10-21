@@ -35,7 +35,7 @@ import { PredictionFeedbackTriageCard } from "./prediction-feedback-triage-card"
 import { useLanguage } from "@/components/language-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { datasetCopy } from "@/lib/dataset-copy";
 import {
@@ -46,17 +46,13 @@ import {
 import {
   CADT20_LABELS,
   type CADT20Label,
-  addVersionSource,
   claimPeerReview,
-  completeImport,
   createCollection,
-  createImport,
   createVersion,
   decideAccessRequest,
   directUploadDataset,
   getDatasetVersion,
   getDatasetDownloads,
-  getImport,
   getPeerReviewMaterials,
   getPeerReviewQueue,
   listAccessRequests,
@@ -67,22 +63,16 @@ import {
   resolveDatasetFinding,
   submitDatasetForReview,
   submitPeerReview,
-  uploadImportChunk,
-  validateDatasetVersion,
   getDatasetVersionSamples,
   type DatasetCollection,
   type DatasetSampleItem,
   type DatasetSamplesPage,
   type DatasetVersion,
-  type SourceInput,
 } from "@/lib/datasets";
 
 const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
-const CHUNK_BYTES = 16 * 1024 * 1024;
-const PENDING_UPLOAD_KEY = "signmate.dataset.pending-upload";
 
 type VersionSummary = { id: string; state: string; validation_status: string; review_status: string; created_at?: string };
-type UploadBookmark = { versionId: string; sourceId: string; importId: string; filename: string; size: number };
 type ReviewAssignment = { id: string; title: string; sample_count: number; label_count: number };
 type ReviewMaterials = Awaited<ReturnType<typeof getPeerReviewMaterials>>;
 
@@ -154,7 +144,6 @@ export function DatasetResearchWorkspace({
   const [lastSubmittedJobId, setLastSubmittedJobId] = useState<string | null>(null);
 
   const [showNewDatasetForm, setShowNewDatasetForm] = useState(false);
-  const [showAddSourceForm, setShowAddSourceForm] = useState(false);
 
   useEffect(() => {
     if (initialView) setView(initialView);
@@ -166,24 +155,6 @@ export function DatasetResearchWorkspace({
 
   const [newTitle, setNewTitle] = useState("");
   const [newDescription, setNewDescription] = useState("");
-  const [sourceTitle, setSourceTitle] = useState("");
-  const [license, setLicense] = useState("");
-  const [allowedUse, setAllowedUse] = useState("");
-  const [consentScope, setConsentScope] = useState("");
-  const [consentStatus, setConsentStatus] = useState<"granted" | "not_applicable">("granted");
-  const [permissionFile, setPermissionFile] = useState<File | null>(null);
-  const [consentFile, setConsentFile] = useState<File | null>(null);
-  const [sourceId, setSourceId] = useState("");
-  const [uploadBookmark, setUploadBookmark] = useState<UploadBookmark | null>(() => {
-    if (typeof window === "undefined") return null;
-    try {
-      const saved = localStorage.getItem(PENDING_UPLOAD_KEY);
-      return saved ? (JSON.parse(saved) as UploadBookmark) : null;
-    } catch {
-      localStorage.removeItem(PENDING_UPLOAD_KEY);
-      return null;
-    }
-  });
   const [uploadPercent, setUploadPercent] = useState(0);
   const [processing, setProcessing] = useState(false);
   const [confirmRights, setConfirmRights] = useState(false);
@@ -233,11 +204,6 @@ export function DatasetResearchWorkspace({
     return Array.from(new Set(CADT20_LABELS.map((lbl) => lbl.category)));
   }, []);
 
-
-  const uploadBookmarkRef = useRef<UploadBookmark | null>(uploadBookmark);
-  useEffect(() => {
-    uploadBookmarkRef.current = uploadBookmark;
-  }, [uploadBookmark]);
 
   const selectedCollectionRef = useRef<DatasetCollection | null>(selectedCollection);
   useEffect(() => {
@@ -334,10 +300,6 @@ export function DatasetResearchWorkspace({
       const sources = await run(() => listVersionSources(apiUrl, versionId, token));
       const sourceList = sources?.items || [];
       setVersionSources(sourceList);
-      const hasSources = sourceList.length > 0 || detail.source_count > 0;
-      const currentBookmark = uploadBookmarkRef.current;
-      const bookmarked = currentBookmark?.versionId === versionId ? currentBookmark : null;
-      setSourceId(bookmarked?.sourceId || sourceList.at(-1)?.id || "");
 
       if (preferredStage) {
         setStage(preferredStage);
@@ -346,11 +308,9 @@ export function DatasetResearchWorkspace({
         } else if (preferredStage === "train") {
           void loadTrainingJobs();
         }
-      } else if (bookmarked) {
-        setStage("upload");
       } else if (detail.sample_count > 0) {
-        setStage("train");
-        void loadTrainingJobs();
+        setStage("samples");
+        void loadSamples(versionId, 1);
       } else {
         setStage("upload");
       }
@@ -497,7 +457,7 @@ export function DatasetResearchWorkspace({
         setCollections(refreshed.items);
         const createdCol = refreshed.items.find((c) => c.id === result.collection_id) || refreshed.items[0];
         setSelectedCollection(createdCol);
-        await loadVersions(createdCol, result.id, "train");
+        await loadVersions(createdCol, result.id, "samples");
       }
     } catch (cause) {
       setError(errorMessage(cause));
@@ -507,143 +467,15 @@ export function DatasetResearchWorkspace({
     }
   };
 
-  const startDataset = async (event: React.FormEvent) => {
-    event.preventDefault();
-    if (!token || !newTitle.trim()) return;
-    setSaving(true);
-    const collection = await run(() => createCollection(apiUrl, { title: newTitle.trim(), description: newDescription.trim(), label_set: "cadt20-v1" }, token));
-    if (collection) {
-      const fullCollection = { ...collection, title: newTitle.trim(), description: newDescription.trim() };
-      setNewTitle("");
-      setNewDescription("");
-      setShowNewDatasetForm(false);
-      setSelectedCollection(fullCollection);
-      await loadCollections();
-      const version = await run(() => createVersion(apiUrl, collection.id, token));
-      if (version) {
-        await loadVersions(fullCollection, version.id, "source");
-        setNotice(copy.collectionCreated);
-      } else {
-        await loadVersions(fullCollection);
-      }
-    }
-    setSaving(false);
-  };
+
 
   const createNewVersion = async () => {
     if (!token || !selectedCollection) return;
-    setSaving(true);
-    const version = await run(() => createVersion(apiUrl, selectedCollection.id, token));
-    if (version) {
-      await loadVersions(selectedCollection, version.id, "upload");
-      setNotice(copy.collectionCreated);
-    }
-    setSaving(false);
+    setDirectTitle(`${selectedCollection.title} (New Version)`);
+    setStage("upload");
   };
 
-  const saveSource = async (event: React.FormEvent) => {
-    event.preventDefault();
-    if (!token || !selectedVersion || !permissionFile || !consentFile) return;
-    const source: SourceInput = {
-      title: sourceTitle.trim(),
-      license: license.trim(),
-      allowed_use: allowedUse.trim(),
-      consent_scope: consentScope.trim(),
-      consent_status: consentStatus,
-      permission_file: permissionFile,
-      consent_file: consentFile,
-    };
-    setSaving(true);
-    const result = await run(() => addVersionSource(apiUrl, selectedVersion.id, source, token));
-    if (result) {
-      setSourceId(result.id);
-      setStage("upload");
-      setShowAddSourceForm(false);
-      setNotice(copy.sourceSaved);
-      const refreshed = await run(() => getDatasetVersion(apiUrl, selectedVersion.id, token));
-      if (refreshed) setSelectedVersion(refreshed);
-      const sources = await run(() => listVersionSources(apiUrl, selectedVersion.id, token));
-      if (sources) setVersionSources(sources.items);
-    }
-    setSaving(false);
-  };
 
-  const uploadArchive = async (file: File) => {
-    if (!file.name.toLowerCase().endsWith(".zip")) {
-      setError("Choose a ZIP archive with a .zip file extension.");
-      return;
-    }
-    if (file.size === 0) {
-      setError("The selected ZIP archive is empty.");
-      return;
-    }
-    if (!token || !selectedVersion || !sourceId) return;
-    setSaving(true);
-    setError("");
-    setNotice("");
-    try {
-      let bookmark = uploadBookmark;
-      let nextPart = 1;
-      let chunkSize = CHUNK_BYTES;
-      let status: Awaited<ReturnType<typeof getImport>> | null = null;
-      if (bookmark && bookmark.versionId === selectedVersion.id && bookmark.sourceId === sourceId) {
-        if (bookmark.filename !== file.name || bookmark.size !== file.size) {
-          throw new Error(copy.uploadResume);
-        }
-        status = await getImport(apiUrl, bookmark.importId, token);
-        nextPart = status.next_part_number;
-        if (status.status === "failed" || status.status === "cancelled") {
-          localStorage.removeItem(PENDING_UPLOAD_KEY);
-          uploadBookmarkRef.current = null;
-          setUploadBookmark(null);
-          throw new Error("The saved upload can no longer continue. Start a new upload with a corrected archive.");
-        }
-      } else {
-        const created = await createImport(apiUrl, selectedVersion.id, { source_id: sourceId, archive_filename: file.name, archive_size: file.size }, token);
-        chunkSize = created.chunk_size || CHUNK_BYTES;
-        bookmark = { versionId: selectedVersion.id, sourceId, importId: created.id, filename: file.name, size: file.size };
-        uploadBookmarkRef.current = bookmark;
-        setUploadBookmark(bookmark);
-        localStorage.setItem(PENDING_UPLOAD_KEY, JSON.stringify(bookmark));
-      }
-      if (!status || status.status === "uploading") {
-        const totalParts = Math.ceil(file.size / chunkSize);
-        setUploadPercent(Math.min(100, Math.round(((nextPart - 1) * chunkSize / file.size) * 100)));
-        for (let part = nextPart; part <= totalParts; part += 1) {
-          const start = (part - 1) * chunkSize;
-          const end = Math.min(start + chunkSize, file.size);
-          await uploadImportChunk(apiUrl, bookmark.importId, part, file.slice(start, end), token);
-          setUploadPercent(Math.round((end / file.size) * 100));
-        }
-        await completeImport(apiUrl, bookmark.importId, token);
-      }
-      setProcessing(true);
-      setNotice(copy.processing);
-      status = await getImport(apiUrl, bookmark.importId, token);
-      for (let attempt = 0; attempt < 60 && ["queued", "validating", "importing", "uploading"].includes(status.status); attempt += 1) {
-        await new Promise((resolve) => window.setTimeout(resolve, 1500));
-        status = await getImport(apiUrl, bookmark.importId, token);
-      }
-      if (status.status !== "succeeded") {
-        if (status.status === "failed") throw new Error(copy.processingFailed);
-        setNotice(copy.processingLong);
-        return;
-      }
-      localStorage.removeItem(PENDING_UPLOAD_KEY);
-      uploadBookmarkRef.current = null;
-      setUploadBookmark(null);
-      const detail = await getDatasetVersion(apiUrl, selectedVersion.id, token);
-      if (detail) setSelectedVersion(detail);
-      setStage("train");
-      setNotice(copy.directUploadSuccess || "Dataset archive uploaded and ready for training!");
-      if (selectedCollection) await loadVersions(selectedCollection, selectedVersion.id, "train");
-    } catch (cause) {
-      setError(errorMessage(cause));
-    } finally {
-      setProcessing(false);
-      setSaving(false);
-    }
-  };
 
   const submitForReview = async () => {
     if (!token || !selectedVersion || !confirmRights) return;
@@ -755,6 +587,381 @@ export function DatasetResearchWorkspace({
     copy.datasetHealthAnalytics || "Dataset Health",
     copy.trainModel || "Train Model",
   ];
+
+  const renderDirectUploadCard = (isMainEmptyState = false) => (
+    <Card className="rounded-2xl shadow-xs border">
+      <CardHeader className="space-y-1.5 pb-4">
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          <div className="flex items-center gap-2">
+            <Sparkles className="h-5 w-5 text-primary" />
+            <CardTitle className="text-base sm:text-lg font-bold">
+              {copy.quickUploadTitle}
+            </CardTitle>
+          </div>
+          <Badge
+            variant="outline"
+            className="text-[11px] border-emerald-500/40 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 font-medium"
+          >
+            1-Click Auto-Ingest · Ready for Training
+          </Badge>
+        </div>
+        <CardDescription className="text-xs text-muted-foreground leading-relaxed">
+          {copy.quickUploadSubtitle}
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-5">
+        {selectedVersion && (selectedVersion.sample_count ?? 0) > 0 && !isMainEmptyState && (
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4">
+            <div className="space-y-0.5">
+              <div className="flex items-center gap-2 font-semibold text-sm text-emerald-800 dark:text-emerald-300">
+                <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                <span>{selectedVersion.sample_count.toLocaleString()} {copy.samples} ready</span>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                This version contains processed sign gesture samples ready for training and exploration. You can upload another ZIP to append or update your collection.
+              </p>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setStage("samples");
+                  void loadSamples(selectedVersion.id, 1);
+                }}
+                className="cursor-pointer text-xs"
+              >
+                <Database className="h-3.5 w-3.5 mr-1 text-primary" />
+                {copy.viewSamples}
+              </Button>
+              <Button
+                size="sm"
+                onClick={() => {
+                  setStage("train");
+                  void loadTrainingJobs();
+                }}
+                className="cursor-pointer text-xs"
+              >
+                <Cpu className="h-3.5 w-3.5 mr-1" />
+                {copy.trainModel} →
+              </Button>
+            </div>
+          </div>
+        )}
+
+        <form onSubmit={(event) => void handleDirectUploadSubmit(event)} className="space-y-4">
+          {/* Mode Switcher (ZIP vs URL) */}
+          <div className="flex items-center gap-2 p-1 rounded-xl border bg-muted/40 max-w-xs">
+            <button
+              type="button"
+              onClick={() => setUploadMode("zip")}
+              className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 text-xs rounded-lg font-medium transition-all cursor-pointer ${
+                uploadMode === "zip"
+                  ? "bg-primary text-primary-foreground shadow-xs font-semibold"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <Upload className="h-3.5 w-3.5" />
+              <span>{copy.uploadModeZip}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setUploadMode("url")}
+              className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 text-xs rounded-lg font-medium transition-all cursor-pointer ${
+                uploadMode === "url"
+                  ? "bg-primary text-primary-foreground shadow-xs font-semibold"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <Link2 className="h-3.5 w-3.5" />
+              <span>{copy.uploadModeUrl}</span>
+            </button>
+          </div>
+
+          {/* Title & Description */}
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-foreground">
+                {copy.title} <span className="text-destructive">*</span>
+              </label>
+              <Input
+                required
+                maxLength={255}
+                value={directTitle}
+                onChange={(event) => setDirectTitle(event.target.value)}
+                placeholder={copy.title + " (e.g. CADT20 Sign Collection)"}
+                className="text-xs h-9 font-medium"
+              />
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-foreground">
+                {copy.description} <span className="text-muted-foreground font-normal">({language === "kh" ? "ស្រេចចិត្ត" : "optional"})</span>
+              </label>
+              <Input
+                maxLength={4000}
+                value={directDescription}
+                onChange={(event) => setDirectDescription(event.target.value)}
+                placeholder={copy.description}
+                className="text-xs h-9"
+              />
+            </div>
+          </div>
+
+          {/* Dropzone for ZIP or URL Input */}
+          {uploadMode === "zip" ? (
+            <label className="flex min-h-36 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-primary/30 bg-muted/10 hover:bg-muted/20 p-6 text-center transition-all">
+              <UploadCloud className="h-8 w-8 text-primary mb-2" />
+              <span className="font-semibold text-sm text-foreground">
+                {directFile ? directFile.name : copy.dragAndDropZip}
+              </span>
+              {directFile ? (
+                <Badge variant="secondary" className="mt-2 text-xs font-mono">
+                  {(directFile.size / (1024 * 1024)).toFixed(2)} MB · Ready to upload
+                </Badge>
+              ) : (
+                <span className="text-xs text-muted-foreground mt-1">
+                  Supports .zip archives containing sign folders (up to 2 GiB)
+                </span>
+              )}
+              <input
+                type="file"
+                accept=".zip,application/zip,application/x-zip-compressed"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) setDirectFile(file);
+                }}
+              />
+            </label>
+          ) : (
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-foreground">{copy.datasetZipUrl}</label>
+              <Input
+                required
+                type="url"
+                value={directUrl}
+                onChange={(event) => setDirectUrl(event.target.value)}
+                placeholder={copy.datasetZipUrlPlaceholder || "https://example.com/cadt20_dataset.zip"}
+                className="text-xs h-10 font-mono"
+              />
+            </div>
+          )}
+
+          {/* Upload Progress Bar */}
+          {uploadingDirect && (
+            <div className="space-y-2 rounded-xl border p-3 bg-muted/20">
+              <div className="flex justify-between text-xs font-medium text-foreground">
+                <span className="flex items-center gap-1.5">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
+                  <span>{copy.directUploading}</span>
+                </span>
+                <span>{directUploadPercent}%</span>
+              </div>
+              <progress value={directUploadPercent} max={100} className="h-2 w-full accent-primary rounded-full overflow-hidden" />
+            </div>
+          )}
+
+          {/* Submit Action */}
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-1">
+            <p className="text-[11px] text-muted-foreground">
+              ✓ {copy.directUploadNote}
+            </p>
+            <Button
+              type="submit"
+              disabled={
+                uploadingDirect ||
+                !token ||
+                !directTitle.trim() ||
+                (uploadMode === "zip" ? !directFile : !directUrl.trim())
+              }
+              className="text-xs font-semibold h-9 px-5 cursor-pointer ml-auto gap-2 shadow-xs"
+            >
+              {uploadingDirect ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Sparkles className="h-4 w-4" />
+              )}
+              <span>{uploadingDirect ? copy.directUploading : copy.directUploadButton}</span>
+            </Button>
+          </div>
+        </form>
+
+        {/* Folder Structure Guide */}
+        <div className="rounded-xl border bg-muted/30 p-4 space-y-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <FolderTree className="h-4 w-4 text-primary" />
+              <span className="font-semibold text-sm">{copy.archiveStructureGuide}</span>
+            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setShowFolderGuide(!showFolderGuide)}
+              className="text-xs h-7 px-2 cursor-pointer"
+            >
+              {showFolderGuide ? <ChevronUp className="h-3.5 w-3.5 mr-1" /> : <ChevronDown className="h-3.5 w-3.5 mr-1" />}
+              {showFolderGuide ? "Hide Guide" : "Show Guide"}
+            </Button>
+          </div>
+
+          {showFolderGuide && (
+            <div className="space-y-3 pt-1">
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                {copy.archiveStructureDesc}
+              </p>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-3 space-y-2">
+                  <div className="flex items-center gap-1.5 font-semibold text-emerald-600 dark:text-emerald-400">
+                    <Check className="h-3.5 w-3.5" />
+                    <span>Valid Archive Structure (Recommended)</span>
+                  </div>
+                  <pre className="p-2.5 rounded bg-background/80 font-mono text-[11px] overflow-x-auto text-muted-foreground border leading-tight">
+{`cadt20_dataset.zip
+├── book/
+│   ├── signer01/
+│   │   └── sample_01.jpg
+│   └── sample_02.png
+├── where/
+│   └── clip_01.mp4
+├── teacher/
+│   └── sample_03.webp
+└── ... (approved CADT20 folders)`}
+                  </pre>
+                  <p className="text-[11px] text-muted-foreground">
+                    Subfolders must match the approved CADT20 label slugs. Signer folders (e.g. <code>signer01/</code>) under the label are optional but recommended.
+                  </p>
+                </div>
+
+                <div className="rounded-lg border border-red-500/30 bg-red-500/5 p-3 space-y-2">
+                  <div className="flex items-center gap-1.5 font-semibold text-red-600 dark:text-red-400">
+                    <AlertTriangle className="h-3.5 w-3.5" />
+                    <span>Common Mistakes to Avoid</span>
+                  </div>
+                  <pre className="p-2.5 rounded bg-background/80 font-mono text-[11px] overflow-x-auto text-muted-foreground border leading-tight">
+{`❌ dataset.zip
+    └── DataSet/           <-- Generic wrapper folder
+        └── img01.jpg
+
+❌ dataset.zip
+    └── sample01.jpg       <-- Placed directly at root!
+
+❌ dataset.zip
+    └── books/             <-- Typo (must be 'book')`}
+                  </pre>
+                  <p className="text-[11px] text-muted-foreground">
+                    Do not wrap samples in a generic folder or place them at the ZIP root without label folders.
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Approved CADT20 Label Reference Directory */}
+        <div className="rounded-xl border bg-muted/20 p-4 space-y-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Badge variant="outline" className="text-[11px]">20 Labels</Badge>
+              <span className="font-semibold text-sm">{copy.approvedLabelsRef}</span>
+            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setShowLabelReference(!showLabelReference)}
+              className="text-xs h-7 px-2 cursor-pointer"
+            >
+              {showLabelReference ? <ChevronUp className="h-3.5 w-3.5 mr-1" /> : <ChevronDown className="h-3.5 w-3.5 mr-1" />}
+              {showLabelReference ? "Hide Labels" : "View 20 Approved Labels"}
+            </Button>
+          </div>
+
+          {showLabelReference && (
+            <div className="space-y-3 pt-1">
+              <p className="text-xs text-muted-foreground">
+                {copy.approvedLabelsHelp}
+              </p>
+
+              <div className="flex flex-col sm:flex-row gap-2">
+                <div className="relative flex-1">
+                  <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+                  <Input
+                    type="text"
+                    value={labelSearch}
+                    onChange={(e) => setLabelSearch(e.target.value)}
+                    placeholder={copy.filterLabelsPlaceholder}
+                    className="text-xs pl-8 h-8"
+                  />
+                </div>
+                <div className="flex flex-wrap gap-1">
+                  <Button
+                    type="button"
+                    variant={labelCategory === "all" ? "default" : "outline"}
+                    size="sm"
+                    onClick={() => setLabelCategory("all")}
+                    className="text-[11px] h-8 px-2 cursor-pointer"
+                  >
+                    All (20)
+                  </Button>
+                  {uniqueCategories.map((cat) => (
+                    <Button
+                      key={cat}
+                      type="button"
+                      variant={labelCategory === cat ? "default" : "outline"}
+                      size="sm"
+                      onClick={() => setLabelCategory(cat)}
+                      className="text-[11px] h-8 px-2 capitalize cursor-pointer"
+                    >
+                      {cat.replace("_", " ")}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 pt-1 max-h-72 overflow-y-auto pr-1">
+                {filteredLabels.map((lbl) => (
+                  <div
+                    key={lbl.id}
+                    className="flex items-center justify-between rounded-lg border bg-background/80 p-2.5 text-xs hover:border-primary/40 transition-colors"
+                  >
+                    <div className="space-y-0.5 truncate pr-1">
+                      <div className="flex items-center gap-1.5">
+                        <Badge variant="secondary" className="text-[9px] px-1 py-0 h-4 font-mono">
+                          #{lbl.id}
+                        </Badge>
+                        <code className="font-semibold text-primary font-mono text-xs">{lbl.name}</code>
+                      </div>
+                      <div className="flex items-center gap-1 text-[11px] text-muted-foreground truncate">
+                        <span className="font-medium text-foreground">{lbl.khmer_gloss}</span>
+                        <span>·</span>
+                        <span className="capitalize">{lbl.category.replace("_", " ")}</span>
+                      </div>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => handleCopySlug(lbl.name)}
+                      title={copy.copySlug}
+                      className="h-6 w-6 p-0 shrink-0 cursor-pointer text-muted-foreground hover:text-foreground"
+                    >
+                      {copiedLabelSlug === lbl.name ? (
+                        <Check className="h-3 w-3 text-emerald-500" />
+                      ) : (
+                        <Copy className="h-3 w-3" />
+                      )}
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      </CardContent>
+    </Card>
+  );
 
   return (
     <section className="space-y-6">
@@ -1096,34 +1303,7 @@ export function DatasetResearchWorkspace({
             {/* Right Main Area: Selected Dataset & Workflow Stages */}
             <div className="space-y-5 min-w-0">
               {!selectedCollection ? (
-                <Card className="rounded-2xl p-8 sm:p-10 text-center space-y-4 border-dashed bg-muted/10">
-                  <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-                    <Database className="h-7 w-7" />
-                  </div>
-                  <div className="space-y-1.5 max-w-md mx-auto">
-                    <h3 className="text-lg font-bold">{copy.quickUploadTitle}</h3>
-                    <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-                      {copy.quickUploadSubtitle}
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap justify-center gap-2 pt-2">
-                    <Button
-                      size="sm"
-                      onClick={() => {
-                        setShowNewDatasetForm(true);
-                      }}
-                      className="cursor-pointer text-xs"
-                    >
-                      <Sparkles className="mr-1.5 h-3.5 w-3.5" />
-                      {copy.quickUploadTitle}
-                    </Button>
-                    {collections.length > 0 && (
-                      <Button variant="outline" size="sm" onClick={() => void loadVersions(collections[0])} className="cursor-pointer text-xs">
-                        {copy.overviewTab}: {collections[0].title}
-                      </Button>
-                    )}
-                  </div>
-                </Card>
+                renderDirectUploadCard(true)
               ) : (
                 <>
                   {/* Selected Collection Header Card */}
@@ -1306,436 +1486,11 @@ export function DatasetResearchWorkspace({
                     </Card>
                   )}
 
-                  {/* ── STAGE 2: Source Rights & Consent Evidence ── */}
-                  {selectedVersion && stage === "source" && (
-                    <Card className="rounded-2xl shadow-xs">
-                      <CardHeader>
-                        <CardTitle className="flex items-center gap-2 text-base">
-                          <FileCheck2 className="h-4 w-4 text-primary" />
-                          {copy.sourceStep}
-                        </CardTitle>
-                      </CardHeader>
-                      <CardContent className="space-y-4">
-                        {/* Display existing sources if any */}
-                        {versionSources.length > 0 && (
-                          <div className="space-y-3 rounded-xl border border-primary/20 bg-primary/5 p-4">
-                            <div className="flex items-center justify-between gap-2">
-                              <div className="flex items-center gap-2 text-sm font-semibold text-primary">
-                                <CheckCircle2 className="h-4 w-4" />
-                                <span>{copy.sourceAttached || "Source Evidence Attached"}</span>
-                              </div>
-                              <Button
-                                size="sm"
-                                onClick={() => setStage("upload")}
-                                className="h-8 text-xs font-semibold cursor-pointer"
-                              >
-                                {copy.proceedToUpload} →
-                              </Button>
-                            </div>
-                            <div className="space-y-2 pt-2 border-t border-primary/15">
-                              {versionSources.map((src) => (
-                                <div key={src.id} className="rounded-lg bg-background/80 p-3 text-xs space-y-1 border">
-                                  <div className="flex items-center justify-between font-medium">
-                                    <span>{src.title}</span>
-                                    <Badge variant="outline" className="text-[10px]">{src.license}</Badge>
-                                  </div>
-                                  <p className="text-muted-foreground"><strong className="text-foreground">{copy.allowedUse}:</strong> {src.allowed_use}</p>
-                                </div>
-                              ))}
-                            </div>
-                            <div className="pt-2 flex justify-end">
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => setShowAddSourceForm((prev) => !prev)}
-                                className="h-7 text-xs cursor-pointer"
-                              >
-                                {showAddSourceForm ? copy.cancel : `+ ${copy.addAnotherSource || "Add Another Source"}`}
-                              </Button>
-                            </div>
-                          </div>
-                        )}
 
-                        {/* Add Source Form */}
-                        {(versionSources.length === 0 || showAddSourceForm) && (
-                          <form onSubmit={(event) => void saveSource(event)} className="grid gap-4 md:grid-cols-2 pt-2">
-                            <p className="text-sm text-muted-foreground md:col-span-2">{copy.sourceEvidenceHelp}</p>
-                            <label className="text-sm font-medium">
-                              {copy.sourceTitle}
-                              <Input
-                                required
-                                maxLength={255}
-                                value={sourceTitle}
-                                onChange={(event) => setSourceTitle(event.target.value)}
-                                placeholder={copy.sourceTitle}
-                                className="mt-1 font-normal"
-                              />
-                            </label>
-                            <label className="text-sm font-medium">
-                              {copy.sourceLicense}
-                              <Input
-                                required
-                                maxLength={255}
-                                value={license}
-                                onChange={(event) => setLicense(event.target.value)}
-                                placeholder={copy.sourceLicense}
-                                className="mt-1 font-normal"
-                              />
-                            </label>
-                            <label className="text-sm font-medium">
-                              {copy.allowedUse}
-                              <textarea
-                                required
-                                maxLength={4000}
-                                value={allowedUse}
-                                onChange={(event) => setAllowedUse(event.target.value)}
-                                placeholder={copy.allowedUse}
-                                rows={3}
-                                className="mt-1 block w-full rounded-xl border bg-background p-3 text-sm font-normal focus:ring-1 focus:ring-primary focus:outline-hidden"
-                              />
-                            </label>
-                            <label className="text-sm font-medium">
-                              {copy.consentScope}
-                              <textarea
-                                required
-                                maxLength={4000}
-                                value={consentScope}
-                                onChange={(event) => setConsentScope(event.target.value)}
-                                placeholder={copy.consentScope}
-                                rows={3}
-                                className="mt-1 block w-full rounded-xl border bg-background p-3 text-sm font-normal focus:ring-1 focus:ring-primary focus:outline-hidden"
-                              />
-                            </label>
-                            <label className="text-sm font-medium">
-                              {copy.consentStatus}
-                              <select
-                                value={consentStatus}
-                                onChange={(event) => setConsentStatus(event.target.value as "granted" | "not_applicable")}
-                                className="mt-1 block h-10 w-full rounded-xl border bg-background px-3 font-normal"
-                              >
-                                <option value="granted">{copy.granted}</option>
-                                <option value="not_applicable">{copy.notApplicable}</option>
-                              </select>
-                            </label>
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 md:col-span-1">
-                              <label className="text-sm font-medium">
-                                {copy.permissionEvidence}
-                                <input
-                                  required
-                                  type="file"
-                                  onChange={(event: ChangeEvent<HTMLInputElement>) => setPermissionFile(event.target.files?.[0] || null)}
-                                  className="mt-1 block w-full text-xs font-normal"
-                                />
-                              </label>
-                              <label className="text-sm font-medium">
-                                {copy.consentEvidence}
-                                <input
-                                  required
-                                  type="file"
-                                  onChange={(event: ChangeEvent<HTMLInputElement>) => setConsentFile(event.target.files?.[0] || null)}
-                                  className="mt-1 block w-full text-xs font-normal"
-                                />
-                              </label>
-                            </div>
-                            <div className="md:col-span-2 flex justify-end gap-2 pt-2">
-                              {versionSources.length > 0 && (
-                                <Button type="button" variant="outline" onClick={() => setShowAddSourceForm(false)}>
-                                  {copy.cancel}
-                                </Button>
-                              )}
-                              <Button type="submit" disabled={saving || !permissionFile || !consentFile} className="cursor-pointer">
-                                {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-                                {copy.saveSource}
-                              </Button>
-                            </div>
-                          </form>
-                        )}
-                      </CardContent>
-                    </Card>
-                  )}
 
-                  {/* ── STAGE 3: Dataset ZIP Archive Upload ── */}
-                  {selectedVersion && stage === "upload" && (
-                    <Card className="rounded-2xl shadow-xs">
-                      <CardHeader>
-                        <CardTitle className="flex items-center gap-2 text-base">
-                          <UploadCloud className="h-4 w-4 text-primary" />
-                          {copy.archive}
-                        </CardTitle>
-                      </CardHeader>
-                      <CardContent className="space-y-4">
-                        <div className="space-y-4">
-                          <p className="text-sm text-muted-foreground">{copy.archiveHelp} {copy.uploadResume}</p>
-
-                          {/* ── ZIP Archive Folder Structure Guide ── */}
-                          <div className="rounded-xl border bg-muted/30 p-4 space-y-3">
-                            <div className="flex items-center justify-between">
-                              <div className="flex items-center gap-2">
-                                <FolderTree className="h-4 w-4 text-primary" />
-                                <span className="font-semibold text-sm">{copy.archiveStructureGuide}</span>
-                              </div>
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => setShowFolderGuide(!showFolderGuide)}
-                                className="text-xs h-7 px-2 cursor-pointer"
-                              >
-                                {showFolderGuide ? <ChevronUp className="h-3.5 w-3.5 mr-1" /> : <ChevronDown className="h-3.5 w-3.5 mr-1" />}
-                                {showFolderGuide ? "Hide Guide" : "Show Guide"}
-                              </Button>
-                            </div>
-
-                            {showFolderGuide && (
-                              <div className="space-y-3 pt-1">
-                                <p className="text-xs text-muted-foreground leading-relaxed">
-                                  {copy.archiveStructureDesc}
-                                </p>
-
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-                                  <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-3 space-y-2">
-                                    <div className="flex items-center gap-1.5 font-semibold text-emerald-600 dark:text-emerald-400">
-                                      <Check className="h-3.5 w-3.5" />
-                                      <span>Valid Archive Structure (Required)</span>
-                                    </div>
-                                    <pre className="p-2.5 rounded bg-background/80 font-mono text-[11px] overflow-x-auto text-muted-foreground border leading-tight">
-{`cadt20_dataset.zip
-├── book/
-│   ├── signer01/
-│   │   └── sample_01.jpg
-│   └── sample_02.png
-├── where/
-│   └── clip_01.mp4
-├── teacher/
-│   └── sample_03.webp
-└── ... (approved CADT20 folders)`}
-                                    </pre>
-                                    <p className="text-[11px] text-muted-foreground">
-                                      Subfolders must match the approved CADT20 label slugs. Signer folders (e.g. <code>signer01/</code>) under the label are optional but recommended.
-                                    </p>
-                                  </div>
-
-                                  <div className="rounded-lg border border-red-500/30 bg-red-500/5 p-3 space-y-2">
-                                    <div className="flex items-center gap-1.5 font-semibold text-red-600 dark:text-red-400">
-                                      <AlertTriangle className="h-3.5 w-3.5" />
-                                      <span>Common Mistakes (Validation Fails)</span>
-                                    </div>
-                                    <pre className="p-2.5 rounded bg-background/80 font-mono text-[11px] overflow-x-auto text-muted-foreground border leading-tight">
-{`❌ dataset.zip
-    └── DataSet/           <-- Generic wrapper
-        └── img01.jpg      <-- Triggers unknown_label!
-
-❌ dataset.zip
-    └── sample01.jpg       <-- Placed at root!
-
-❌ dataset.zip
-    └── books/             <-- Typo (must be 'book')`}
-                                    </pre>
-                                    <p className="text-[11px] text-muted-foreground">
-                                      Never wrap samples in generic folders like <code>DataSet/</code> or place them at the ZIP root without label folders.
-                                    </p>
-                                  </div>
-                                </div>
-                              </div>
-                            )}
-                          </div>
-
-                          {/* ── Approved CADT20 Label Reference Directory ── */}
-                          <div className="rounded-xl border bg-muted/20 p-4 space-y-3">
-                            <div className="flex items-center justify-between">
-                              <div className="flex items-center gap-2">
-                                <Badge variant="outline" className="text-[11px]">20 Labels</Badge>
-                                <span className="font-semibold text-sm">{copy.approvedLabelsRef}</span>
-                              </div>
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => setShowLabelReference(!showLabelReference)}
-                                className="text-xs h-7 px-2 cursor-pointer"
-                              >
-                                {showLabelReference ? <ChevronUp className="h-3.5 w-3.5 mr-1" /> : <ChevronDown className="h-3.5 w-3.5 mr-1" />}
-                                {showLabelReference ? "Hide Labels" : "View 20 Approved Labels"}
-                              </Button>
-                            </div>
-
-                            {showLabelReference && (
-                              <div className="space-y-3 pt-1">
-                                <p className="text-xs text-muted-foreground">
-                                  {copy.approvedLabelsHelp}
-                                </p>
-
-                                <div className="flex flex-col sm:flex-row gap-2">
-                                  <div className="relative flex-1">
-                                    <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
-                                    <Input
-                                      type="text"
-                                      value={labelSearch}
-                                      onChange={(e) => setLabelSearch(e.target.value)}
-                                      placeholder={copy.filterLabelsPlaceholder}
-                                      className="text-xs pl-8 h-8"
-                                    />
-                                  </div>
-                                  <div className="flex flex-wrap gap-1">
-                                    <Button
-                                      type="button"
-                                      variant={labelCategory === "all" ? "default" : "outline"}
-                                      size="sm"
-                                      onClick={() => setLabelCategory("all")}
-                                      className="text-[11px] h-8 px-2 cursor-pointer"
-                                    >
-                                      All (20)
-                                    </Button>
-                                    {uniqueCategories.map((cat) => (
-                                      <Button
-                                        key={cat}
-                                        type="button"
-                                        variant={labelCategory === cat ? "default" : "outline"}
-                                        size="sm"
-                                        onClick={() => setLabelCategory(cat)}
-                                        className="text-[11px] h-8 px-2 capitalize cursor-pointer"
-                                      >
-                                        {cat.replace("_", " ")}
-                                      </Button>
-                                    ))}
-                                  </div>
-                                </div>
-
-                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 pt-1 max-h-72 overflow-y-auto pr-1">
-                                  {filteredLabels.map((lbl) => (
-                                    <div
-                                      key={lbl.id}
-                                      className="flex items-center justify-between rounded-lg border bg-background/80 p-2.5 text-xs hover:border-primary/40 transition-colors"
-                                    >
-                                      <div className="space-y-0.5 truncate pr-1">
-                                        <div className="flex items-center gap-1.5">
-                                          <Badge variant="secondary" className="text-[9px] px-1 py-0 h-4 font-mono">
-                                            #{lbl.id}
-                                          </Badge>
-                                          <code className="font-semibold text-primary font-mono text-xs">{lbl.name}</code>
-                                        </div>
-                                        <div className="flex items-center gap-1 text-[11px] text-muted-foreground truncate">
-                                          <span className="font-medium text-foreground">{lbl.khmer_gloss}</span>
-                                          <span>·</span>
-                                          <span className="capitalize">{lbl.category.replace("_", " ")}</span>
-                                        </div>
-                                      </div>
-                                      <Button
-                                        type="button"
-                                        variant="ghost"
-                                        size="sm"
-                                        onClick={() => handleCopySlug(lbl.name)}
-                                        title={copy.copySlug}
-                                        className="h-6 w-6 p-0 shrink-0 cursor-pointer text-muted-foreground hover:text-foreground"
-                                      >
-                                        {copiedLabelSlug === lbl.name ? (
-                                          <Check className="h-3 w-3 text-emerald-500" />
-                                        ) : (
-                                          <Copy className="h-3 w-3" />
-                                        )}
-                                      </Button>
-                                    </div>
-                                  ))}
-                                </div>
-                              </div>
-                            )}
-                          </div>
-
-                          {selectedVersion.sample_count > 0 && (
-                            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4">
-                              <div className="space-y-0.5">
-                                <div className="flex items-center gap-2 font-semibold text-sm text-emerald-800 dark:text-emerald-300">
-                                  <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-                                  <span>{selectedVersion.sample_count.toLocaleString()} {copy.samples} ready</span>
-                                </div>
-                                <p className="text-xs text-muted-foreground">This version contains processed sign gesture samples ready for training and exploration.</p>
-                              </div>
-                              <div className="flex items-center gap-2 shrink-0">
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={() => {
-                                    setStage("samples");
-                                    void loadSamples(selectedVersion.id, 1);
-                                  }}
-                                  className="cursor-pointer text-xs"
-                                >
-                                  <Database className="h-3.5 w-3.5 mr-1 text-primary" />
-                                  {copy.viewSamples}
-                                </Button>
-                                <Button
-                                  size="sm"
-                                  onClick={() => {
-                                    setStage("train");
-                                    void loadTrainingJobs();
-                                  }}
-                                  className="cursor-pointer text-xs"
-                                >
-                                  <Cpu className="h-3.5 w-3.5 mr-1" />
-                                  {copy.trainModel} →
-                                </Button>
-                              </div>
-                            </div>
-                          )}
-
-                          <label className="flex min-h-40 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed bg-muted/20 hover:bg-muted/30 p-6 text-center transition-colors">
-                            <UploadCloud className="mb-2 h-8 w-8 text-primary" />
-                            <span className="font-semibold text-sm">{copy.archive}</span>
-                            <span className="text-xs text-muted-foreground mt-1">Select a .zip archive containing labeled sign gesture folders</span>
-                            <input
-                              type="file"
-                              accept=".zip,application/zip,application/x-zip-compressed"
-                              className="mt-4 max-w-full text-xs"
-                              onChange={(event) => {
-                                const file = event.target.files?.[0];
-                                if (file) void uploadArchive(file);
-                              }}
-                            />
-                          </label>
-
-                          {(saving || processing) && (
-                            <div className="space-y-1.5 rounded-xl border p-3 bg-muted/20">
-                              <div className="flex justify-between text-xs font-medium">
-                                <span>{processing ? copy.processing : copy.uploadProgress}</span>
-                                <span>{uploadPercent}%</span>
-                              </div>
-                              <progress aria-label={copy.uploadProgress} value={uploadPercent} max={100} className="h-2 w-full accent-primary rounded-full overflow-hidden" />
-                            </div>
-                          )}
-
-                          <div className="flex items-center justify-end gap-2 pt-2">
-                            {selectedVersion.sample_count > 0 && (
-                              <>
-                                <Button
-                                  variant="outline"
-                                  size="sm"
-                                  onClick={() => {
-                                    setStage("samples");
-                                    void loadSamples(selectedVersion.id, 1);
-                                  }}
-                                  className="cursor-pointer text-xs flex items-center gap-1.5"
-                                >
-                                  <Database className="h-3.5 w-3.5 text-primary" />
-                                  <span>{copy.viewSamples} ({selectedVersion.sample_count})</span>
-                                </Button>
-                                <Button
-                                  size="sm"
-                                  onClick={() => {
-                                    setStage("train");
-                                    void loadTrainingJobs();
-                                  }}
-                                  className="cursor-pointer text-xs flex items-center gap-1.5"
-                                >
-                                  <Cpu className="h-3.5 w-3.5" />
-                                  <span>{copy.trainModel}</span>
-                                  <span>→</span>
-                                </Button>
-                              </>
-                            )}
-                          </div>
-                        </div>
-                      </CardContent>
-                    </Card>
+                  {/* ── STAGE 1: Direct Dataset Upload ── */}
+                  {(stage === "upload" || stage === "source") && (
+                    renderDirectUploadCard(false)
                   )}
 
                   {/* ── STAGE 4: Overview & Dataset Details ── */}
@@ -1779,35 +1534,15 @@ export function DatasetResearchWorkspace({
 
                         <div className="flex flex-wrap gap-2 pt-1">
                           {selectedVersion.state === "draft" && (
-                            <>
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => setStage(sourceId ? "upload" : "source")}
-                                className="cursor-pointer text-xs"
-                              >
-                                {sourceId ? copy.continueUpload : copy.addSource}
-                              </Button>
-                              {selectedVersion.source_count > 0 && selectedVersion.sample_count > 0 && (
-                                <Button
-                                  size="sm"
-                                  disabled={saving}
-                                  onClick={async () => {
-                                    if (!token) return;
-                                    setSaving(true);
-                                    const result = await run(() => validateDatasetVersion(apiUrl, selectedVersion.id, token));
-                                    const detail = await run(() => getDatasetVersion(apiUrl, selectedVersion.id, token));
-                                    if (detail) setSelectedVersion(detail);
-                                    if (result) setNotice(result.ready ? copy.ready : copy.blocked);
-                                    setSaving(false);
-                                  }}
-                                  className="cursor-pointer text-xs"
-                                >
-                                  {saving ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
-                                  {copy.validate}
-                                </Button>
-                              )}
-                            </>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setStage("upload")}
+                              className="cursor-pointer text-xs flex items-center gap-1.5"
+                            >
+                              <Upload className="h-3.5 w-3.5" />
+                              {copy.uploadArchive || "Upload Dataset"}
+                            </Button>
                           )}
                           {selectedVersion.sample_count > 0 && (
                             <Button
@@ -2278,7 +2013,7 @@ export function DatasetResearchWorkspace({
 
                         <div className="pt-2 border-t flex justify-between">
                           <Button variant="outline" size="sm" onClick={() => setStage("list")} className="cursor-pointer text-xs">
-                            ← {copy.proceedToValidation || "Back to Validation"}
+                            ← {copy.overviewTab || "Overview"}
                           </Button>
                           <div className="flex items-center gap-2">
                             <Button
