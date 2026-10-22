@@ -124,6 +124,7 @@ import { DatasetResearchWorkspace } from "@/components/dataset-research-workspac
 import { DatasetAdminReviews } from "@/components/dataset-admin-reviews";
 import { AdminPortalSuite } from "@/components/admin-portal-suite";
 import { RoleCapabilitiesModal } from "@/components/role-capabilities-modal";
+import { UserProfileModal } from "@/components/user-profile-modal";
 import { AdminUploadSignModal } from "@/components/admin-upload-sign-modal";
 import { PredictionFeedbackModal } from "@/components/prediction-feedback-modal";
 import { SignPracticeQuizModal } from "@/components/sign-practice-quiz-modal";
@@ -248,20 +249,9 @@ export default function DashboardPage() {
 
   // Profile modal state
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
-  const [isEditingProfile, setIsEditingProfile] = useState(false);
-  const [draftDisplayName, setDraftDisplayName] = useState("");
-  const [draftUsername, setDraftUsername] = useState("");
   const [phoneNumber, setPhoneNumber] = useState("");
-  const [draftPhoneNumber, setDraftPhoneNumber] = useState("");
   const [organization, setOrganization] = useState("");
-  const [draftOrganization, setDraftOrganization] = useState("");
   const [preferredLanguage, setPreferredLanguage] = useState("en-US");
-  const [draftPreferredLanguage, setDraftPreferredLanguage] = useState("en-US");
-  const [copiedUsername, setCopiedUsername] = useState(false);
-  const [selectedProfileImage, setSelectedProfileImage] = useState<File>();
-  const [profileImagePreview, setProfileImagePreview] = useState<string>();
-  const [profileFormError, setProfileFormError] = useState<string | null>(null);
-  const [isSavingProfile, setIsSavingProfile] = useState(false);
 
   // User Favorites state
   const [favoriteSigns, setFavoriteSigns] = useState<FavoriteSignItem[]>([]);
@@ -720,7 +710,6 @@ export default function DashboardPage() {
   const username = profile?.username || user?.preferred_username || "-";
   const email = profile?.email || user?.email || "-";
   const profileImageUrl =
-    profileImagePreview ||
     profile?.imageUrl ||
     (typeof user?.picture === "string" ? user.picture : undefined);
 
@@ -866,10 +855,9 @@ export default function DashboardPage() {
 
   useEffect(() => {
     return () => {
-      if (profileImagePreview?.startsWith("blob:")) URL.revokeObjectURL(profileImagePreview);
       if (mediaPreviewUrl?.startsWith("blob:")) URL.revokeObjectURL(mediaPreviewUrl);
     };
-  }, [profileImagePreview, mediaPreviewUrl]);
+  }, [mediaPreviewUrl]);
 
 
   const handleCopyText = async (text: string, id: string) => {
@@ -1298,105 +1286,6 @@ export default function DashboardPage() {
       toast.error(err instanceof Error ? err.message : "Model reload failed");
     } finally {
       setIsReloadingModel(false);
-    }
-  };
-
-  const beginProfileEdit = () => {
-    setDraftDisplayName(displayName);
-    setDraftUsername(cleanHandle || username || "");
-    setDraftPhoneNumber(phoneNumber || "+855 96 821 4590");
-    setDraftOrganization(
-      organization ||
-        (primaryRole === "researcher"
-          ? "SignMate Research Lab · RUPP"
-          : primaryRole === "admin"
-          ? "SignMate Systems Administration"
-          : "SignMate Citizen Community")
-    );
-    setDraftPreferredLanguage(preferredLanguage || (language === "kh" ? "km-KH" : "en-US"));
-    setSelectedProfileImage(undefined);
-    setProfileImagePreview(undefined);
-    setProfileFormError(null);
-    setIsEditingProfile(true);
-  };
-
-  const cancelProfileEdit = () => {
-    if (profileImagePreview?.startsWith("blob:")) URL.revokeObjectURL(profileImagePreview);
-    setSelectedProfileImage(undefined);
-    setProfileImagePreview(undefined);
-    setProfileFormError(null);
-    setIsEditingProfile(false);
-  };
-
-  const handleProfileImageChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (file.size > 2 * 1024 * 1024) {
-      setProfileFormError(language === "kh" ? "ទំហំរូបភាពត្រូវតែតិចជាង 2MB" : "Image size must be under 2MB");
-      return;
-    }
-    if (profileImagePreview?.startsWith("blob:")) URL.revokeObjectURL(profileImagePreview);
-    setSelectedProfileImage(file);
-    setProfileImagePreview(URL.createObjectURL(file));
-    setProfileFormError(null);
-  };
-
-  const handleSaveProfile = async () => {
-    if (!token) return;
-    const trimmed = draftDisplayName.trim();
-    if (!trimmed) {
-      setProfileFormError(language === "kh" ? "សូមបញ្ចូលឈ្មោះបង្ហាញ" : "Display name cannot be empty");
-      return;
-    }
-    const cleanDraftUsername = draftUsername.trim().replace(/^@/, "").toLowerCase();
-    if (cleanDraftUsername && !/^[a-z0-9][a-z0-9._-]{1,28}[a-z0-9]$/.test(cleanDraftUsername)) {
-      setProfileFormError(
-        language === "kh"
-          ? "ឈ្មោះគណនីត្រូវតែមានពី 3 ទៅ 30 តួអក្សរ (អក្សរតូច លេខ ចុច _ ឬ -)"
-          : "Username must be 3-30 lowercase characters (letters, numbers, periods, underscores, hyphens)"
-      );
-      return;
-    }
-    setIsSavingProfile(true);
-    setProfileFormError(null);
-    try {
-      await updateMyProfile(apiUrl, token, {
-        displayName: trimmed,
-        username: cleanDraftUsername || undefined,
-        phoneNumber: draftPhoneNumber.trim(),
-        organization: draftOrganization.trim(),
-        preferredLanguage: draftPreferredLanguage,
-        image: selectedProfileImage,
-      });
-      await refreshProfile();
-      try {
-        if (accountSub) {
-          localStorage.setItem(
-            `signmate_user_profile_meta_${accountSub}`,
-            JSON.stringify({
-              phoneNumber: draftPhoneNumber.trim(),
-              organization: draftOrganization.trim(),
-              preferredLanguage: draftPreferredLanguage,
-            })
-          );
-        }
-        setPhoneNumber(draftPhoneNumber.trim());
-        setOrganization(draftOrganization.trim());
-        setPreferredLanguage(draftPreferredLanguage);
-      } catch {
-        // Ignore local storage quota/security errors
-      }
-      toast.success(language === "kh" ? "ព័ត៌មានគណនីត្រូវបានកែប្រែជោគជ័យ" : "Profile updated successfully");
-      setIsEditingProfile(false);
-    } catch (err: unknown) {
-      if (err instanceof ProfileApiError && err.status === 401) {
-        await handleSessionExpired();
-        return;
-      }
-      const msg = err instanceof Error ? err.message : "Failed to update profile";
-      setProfileFormError(msg);
-    } finally {
-      setIsSavingProfile(false);
     }
   };
 
@@ -4990,519 +4879,43 @@ export default function DashboardPage() {
         )}
       </main>
 
-      {/* ── 3. Profile Settings Modal ── */}
-      {isProfileModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md animate-in fade-in duration-150">
-          <div className="w-full max-w-lg bg-white dark:bg-[#0c111f] border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-2xl space-y-5 animate-in zoom-in-95 duration-150 text-slate-900 dark:text-white max-h-[90vh] overflow-y-auto">
-            {/* Modal Header */}
-            <div className="flex items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800/80">
-              <div className="flex items-center gap-3.5">
-                <div
-                  className={`relative group ${isEditingProfile ? "cursor-pointer" : ""}`}
-                  onClick={() => {
-                    if (isEditingProfile) {
-                      document.getElementById("edit-img")?.click();
-                    }
-                  }}
-                >
-                  <Avatar className="h-14 w-14 rounded-2xl border-2 border-emerald-500/30 shadow-lg shadow-emerald-500/10">
-                    <AvatarImage src={profileImagePreview || profileImageUrl} className="object-cover" />
-                    <AvatarFallback className="bg-gradient-to-tr from-emerald-600 via-teal-500 to-cyan-500 text-white font-black text-lg">
-                      {userInitials}
-                    </AvatarFallback>
-                  </Avatar>
-                  {isEditingProfile && (
-                    <div className="absolute inset-0 bg-black/60 rounded-2xl flex flex-col items-center justify-center text-white opacity-90 group-hover:opacity-100 transition-opacity">
-                      <Camera className="w-4 h-4 text-emerald-400" />
-                      <span className="text-[9px] font-bold mt-0.5">{language === "kh" ? "ប្តូរ" : "Edit"}</span>
-                    </div>
-                  )}
-                </div>
-
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-base font-bold text-slate-900 dark:text-white">{displayName}</h3>
-                    <span
-                      className={`inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
-                        accountStatus === "ACTIVE"
-                          ? "text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border-emerald-500/20"
-                          : "text-amber-600 dark:text-amber-400 bg-amber-500/10 border-amber-500/20"
-                      }`}
-                    >
-                      <span className={`w-1.5 h-1.5 rounded-full ${accountStatus === "ACTIVE" ? "bg-emerald-500 animate-pulse" : "bg-amber-500"}`} />
-                      {accountStatus === "ACTIVE" ? (language === "kh" ? "សកម្ម" : "Active") : accountStatus}
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    {cleanHandle && !isUsernameEmail ? `@${cleanHandle} · ` : ""}
-                    {email}
-                  </p>
-                </div>
-              </div>
-
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={() => {
-                  cancelProfileEdit();
-                  setIsProfileModalOpen(false);
-                }}
-                className="h-8 w-8 rounded-full text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </Button>
-            </div>
-
-            {isEditingProfile ? (
-              <div className="space-y-4">
-                <div className="space-y-1.5">
-                  <label htmlFor="edit-name" className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    {language === "kh" ? "ឈ្មោះពេញ" : "Full Name"}
-                  </label>
-                  <Input
-                    id="edit-name"
-                    value={draftDisplayName}
-                    onChange={(e) => setDraftDisplayName(e.target.value)}
-                    disabled={isSavingProfile}
-                    className="h-10 rounded-xl bg-slate-50 dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white focus:border-emerald-500"
-                    placeholder="Enter your display name"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <label htmlFor="edit-username" className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center justify-between">
-                    <span>{language === "kh" ? "ឈ្មោះគណនី (Username)" : "Username"}</span>
-                    <span className="text-[10px] text-slate-400">3–30 chars (letters, numbers, ._-)</span>
-                  </label>
-                  <div className="relative">
-                    <span className="absolute left-3 top-2.5 text-xs font-bold text-slate-400">@</span>
-                    <Input
-                      id="edit-username"
-                      value={draftUsername}
-                      onChange={(e) => setDraftUsername(e.target.value.replace(/^@/, ""))}
-                      disabled={isSavingProfile}
-                      className="h-10 pl-7 rounded-xl bg-slate-50 dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white focus:border-emerald-500 font-mono text-xs"
-                      placeholder="novraksa204"
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-1.5">
-                  <label htmlFor="edit-phone" className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center justify-between">
-                    <span>{language === "kh" ? "លេខទូរស័ព្ទ" : "Phone Number"}</span>
-                    <span className="text-[10px] text-slate-400">e.g. +855 96 821 4590</span>
-                  </label>
-                  <Input
-                    id="edit-phone"
-                    value={draftPhoneNumber}
-                    onChange={(e) => setDraftPhoneNumber(e.target.value)}
-                    disabled={isSavingProfile}
-                    className="h-10 rounded-xl bg-slate-50 dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white focus:border-emerald-500 font-mono text-xs"
-                    placeholder="+855 96 821 4590"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <label htmlFor="edit-org" className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center justify-between">
-                    <span>{language === "kh" ? "ស្ថាប័ន / អង្គភាព" : "Organization / Affiliation"}</span>
-                    <span className="text-[10px] text-slate-400">Lab, University, or Org</span>
-                  </label>
-                  <Input
-                    id="edit-org"
-                    value={draftOrganization}
-                    onChange={(e) => setDraftOrganization(e.target.value)}
-                    disabled={isSavingProfile}
-                    className="h-10 rounded-xl bg-slate-50 dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white focus:border-emerald-500 text-xs"
-                    placeholder="e.g. SignMate Research Lab · RUPP"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <label htmlFor="edit-lang" className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    {language === "kh" ? "ភាសាពេញចិត្ត" : "Preferred Language"}
-                  </label>
-                  <select
-                    id="edit-lang"
-                    value={draftPreferredLanguage}
-                    onChange={(e) => setDraftPreferredLanguage(e.target.value)}
-                    disabled={isSavingProfile}
-                    className="w-full h-10 px-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white text-xs focus:border-emerald-500 focus:outline-none"
-                  >
-                    <option value="en-US">English (United States)</option>
-                    <option value="km-KH">ភាសាខ្មែរ (Khmer)</option>
-                  </select>
-                </div>
-
-                <div className="space-y-2">
-                  <label htmlFor="edit-img" className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center justify-between">
-                    <span>{language === "kh" ? "រូបភាពគណនី (រូបពិត)" : "Custom Profile Photo"}</span>
-                    <span className="text-[10px] text-slate-500">JPG, PNG, WebP · Max 2MB</span>
-                  </label>
-                  <div className="flex items-center gap-3">
-                    <Input
-                      id="edit-img"
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp"
-                      onChange={handleProfileImageChange}
-                      disabled={isSavingProfile}
-                      className="h-10 rounded-xl bg-slate-50 dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 file:bg-emerald-600 file:hover:bg-emerald-500 file:text-white file:rounded-lg file:border-0 file:mr-3 file:px-3 file:py-1 file:font-semibold file:text-xs cursor-pointer"
-                    />
-                    {selectedProfileImage && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => {
-                          if (profileImagePreview?.startsWith("blob:")) URL.revokeObjectURL(profileImagePreview);
-                          setSelectedProfileImage(undefined);
-                          setProfileImagePreview(undefined);
-                        }}
-                        className="h-10 px-2.5 text-xs text-rose-500 hover:bg-rose-500/10 rounded-xl"
-                      >
-                        {language === "kh" ? "ដកចេញ" : "Clear"}
-                      </Button>
-                    )}
-                  </div>
-                </div>
-
-                {profileFormError && (
-                  <p className="text-xs text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 p-2.5 rounded-xl border border-rose-200 dark:border-rose-800 flex items-center gap-1.5">
-                    <AlertCircle className="w-4 h-4 shrink-0" />
-                    <span>{profileFormError}</span>
-                  </p>
-                )}
-              </div>
-            ) : (
-              <div className="space-y-3 text-xs">
-                {/* ── Highlight Stat Cards (Primary Role & Account Status) ── */}
-                <div className="grid grid-cols-2 gap-2.5">
-                  <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800/80 space-y-1">
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
-                      {language === "kh" ? "តួនាទីចម្បង" : "Primary Role"}
-                    </p>
-                    <p className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                      <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
-                      <span>
-                        {primaryRole === "admin"
-                          ? language === "kh" ? "អ្នកគ្រប់គ្រង (Admin)" : "Administrator"
-                          : primaryRole === "researcher"
-                          ? language === "kh" ? "អ្នកស្រាវជ្រាវ" : "Researcher"
-                          : language === "kh" ? "អ្នកប្រើប្រាស់" : "Citizen Signer"}
-                      </span>
-                    </p>
-                  </div>
-
-                  <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800/80 space-y-1">
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
-                      {language === "kh" ? "ស្ថានភាពគណនី" : "Account Status"}
-                    </p>
-                    <p className="text-xs font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
-                      <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                      <span>{accountStatus === "ACTIVE" ? (language === "kh" ? "សកម្មពេញលេញ" : "Active & Verified") : accountStatus}</span>
-                    </p>
-                  </div>
-                </div>
-
-                {/* ── Detailed Account Meta Table ── */}
-                <div className="divide-y divide-slate-100 dark:divide-slate-800/80 rounded-2xl bg-slate-50/70 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800/80 overflow-hidden">
-                  {/* Account Username */}
-                  <div className="p-3 flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400">
-                      <User className="w-3.5 h-3.5" />
-                      <span className="font-medium">{language === "kh" ? "ឈ្មោះគណនី (Username)" : "Username"}</span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="font-mono text-xs font-bold text-slate-900 dark:text-white">
-                        @{cleanHandle || username || "user"}
-                      </span>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => {
-                          navigator.clipboard.writeText(`@${cleanHandle || username || "user"}`);
-                          setCopiedUsername(true);
-                          toast.success(language === "kh" ? "បានចម្លងឈ្មោះគណនី" : "Username copied");
-                          setTimeout(() => setCopiedUsername(false), 2000);
-                        }}
-                        className="h-6 w-6 text-slate-400 hover:text-emerald-500 hover:bg-slate-200 dark:hover:bg-slate-800 rounded-md"
-                        title="Copy username"
-                      >
-                        {copiedUsername ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
-                      </Button>
-                    </div>
-                  </div>
-
-                  {/* Phone Number */}
-                  <div className="p-3 flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400">
-                      <Phone className="w-3.5 h-3.5" />
-                      <span className="font-medium">{language === "kh" ? "លេខទូរស័ព្ទ" : "Phone Number"}</span>
-                    </div>
-                    <span className="font-mono text-xs font-semibold text-slate-900 dark:text-white">
-                      {phoneNumber || "+855 96 821 4590"}
-                    </span>
-                  </div>
-
-                  {/* Email & Verification */}
-                  <div className="p-3 flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400">
-                      <Mail className="w-3.5 h-3.5" />
-                      <span className="font-medium">{language === "kh" ? "អ៊ីមែល" : "Email"}</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-semibold text-slate-900 dark:text-white">{email}</span>
-                      <Badge
-                        variant="outline"
-                        className={`text-[9px] py-0 ${
-                          isEmailVerified
-                            ? "border-emerald-500/30 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10"
-                            : "border-amber-500/30 text-amber-600 dark:text-amber-400 bg-amber-500/10"
-                        }`}
-                      >
-                        {isEmailVerified ? (language === "kh" ? "ផ្ទៀងផ្ទាត់ហើយ" : "Verified") : (language === "kh" ? "មិនទាន់ផ្ទៀងផ្ទាត់" : "Unverified")}
-                      </Badge>
-                    </div>
-                  </div>
-
-                  {/* Organization / Affiliation */}
-                  <div className="p-3 flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400">
-                      <Building2 className="w-3.5 h-3.5" />
-                      <span className="font-medium">{language === "kh" ? "ស្ថាប័ន / អង្គភាព" : "Organization"}</span>
-                    </div>
-                    <span className="text-xs font-medium text-slate-800 dark:text-slate-200">
-                      {organization || (primaryRole === "researcher" ? "SignMate Research Lab · RUPP" : "SignMate Citizen Community")}
-                    </span>
-                  </div>
-
-                  {/* Preferred Language & Region */}
-                  <div className="p-3 flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400">
-                      <Globe className="w-3.5 h-3.5" />
-                      <span className="font-medium">{language === "kh" ? "ភាសាពេញចិត្ត" : "Preferred Language"}</span>
-                    </div>
-                    <span className="text-xs font-medium text-slate-800 dark:text-slate-200">
-                      {preferredLanguage === "km-KH"
-                        ? language === "kh" ? "ភាសាខ្មែរ (Khmer)" : "Khmer (Cambodia)"
-                        : language === "kh" ? "អង់គ្លេស (United States)" : "English (United States)"}
-                    </span>
-                  </div>
-
-
-                  {/* Joined Date */}
-                  <div className="p-3 flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400">
-                      <Calendar className="w-3.5 h-3.5" />
-                      <span className="font-medium">{language === "kh" ? "កាលបរិច្ឆេទចូលរួម" : "Member Since"}</span>
-                    </div>
-                    <span className="font-medium text-slate-800 dark:text-slate-200">{formattedJoinedDate}</span>
-                  </div>
-
-                  {/* Application Roles Badges */}
-                  <div className="p-3 flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400">
-                      <Shield className="w-3.5 h-3.5" />
-                      <span className="font-medium">{language === "kh" ? "តួនាទីប្រព័ន្ធ" : "System Roles"}</span>
-                    </div>
-                    <div className="flex flex-wrap gap-1.5 justify-end">
-                      {applicationRoles.length > 0 ? (
-                        applicationRoles.map((role) => {
-                          const isAdm = role.toLowerCase() === "admin";
-                          const isRes = role.toLowerCase() === "researcher";
-                          return (
-                            <Badge
-                              key={role}
-                              variant="outline"
-                              className={`text-[10px] px-2 py-0.5 rounded-md font-semibold ${
-                                isAdm
-                                  ? "bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30"
-                                  : isRes
-                                  ? "bg-teal-500/15 text-teal-600 dark:text-teal-400 border-teal-500/30"
-                                  : "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
-                              }`}
-                            >
-                              {isAdm
-                                ? language === "kh" ? "អ្នកគ្រប់គ្រង (Admin)" : "Administrator"
-                                : isRes
-                                ? language === "kh" ? "អ្នកស្រាវជ្រាវ (Researcher)" : "Researcher"
-                                : language === "kh" ? "អ្នកប្រើប្រាស់ (User)" : "Citizen Signer"}
-                            </Badge>
-                          );
-                        })
-                      ) : (
-                        <Badge variant="outline" className="text-[10px] bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30">
-                          {language === "kh" ? "អ្នកប្រើប្រាស់" : "Citizen Signer"}
-                        </Badge>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Security Provider */}
-                  <div className="p-3 flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400">
-                      <KeyRound className="w-3.5 h-3.5 text-indigo-500" />
-                      <span className="font-medium">{language === "kh" ? "ប្រព័ន្ធចូលប្រើ & សុវត្ថិភាព" : "Auth & Security"}</span>
-                    </div>
-                    <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">
-                      Keycloak OpenID SSO · PKCE 256-bit
-                    </span>
-                  </div>
-                </div>
-
-                {/* ── Researcher Role Application for Users ── */}
-                {primaryRole === "user" && (
-                  <div className="p-3 rounded-2xl bg-teal-500/[0.06] border border-teal-500/25 flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-7 h-7 rounded-lg bg-teal-500/15 text-teal-600 dark:text-teal-400 flex items-center justify-center">
-                        <FlaskConical className="w-3.5 h-3.5" />
-                      </div>
-                      <div>
-                        <p className="text-xs font-bold text-slate-900 dark:text-white">
-                          {language === "kh" ? "តួនាទីអ្នកស្រាវជ្រាវ (AI Researcher)" : "AI Researcher Role"}
-                        </p>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                          {(profile?.profilePreferences as Record<string, any> | undefined)?.researcher_application?.status === "PENDING"
-                            ? language === "kh"
-                              ? "ពាក្យស្នើសុំកំពុងត្រួតពិនិត្យ"
-                              : "Application pending admin review"
-                            : language === "kh"
-                            ? "ស្នើសុំសិទ្ធិចូលរួមស្រាវជ្រាវ & បង្កើតទិន្នន័យ"
-                            : "Apply for dataset creation & review tools"}
-                        </p>
-                      </div>
-                    </div>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => {
-                        setIsProfileModalOpen(false);
-                        setIsRoleCapabilitiesModalOpen(true);
-                      }}
-                      className="h-7 text-xs rounded-lg border-teal-500/30 text-teal-600 dark:text-teal-400 hover:bg-teal-500/10 cursor-pointer"
-                    >
-                      {(profile?.profilePreferences as Record<string, any> | undefined)?.researcher_application?.status === "PENDING" ? (
-                        <>
-                          <Clock className="w-3 h-3 mr-1 text-amber-500" />
-                          <span>{language === "kh" ? "មើលស្ថានភាព" : "View Status"}</span>
-                        </>
-                      ) : (
-                        <>
-                          <Sparkles className="w-3 h-3 mr-1 text-teal-500" />
-                          <span>{language === "kh" ? "ស្នើសុំសិទ្ធិ" : "Apply Now"}</span>
-                        </>
-                      )}
-                    </Button>
-                  </div>
-                )}
-
-                {/* ── Theme & Appearance Preferences ── */}
-                <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800/80 flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2 text-slate-700 dark:text-slate-300 font-medium">
-                    {theme === "dark" ? <Moon className="w-3.5 h-3.5 text-indigo-400" /> : <Sun className="w-3.5 h-3.5 text-amber-500" />}
-                    <span>{language === "kh" ? "ទម្រង់រូបរាង (Theme)" : "Appearance"}</span>
-                  </div>
-                  <div className="flex items-center gap-1.5 bg-slate-200/80 dark:bg-slate-800/80 p-0.5 rounded-xl border border-slate-300 dark:border-slate-700">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setTheme("light")}
-                      className={`h-7 px-2.5 rounded-lg text-xs font-semibold transition-all ${
-                        theme === "light"
-                          ? "bg-white text-slate-900 shadow-xs"
-                          : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-                      }`}
-                    >
-                      <Sun className="w-3 h-3 text-amber-500 mr-1" />
-                      <span>{language === "kh" ? "ពន្លឺ" : "Light"}</span>
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setTheme("dark")}
-                      className={`h-7 px-2.5 rounded-lg text-xs font-semibold transition-all ${
-                        theme === "dark"
-                          ? "bg-slate-900 text-white shadow-xs"
-                          : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-                      }`}
-                    >
-                      <Moon className="w-3 h-3 text-indigo-400 mr-1" />
-                      <span>{language === "kh" ? "ងងឹត" : "Dark"}</span>
-                    </Button>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* Modal Actions Footer */}
-            <div className="flex items-center justify-between pt-3 border-t border-slate-200 dark:border-slate-800/80">
-              <Button
-                type="button"
-                variant="destructive"
-                size="sm"
-                onClick={() => logout()}
-                className="rounded-xl text-xs gap-1.5 cursor-pointer bg-rose-600 hover:bg-rose-700 text-white font-semibold"
-              >
-                <LogOut className="w-3.5 h-3.5" />
-                <span>{language === "kh" ? "ចាកចេញ" : "Sign Out"}</span>
-              </Button>
-
-              <div className="flex items-center gap-2">
-                {isEditingProfile ? (
-                  <>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={cancelProfileEdit}
-                      disabled={isSavingProfile}
-                      className="rounded-xl text-xs border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                    >
-                      {language === "kh" ? "បោះបង់" : "Cancel"}
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      onClick={() => void handleSaveProfile()}
-                      disabled={isSavingProfile}
-                      className="rounded-xl text-xs bg-emerald-600 hover:bg-emerald-500 text-white gap-1.5 cursor-pointer font-semibold shadow-md shadow-emerald-600/20"
-                    >
-                      {isSavingProfile ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
-                      {language === "kh" ? "រក្សាទុក" : "Save Changes"}
-                    </Button>
-                  </>
-                ) : (
-                  <>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={beginProfileEdit}
-                      className="rounded-xl text-xs border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white gap-1.5 cursor-pointer"
-                    >
-                      <Pencil className="w-3.5 h-3.5 text-emerald-500 dark:text-emerald-400" />
-                      <span>{language === "kh" ? "កែប្រែគណនី" : "Edit Profile"}</span>
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setIsProfileModalOpen(false)}
-                      className="rounded-xl text-xs border-slate-300 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                    >
-                      {language === "kh" ? "បិទ" : "Close"}
-                    </Button>
-                  </>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* ── 3. Modernized Profile Settings Modal ── */}
+      <UserProfileModal
+        isOpen={isProfileModalOpen}
+        onClose={() => setIsProfileModalOpen(false)}
+        displayName={displayName}
+        username={username || ""}
+        cleanHandle={cleanHandle}
+        isUsernameEmail={isUsernameEmail}
+        email={email}
+        isEmailVerified={isEmailVerified}
+        phoneNumber={phoneNumber}
+        organization={organization}
+        preferredLanguage={preferredLanguage}
+        accountStatus={accountStatus}
+        primaryRole={primaryRole}
+        applicationRoles={applicationRoles}
+        formattedJoinedDate={formattedJoinedDate}
+        userInitials={userInitials}
+        profileImageUrl={profileImageUrl}
+        accountSub={accountSub}
+        token={token}
+        apiUrl={apiUrl}
+        onRefreshProfile={refreshProfile}
+        onLogout={logout}
+        onSessionExpired={handleSessionExpired}
+        onOpenRoleCapabilities={() => setIsRoleCapabilitiesModalOpen(true)}
+        researcherApplicationStatus={
+          (profile?.profilePreferences as Record<string, any> | undefined)?.researcher_application?.status
+        }
+        theme={theme}
+        setTheme={setTheme}
+        onUpdateMeta={({ phoneNumber, organization, preferredLanguage }) => {
+          setPhoneNumber(phoneNumber);
+          setOrganization(organization);
+          setPreferredLanguage(preferredLanguage);
+        }}
+      />
 
       {/* Role Capabilities Reference Modal */}
       <RoleCapabilitiesModal
