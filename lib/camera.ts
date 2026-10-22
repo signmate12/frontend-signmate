@@ -3,6 +3,106 @@ export type DetectedHand = {
   landmarks: Array<{ x: number; y: number; z: number }>;
 };
 
+export const HAND_CONNECTIONS: [number, number][] = [
+  // Thumb
+  [0, 1],
+  [1, 2],
+  [2, 3],
+  [3, 4],
+  // Index finger
+  [0, 5],
+  [5, 6],
+  [6, 7],
+  [7, 8],
+  // Middle finger
+  [9, 10],
+  [10, 11],
+  [11, 12],
+  // Ring finger
+  [13, 14],
+  [14, 15],
+  [15, 16],
+  // Pinky finger
+  [0, 17],
+  [17, 18],
+  [18, 19],
+  [19, 20],
+  // Palm knuckle bridge connections
+  [5, 9],
+  [9, 13],
+  [13, 17],
+  // Palm center connection (wrist to middle knuckle)
+  [0, 9],
+];
+
+export interface DrawHandLandmarksOptions {
+  boneColor?: string;
+  boneWidth?: number;
+  jointFillColor?: string;
+  jointBorderColor?: string;
+  jointRadius?: number;
+  jointBorderWidth?: number;
+}
+
+export function drawHandLandmarks(
+  ctx: CanvasRenderingContext2D,
+  hands: DetectedHand[],
+  width: number,
+  height: number,
+  options: DrawHandLandmarksOptions = {}
+): void {
+  const {
+    boneColor = "#ffffff",
+    boneWidth = 3.5,
+    jointFillColor = "#ef4444",
+    jointBorderColor = "#ffffff",
+    jointRadius = 4.5,
+    jointBorderWidth = 1.8,
+  } = options;
+
+  ctx.clearRect(0, 0, width, height);
+
+  for (const hand of hands) {
+    if (!hand.landmarks || hand.landmarks.length < 21) continue;
+
+    // 1. Draw connecting skeletal bones (crisp white lines)
+    ctx.strokeStyle = boneColor;
+    ctx.lineWidth = boneWidth;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+
+    for (const [startIdx, endIdx] of HAND_CONNECTIONS) {
+      const p1 = hand.landmarks[startIdx];
+      const p2 = hand.landmarks[endIdx];
+      if (p1 && p2) {
+        ctx.beginPath();
+        ctx.moveTo(p1.x * width, p1.y * height);
+        ctx.lineTo(p2.x * width, p2.y * height);
+        ctx.stroke();
+      }
+    }
+
+    // 2. Draw landmark joints (vivid red dots with crisp white outer border)
+    for (const pt of hand.landmarks) {
+      if (!pt) continue;
+      const cx = pt.x * width;
+      const cy = pt.y * height;
+
+      // Outer border circle (white)
+      ctx.beginPath();
+      ctx.arc(cx, cy, jointRadius + jointBorderWidth, 0, 2 * Math.PI);
+      ctx.fillStyle = jointBorderColor;
+      ctx.fill();
+
+      // Inner filled circle (vivid red)
+      ctx.beginPath();
+      ctx.arc(cx, cy, jointRadius, 0, 2 * Math.PI);
+      ctx.fillStyle = jointFillColor;
+      ctx.fill();
+    }
+  }
+}
+
 const FRAME_WINDOW = 30;
 const FEATURES_PER_HAND = 63;
 

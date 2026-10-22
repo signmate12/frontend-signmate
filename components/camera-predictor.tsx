@@ -6,7 +6,7 @@ import { Camera, Loader2, StopCircle, Play, AlertCircle, RefreshCw } from "lucid
 import { toast } from "sonner";
 
 import { getRecognitionRules, predictLandmarks, type Prediction } from "@/lib/api";
-import { buildPredictionSequence, type DetectedHand } from "@/lib/camera";
+import { buildPredictionSequence, drawHandLandmarks, type DetectedHand } from "@/lib/camera";
 import {
   PredictionEventGate,
   TemporalPredictionSmoother,
@@ -264,7 +264,7 @@ export function CameraPredictor({
           }
         }
 
-        // Render landmark points on overlay canvas
+        // Render landmark points & skeletal connections on overlay canvas
         if (canvasRef.current) {
           const canvas = canvasRef.current;
           if (canvas.width !== video.videoWidth || canvas.height !== video.videoHeight) {
@@ -273,17 +273,7 @@ export function CameraPredictor({
           }
           const ctx = canvas.getContext("2d");
           if (ctx) {
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-            if (hands.length > 0) {
-              for (const hand of hands) {
-                ctx.fillStyle = "#10b981";
-                for (const pt of hand.landmarks) {
-                  ctx.beginPath();
-                  ctx.arc(pt.x * canvas.width, pt.y * canvas.height, 3.5, 0, 2 * Math.PI);
-                  ctx.fill();
-                }
-              }
-            }
+            drawHandLandmarks(ctx, hands, canvas.width, canvas.height);
           }
         }
 

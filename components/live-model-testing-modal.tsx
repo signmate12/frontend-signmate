@@ -23,7 +23,7 @@ import {
 import { toast } from "sonner";
 
 import { testModelPrediction, type ModelTestResult, type ModelTestCandidate } from "@/lib/api";
-import { buildPredictionSequence, type DetectedHand } from "@/lib/camera";
+import { buildPredictionSequence, drawHandLandmarks, type DetectedHand } from "@/lib/camera";
 import { TemporalPredictionSmoother } from "@/lib/recognition";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -50,21 +50,6 @@ const MODEL_URL =
   "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
 const LOCAL_WASM_PATH = "/mediapipe/wasm";
 const CDN_WASM_URL = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.0.1/wasm";
-
-const HAND_CONNECTIONS: [number, number][] = [
-  // Thumb
-  [0, 1], [1, 2], [2, 3], [3, 4],
-  // Index
-  [0, 5], [5, 6], [6, 7], [7, 8],
-  // Middle
-  [9, 10], [10, 11], [11, 12],
-  // Ring
-  [13, 14], [14, 15], [15, 16],
-  // Pinky
-  [0, 17], [17, 18], [18, 19], [19, 20],
-  // Palm connections
-  [5, 9], [9, 13], [13, 17],
-];
 
 type HistoryEntry = {
   id: string;
@@ -147,46 +132,7 @@ export function LiveModelTestingModal({
 
   // Draw skeleton connections and landmark points
   const drawSkeleton = useCallback((ctx: CanvasRenderingContext2D, hands: DetectedHand[], width: number, height: number) => {
-    ctx.clearRect(0, 0, width, height);
-
-    hands.forEach((hand, handIdx) => {
-      const isRight = hand.handedness.toLowerCase().includes("right");
-      const boneColor = isRight ? "#06b6d4" : "#10b981"; // Cyan for right, Emerald for left
-      const jointColor = "#ffffff";
-
-      // 1. Draw bones (connections)
-      ctx.strokeStyle = boneColor;
-      ctx.lineWidth = 2.5;
-      ctx.lineCap = "round";
-      ctx.lineJoin = "round";
-
-      HAND_CONNECTIONS.forEach(([startIdx, endIdx]) => {
-        const p1 = hand.landmarks[startIdx];
-        const p2 = hand.landmarks[endIdx];
-        if (p1 && p2) {
-          ctx.beginPath();
-          ctx.moveTo(p1.x * width, p1.y * height);
-          ctx.lineTo(p2.x * width, p2.y * height);
-          ctx.stroke();
-        }
-      });
-
-      // 2. Draw joints (points)
-      hand.landmarks.forEach((pt, idx) => {
-        const isFingertip = [4, 8, 12, 16, 20].includes(idx);
-        const isWrist = idx === 0;
-
-        const radius = isWrist ? 5.5 : isFingertip ? 4.5 : 3;
-
-        ctx.beginPath();
-        ctx.arc(pt.x * width, pt.y * height, radius, 0, 2 * Math.PI);
-        ctx.fillStyle = isFingertip ? "#f59e0b" : jointColor; // Amber tips
-        ctx.fill();
-        ctx.strokeStyle = boneColor;
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
-      });
-    });
+    drawHandLandmarks(ctx, hands, width, height);
   }, []);
 
   // Animation frame loop
