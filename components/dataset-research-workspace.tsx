@@ -272,7 +272,7 @@ export function DatasetResearchWorkspace({
   const handleTrainSubmit = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (!token || !selectedVersion) return;
-    const tag = modelVersionInput.trim() || `cadt20-${selectedVersion.id.slice(0, 8)}`;
+    const tag = modelVersionInput.trim() || `model-${selectedVersion.id.slice(0, 8)}`;
     setSubmittingTraining(true);
     setError("");
     try {
@@ -689,7 +689,7 @@ export function DatasetResearchWorkspace({
                 maxLength={255}
                 value={directTitle}
                 onChange={(event) => setDirectTitle(event.target.value)}
-                placeholder={copy.title + " (e.g. CADT20 Sign Collection)"}
+                placeholder={copy.title + (language === "kh" ? " (ឧ. សំណុំទិន្នន័យភាសាសញ្ញា, CADT20)" : " (e.g. Khmer Sign Vocabulary, Medical Signs, CADT20)")}
                 className="text-xs h-9 font-medium"
               />
             </div>
@@ -741,7 +741,7 @@ export function DatasetResearchWorkspace({
                 type="url"
                 value={directUrl}
                 onChange={(event) => setDirectUrl(event.target.value)}
-                placeholder={copy.datasetZipUrlPlaceholder || "https://example.com/cadt20_dataset.zip"}
+                placeholder={copy.datasetZipUrlPlaceholder || "https://example.com/dataset.zip"}
                 className="text-xs h-10 font-mono"
               />
             </div>
@@ -801,7 +801,7 @@ export function DatasetResearchWorkspace({
               className="text-xs h-7 px-2 cursor-pointer"
             >
               {showFolderGuide ? <ChevronUp className="h-3.5 w-3.5 mr-1" /> : <ChevronDown className="h-3.5 w-3.5 mr-1" />}
-              {showFolderGuide ? "Hide Guide" : "Show Guide"}
+              {showFolderGuide ? (language === "kh" ? "លាក់ការណែនាំ" : "Hide Guide") : (language === "kh" ? "មើលការណែនាំ" : "Show Guide")}
             </Button>
           </div>
 
@@ -818,19 +818,21 @@ export function DatasetResearchWorkspace({
                     <span>Valid Archive Structure (Recommended)</span>
                   </div>
                   <pre className="p-2.5 rounded bg-background/80 font-mono text-[11px] overflow-x-auto text-muted-foreground border leading-tight">
-{`cadt20_dataset.zip
-├── book/
+{`my_sign_dataset.zip
+├── hello/
 │   ├── signer01/
-│   │   └── sample_01.jpg
-│   └── sample_02.png
-├── where/
+│   │   └── sample_01.mp4
+│   └── sample_02.mp4
+├── doctor/
 │   └── clip_01.mp4
-├── teacher/
-│   └── sample_03.webp
-└── ... (approved CADT20 folders)`}
+├── water/
+│   └── sample_03.mp4
+└── ... (any sign folders)`}
                   </pre>
                   <p className="text-[11px] text-muted-foreground">
-                    Subfolders must match the approved CADT20 label slugs. Signer folders (e.g. <code>signer01/</code>) under the label are optional but recommended.
+                    {language === "kh"
+                      ? "រៀបចំឯកសារទៅក្នុងថតដែលមានឈ្មោះតាមសញ្ញានីមួយៗ (ឧ. hello/, doctor/, water/)។ ថតឈ្មោះអ្នកធ្វើសញ្ញា (ឧ. signer01/) គឺស្រេចចិត្ត ប៉ុន្តែត្រូវបានលើកទឹកចិត្ត។"
+                      : "Organize files inside folders named after each sign (e.g. hello/, doctor/, water/). Subfolders for signers (e.g. signer01/) are optional but recommended."}
                   </p>
                 </div>
 
@@ -841,17 +843,16 @@ export function DatasetResearchWorkspace({
                   </div>
                   <pre className="p-2.5 rounded bg-background/80 font-mono text-[11px] overflow-x-auto text-muted-foreground border leading-tight">
 {`❌ dataset.zip
-    └── DataSet/           <-- Generic wrapper folder
-        └── img01.jpg
+    └── sample01.mp4       <-- Placed directly at root without a sign folder!
 
 ❌ dataset.zip
-    └── sample01.jpg       <-- Placed directly at root!
-
-❌ dataset.zip
-    └── books/             <-- Typo (must be 'book')`}
+    └── DataSet/           <-- Generic wrapper with no sign folders
+        └── img01.jpg`}
                   </pre>
                   <p className="text-[11px] text-muted-foreground">
-                    Do not wrap samples in a generic folder or place them at the ZIP root without label folders.
+                    {language === "kh"
+                      ? "សូមកុំដាក់ឯកសារនៅ root ផ្ទាល់ដោយគ្មានថតសញ្ញា ឬដាក់ក្នុងថតទូទៅតែមួយ។"
+                      : "Do not place media directly at the ZIP root without a sign folder or wrap them in an ambiguous generic folder."}
                   </p>
                 </div>
               </div>
@@ -859,11 +860,11 @@ export function DatasetResearchWorkspace({
           )}
         </div>
 
-        {/* Approved CADT20 Label Reference Directory */}
+        {/* CADT20 Benchmark Reference Directory */}
         <div className="rounded-xl border bg-muted/20 p-4 space-y-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Badge variant="outline" className="text-[11px]">20 Labels</Badge>
+              <Badge variant="outline" className="text-[11px]">CADT20 Benchmark</Badge>
               <span className="font-semibold text-sm">{copy.approvedLabelsRef}</span>
             </div>
             <Button
@@ -874,7 +875,9 @@ export function DatasetResearchWorkspace({
               className="text-xs h-7 px-2 cursor-pointer"
             >
               {showLabelReference ? <ChevronUp className="h-3.5 w-3.5 mr-1" /> : <ChevronDown className="h-3.5 w-3.5 mr-1" />}
-              {showLabelReference ? "Hide Labels" : "View 20 Approved Labels"}
+              {showLabelReference
+                ? (language === "kh" ? "លាក់បញ្ជី" : "Hide Glossary")
+                : (language === "kh" ? "មើលបញ្ជីសញ្ញាស្តង់ដារ" : "View CADT20 Glossary")}
             </Button>
           </div>
 
@@ -1313,7 +1316,7 @@ export function DatasetResearchWorkspace({
                         <div>
                           <div className="flex items-center gap-2">
                             <CardTitle className="text-lg font-bold">{selectedCollection.title}</CardTitle>
-                            <Badge variant="outline" className="text-[11px]">cadt20-v1</Badge>
+                            <Badge variant="outline" className="text-[11px] font-mono">Sign Dataset</Badge>
                           </div>
                           {selectedCollection.description && (
                             <p className="mt-1 text-xs text-muted-foreground">{selectedCollection.description}</p>
@@ -1866,12 +1869,18 @@ export function DatasetResearchWorkspace({
                               }}
                               className="h-7 rounded-lg border bg-background px-2 text-xs font-medium focus:ring-1 focus:ring-primary outline-none cursor-pointer"
                             >
-                              <option value="all">{copy.allLabels} (20)</option>
-                              {CADT20_LABELS.map((lbl) => (
-                                <option key={lbl.name} value={lbl.name}>
-                                  {lbl.name} ({lbl.khmer_gloss})
-                                </option>
-                              ))}
+                              <option value="all">{copy.allLabels}</option>
+                              {Array.from(new Set([
+                                ...CADT20_LABELS.map((lbl) => lbl.name),
+                                ...(samplesPage?.items?.map((s) => s.label_key) || [])
+                              ])).map((lblKey) => {
+                                const matched = CADT20_LABELS.find((c) => c.name === lblKey);
+                                return (
+                                  <option key={lblKey} value={lblKey}>
+                                    {lblKey} {matched ? `(${matched.khmer_gloss})` : ""}
+                                  </option>
+                                );
+                              })}
                             </select>
                           </div>
                         </div>
