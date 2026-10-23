@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { buildPredictionSequence, drawHandLandmarks, HAND_CONNECTIONS } from "./camera";
+import { buildPredictionSequence, computeHandBoundingBox, drawHandLandmarks, HAND_CONNECTIONS } from "./camera";
 
 describe("buildPredictionSequence", () => {
   it("pads one detected hand and repeats it for the backend model window", () => {
@@ -72,5 +72,31 @@ describe("drawHandLandmarks", () => {
     expect(() => drawHandLandmarks(mockCtx, [], 640, 480)).not.toThrow();
     expect(mockCtx.clearRect).toHaveBeenCalledWith(0, 0, 640, 480);
     expect(mockCtx.stroke).not.toHaveBeenCalled();
+  });
+});
+
+describe("computeHandBoundingBox", () => {
+  it("returns null for empty landmarks", () => {
+    expect(computeHandBoundingBox([])).toBeNull();
+  });
+
+  it("calculates padded normalized coordinates and dimensions correctly", () => {
+    const landmarks = [
+      { x: 0.2, y: 0.3, z: 0 },
+      { x: 0.6, y: 0.7, z: 0 },
+    ];
+    const box = computeHandBoundingBox(landmarks, 0.1);
+    expect(box).not.toBeNull();
+    if (!box) return;
+
+    // Range X is 0.4, padding is 0.04 -> minX ~ 0.16, maxX ~ 0.64
+    expect(box.minX).toBeLessThanOrEqual(0.2);
+    expect(box.maxX).toBeGreaterThanOrEqual(0.6);
+    expect(box.minY).toBeLessThanOrEqual(0.3);
+    expect(box.maxY).toBeGreaterThanOrEqual(0.7);
+    expect(box.width).toBeGreaterThan(0.4);
+    expect(box.height).toBeGreaterThan(0.4);
+    expect(box.centerX).toBeCloseTo(0.4, 1);
+    expect(box.centerY).toBeCloseTo(0.5, 1);
   });
 });

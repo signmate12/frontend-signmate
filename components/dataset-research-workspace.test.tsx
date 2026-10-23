@@ -33,6 +33,8 @@ describe("DatasetResearchWorkspace", () => {
     expect(html).toContain(copy.uploadModeZip);
     expect(html).toContain(copy.uploadModeUrl);
     expect(html).toContain(copy.dragAndDropZip);
+    expect(html).toContain(copy.downloadStarterZip);
+    expect(html).toContain("signmate-dataset-template.zip");
     expect(html).not.toContain("Multi-Step");
   });
 });

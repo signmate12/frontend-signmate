@@ -2,11 +2,32 @@
 
 import { useEffect, useRef, useState } from "react";
 import { FilesetResolver, HandLandmarker } from "@mediapipe/tasks-vision";
-import { Camera, Loader2, StopCircle, Play, AlertCircle, RefreshCw } from "lucide-react";
+import {
+  Camera,
+  Loader2,
+  StopCircle,
+  Play,
+  AlertCircle,
+  RefreshCw,
+  Volume2,
+  Eye,
+  EyeOff,
+  Crosshair,
+  Sparkles,
+  Zap,
+  Activity,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import { getRecognitionRules, predictLandmarks, type Prediction } from "@/lib/api";
-import { buildPredictionSequence, drawHandLandmarks, type DetectedHand } from "@/lib/camera";
+import {
+  buildPredictionSequence,
+  computeHandBoundingBox,
+  drawHandLandmarks,
+  type DetectedHand,
+  type HandBoundingBox,
+} from "@/lib/camera";
+import { speakTranslation, playAudioChime } from "@/lib/speech";
 import {
   PredictionEventGate,
   TemporalPredictionSmoother,
@@ -74,6 +95,20 @@ export function CameraPredictor({
   const [handsCount, setHandsCount] = useState<number>(0);
   const [stabilityRatio, setStabilityRatio] = useState<number | null>(null);
 
+  // Real-time AI HUD telemetry and visual controls
+  const [detectedBoxes, setDetectedBoxes] = useState<
+    Array<{ handedness: string; box: HandBoundingBox }>
+  >([]);
+  const [activePrediction, setActivePrediction] = useState<Prediction | null>(null);
+  const [fps, setFps] = useState<number>(30);
+  const [inferenceLatencyMs, setInferenceLatencyMs] = useState<number>(0);
+  const [showBoundingBoxes, setShowBoundingBoxes] = useState<boolean>(true);
+  const [showSkeleton, setShowSkeleton] = useState<boolean>(true);
+
+  const fpsFrameCountRef = useRef(0);
+  const fpsLastTimeRef = useRef(performance.now());
+  const activePredictionTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
   const { t, language } = useLanguage();
 
   function stopCamera() {
@@ -98,6 +133,12 @@ export function CameraPredictor({
     onHandPresenceRef.current?.(false);
     setHandsCount(0);
     setStabilityRatio(null);
+    setDetectedBoxes([]);
+    setActivePrediction(null);
+    if (activePredictionTimeoutRef.current) {
+      clearTimeout(activePredictionTimeoutRef.current);
+      activePredictionTimeoutRef.current = null;
+    }
     setRunning(false);
     onStatusRef.current(language === "kh" ? "កាមេរ៉ាត្រូវបានបញ្ឈប់។" : "Camera stopped.");
   }
@@ -243,6 +284,17 @@ export function CameraPredictor({
         const monotonicTimestamp = Math.max(nowMs, lastTimestampRef.current + 1);
         lastTimestampRef.current = monotonicTimestamp;
 
+        // Calculate dynamic real-time FPS
+        fpsFrameCountRef.current++;
+        if (nowMs - fpsLastTimeRef.current >= 600) {
+          const computedFps = Math.round(
+            (fpsFrameCountRef.current * 1000) / (nowMs - fpsLastTimeRef.current)
+          );
+          setFps(Math.max(1, computedFps));
+          fpsFrameCountRef.current = 0;
+          fpsLastTimeRef.current = nowMs;
+        }
+
         const result = landmarker.detectForVideo(video, monotonicTimestamp);
         const hands: DetectedHand[] = result.landmarks.map((landmarks, index) => ({
           handedness: result.handedness[index]?.[0]?.categoryName ?? "",
@@ -257,7 +309,15 @@ export function CameraPredictor({
             handPresenceEmittedRef.current = true;
             onHandPresenceRef.current?.(true);
           }
+          const boxes = hands
+            .map((h) => ({
+              handedness: h.handedness,
+              box: computeHandBoundingBox(h.landmarks),
+            }))
+            .filter((item): item is { handedness: string; box: HandBoundingBox } => item.box !== null);
+          setDetectedBoxes(boxes);
         } else {
+          setDetectedBoxes([]);
           if (handPresenceEmittedRef.current && nowMs - lastHandSeenMsRef.current > 350) {
             handPresenceEmittedRef.current = false;
             onHandPresenceRef.current?.(false);
@@ -273,7 +333,11 @@ export function CameraPredictor({
           }
           const ctx = canvas.getContext("2d");
           if (ctx) {
-            drawHandLandmarks(ctx, hands, canvas.width, canvas.height);
+            if (showSkeleton) {
+              drawHandLandmarks(ctx, hands, canvas.width, canvas.height);
+            } else {
+              ctx.clearRect(0, 0, canvas.width, canvas.height);
+            }
           }
         }
 
@@ -286,11 +350,23 @@ export function CameraPredictor({
         ) {
           requestingRef.current = true;
           lastRequestRef.current = now;
+          const reqStart = performance.now();
           predictLandmarks(apiUrl, buildPredictionSequence(hands), fetch, accessToken)
             .then((res) => {
+              const latency = Math.round(performance.now() - reqStart);
+              setInferenceLatencyMs(latency);
               const smoothed = smootherRef.current.push(res, Date.now());
               setStabilityRatio(smoothed.stabilityRatio);
               onPredictionRef.current(smoothed.prediction);
+              setActivePrediction(smoothed.prediction);
+
+              if (activePredictionTimeoutRef.current) {
+                clearTimeout(activePredictionTimeoutRef.current);
+              }
+              activePredictionTimeoutRef.current = setTimeout(() => {
+                setActivePrediction(null);
+              }, 4000);
+
               onStatusRef.current(
                 language === "kh"
                   ? `បានរកឃើញ: ${smoothed.prediction.khmer_text || smoothed.prediction.text} (${Math.round(smoothed.prediction.confidence * 100)}%)`
@@ -418,30 +494,171 @@ export function CameraPredictor({
           </div>
         )}
 
-        {/* Live recording indicator */}
+        {/* ── Real-Time HUD Reticle Bounding Boxes ── */}
+        {running && showBoundingBoxes && detectedBoxes.map((item, idx) => {
+          const leftPercent = Math.max(0, Math.min(95, (1 - item.box.maxX) * 100));
+          const topPercent = Math.max(0, Math.min(95, item.box.minY * 100));
+          const widthPercent = Math.min(100 - leftPercent, item.box.width * 100);
+          const heightPercent = Math.min(100 - topPercent, item.box.height * 100);
+          const isRight = item.handedness.toLowerCase() === "right";
+
+          return (
+            <div
+              key={idx}
+              className="absolute pointer-events-none transition-all duration-75 ease-out z-10"
+              style={{
+                left: `${leftPercent}%`,
+                top: `${topPercent}%`,
+                width: `${widthPercent}%`,
+                height: `${heightPercent}%`,
+              }}
+            >
+              {/* Corner Brackets Reticle */}
+              <div className="relative w-full h-full border border-emerald-500/30 rounded-xl">
+                {/* Top-Left Bracket */}
+                <div className="absolute -top-1 -left-1 w-4 h-4 border-t-2 border-l-2 border-emerald-400 rounded-tl-sm shadow-[0_0_8px_rgba(52,211,153,0.8)]" />
+                {/* Top-Right Bracket */}
+                <div className="absolute -top-1 -right-1 w-4 h-4 border-t-2 border-r-2 border-emerald-400 rounded-tr-sm shadow-[0_0_8px_rgba(52,211,153,0.8)]" />
+                {/* Bottom-Left Bracket */}
+                <div className="absolute -bottom-1 -left-1 w-4 h-4 border-b-2 border-l-2 border-emerald-400 rounded-bl-sm shadow-[0_0_8px_rgba(52,211,153,0.8)]" />
+                {/* Bottom-Right Bracket */}
+                <div className="absolute -bottom-1 -right-1 w-4 h-4 border-b-2 border-r-2 border-emerald-400 rounded-br-sm shadow-[0_0_8px_rgba(52,211,153,0.8)]" />
+
+                {/* Floating Chirality & Tracking Badge */}
+                <div className="absolute -top-8 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full bg-slate-950/90 border border-emerald-500/40 backdrop-blur-md shadow-md text-white whitespace-nowrap flex items-center gap-1.5 select-none animate-in fade-in duration-150">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                  <span className="text-[10px] font-bold text-emerald-300">
+                    {isRight
+                      ? language === "kh" ? "ដៃស្តាំ" : "Right Hand"
+                      : language === "kh" ? "ដៃឆ្វេង" : "Left Hand"}
+                  </span>
+                  {activePrediction && activePrediction.confidence > 0 && (
+                    <>
+                      <span className="text-slate-600 text-[10px]">·</span>
+                      <span className="text-[10px] font-mono font-bold text-emerald-400">
+                        {Math.round(activePrediction.confidence * 100)}%
+                      </span>
+                    </>
+                  )}
+                </div>
+              </div>
+            </div>
+          );
+        })}
+
+        {/* ── Top Telemetry & Controls Bar ── */}
         {running && (
-          <div className="absolute top-4 left-4 flex items-center gap-2 rounded-full bg-black/70 border border-white/10 px-3.5 py-1.5 text-xs font-semibold text-green-400 backdrop-blur-md shadow-lg">
-            <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-green-400 shadow-[0_0_8px_rgba(74,222,128,0.8)]" />
-            <span>{t.translate.recording}</span>
+          <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2 z-20 pointer-events-auto">
+            {/* Live Indicator & Telemetry */}
+            <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 rounded-full bg-black/75 border border-white/10 px-3 py-1.5 text-xs font-semibold text-green-400 backdrop-blur-md shadow-lg">
+                <span className="h-2 w-2 animate-pulse rounded-full bg-green-400 shadow-[0_0_8px_rgba(74,222,128,0.8)]" />
+                <span>{t.translate.recording}</span>
+              </div>
+
+              <div className="hidden sm:flex items-center gap-2 rounded-full bg-slate-950/75 border border-white/10 px-2.5 py-1 text-[11px] font-mono text-slate-300 backdrop-blur-md">
+                <Activity className="w-3 h-3 text-cyan-400" />
+                <span>{fps} FPS</span>
+                {inferenceLatencyMs > 0 && (
+                  <>
+                    <span className="text-slate-600">·</span>
+                    <span className="text-emerald-400 font-semibold">{inferenceLatencyMs}ms</span>
+                  </>
+                )}
+              </div>
+            </div>
+
+            {/* Visual HUD Toggles & Hand Indicator */}
+            <div className="flex items-center gap-1.5">
+              {handsCount > 0 && (
+                <div className="flex items-center gap-1.5 rounded-full bg-emerald-950/80 border border-emerald-500/40 px-2.5 py-1 text-xs font-semibold text-emerald-400 backdrop-blur-md shadow-lg">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-ping" />
+                  <span>{language === "kh" ? `ដៃ (${handsCount})` : `Hand (${handsCount})`}</span>
+                </div>
+              )}
+
+              {/* Toggle Bounding Box */}
+              <button
+                type="button"
+                onClick={() => setShowBoundingBoxes(!showBoundingBoxes)}
+                className={`h-7 px-2 rounded-lg text-[10px] font-bold border transition-colors flex items-center gap-1 backdrop-blur-md cursor-pointer ${
+                  showBoundingBoxes
+                    ? "bg-emerald-500/20 border-emerald-500/40 text-emerald-300"
+                    : "bg-black/60 border-white/10 text-slate-400 hover:text-white"
+                }`}
+                title={language === "kh" ? "បិទ/បើកប្រអប់កំណត់ដៃ" : "Toggle Bounding Box"}
+              >
+                <Crosshair className="w-3 h-3" />
+                <span className="hidden md:inline">{language === "kh" ? "ប្រអប់" : "Box"}</span>
+              </button>
+
+              {/* Toggle Skeleton */}
+              <button
+                type="button"
+                onClick={() => setShowSkeleton(!showSkeleton)}
+                className={`h-7 px-2 rounded-lg text-[10px] font-bold border transition-colors flex items-center gap-1 backdrop-blur-md cursor-pointer ${
+                  showSkeleton
+                    ? "bg-cyan-500/20 border-cyan-500/40 text-cyan-300"
+                    : "bg-black/60 border-white/10 text-slate-400 hover:text-white"
+                }`}
+                title={language === "kh" ? "បិទ/បើកឆ្អឹងដៃ" : "Toggle Skeleton"}
+              >
+                {showSkeleton ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
+                <span className="hidden md:inline">{language === "kh" ? "ឆ្អឹងដៃ" : "Skeleton"}</span>
+              </button>
+            </div>
           </div>
         )}
 
-        {/* Live hand presence & temporal smoother indicator */}
-        {running && handsCount > 0 && (
-          <div className="absolute top-4 right-4 flex flex-col items-end gap-1.5">
-            <div className="flex items-center gap-1.5 rounded-full bg-emerald-950/80 border border-emerald-500/40 px-3 py-1 text-xs font-semibold text-emerald-400 backdrop-blur-md shadow-lg">
-              <span className="h-2 w-2 rounded-full bg-emerald-400 animate-ping" />
-              <span>{language === "kh" ? `ចាប់បានដៃ (${handsCount})` : `Hand Detected (${handsCount})`}</span>
-            </div>
-            {stabilityRatio !== null && stabilityRatio > 0 && (
-              <div className="flex items-center gap-1.5 rounded-full bg-slate-950/80 border border-cyan-500/30 px-2.5 py-0.5 text-[10px] font-mono text-cyan-300 backdrop-blur-md">
-                <span>
-                  {language === "kh"
-                    ? `ស្ថិរភាព EMA: ${Math.round(stabilityRatio * 100)}%`
-                    : `EMA Stabilized · ${Math.round(stabilityRatio * 100)}%`}
-                </span>
+        {/* ── Bottom HUD Sign Recognition Card ── */}
+        {running && activePrediction && (
+          <div className="absolute bottom-3 left-3 right-3 sm:left-auto sm:right-3 sm:max-w-md p-3 rounded-2xl bg-slate-950/90 border border-emerald-500/40 backdrop-blur-md shadow-2xl shadow-black/80 flex items-center justify-between gap-3 z-20 animate-in slide-in-from-bottom-2 fade-in duration-200">
+            <div className="flex items-center gap-3 min-w-0">
+              <button
+                type="button"
+                onClick={() => {
+                  playAudioChime();
+                  speakTranslation({
+                    text: activePrediction.khmer_text || activePrediction.text,
+                    english: activePrediction.text,
+                    preferKhmer: language === "kh",
+                  });
+                }}
+                className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/25 flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+                title={language === "kh" ? "ស្តាប់ការបញ្ចេញសំឡេង" : "Pronounce sign"}
+              >
+                <Volume2 className="w-5 h-5" />
+              </button>
+
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className="font-bold text-base text-white tracking-wide truncate">
+                    {activePrediction.khmer_text || activePrediction.text}
+                  </span>
+                  <span className="text-xs text-slate-400 font-medium truncate">
+                    ({activePrediction.text})
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 mt-0.5">
+                  <div className="w-24 h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                    <div
+                      className="h-full bg-gradient-to-r from-emerald-500 to-teal-400 rounded-full transition-all duration-200"
+                      style={{ width: `${Math.round(activePrediction.confidence * 100)}%` }}
+                    />
+                  </div>
+                  <span className="text-[10px] font-mono text-emerald-400 font-bold">
+                    {Math.round(activePrediction.confidence * 100)}%
+                  </span>
+                </div>
               </div>
-            )}
+            </div>
+
+            <div className="shrink-0 flex items-center gap-1.5">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/30 text-[10px] font-bold text-emerald-400">
+                <Sparkles className="w-3 h-3" />
+                <span>{language === "kh" ? "ស្គាល់បាន" : "Verified"}</span>
+              </span>
+            </div>
           </div>
         )}
       </div>

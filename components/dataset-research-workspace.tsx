@@ -18,6 +18,8 @@ import {
   Info,
   Loader2,
   Link2,
+  Download,
+  FolderDown,
   Plus,
   RefreshCw,
   Search,
@@ -166,7 +168,7 @@ export function DatasetResearchWorkspace({
   const [labelSearch, setLabelSearch] = useState("");
   const [labelCategory, setLabelCategory] = useState<string>("all");
   const [showLabelReference, setShowLabelReference] = useState(false);
-  const [showFolderGuide, setShowFolderGuide] = useState(false);
+  const [showFolderGuide, setShowFolderGuide] = useState(true);
 
   // Direct Upload State
   const [uploadMode, setUploadMode] = useState<"zip" | "url">("zip");
@@ -709,30 +711,61 @@ export function DatasetResearchWorkspace({
 
           {/* Dropzone for ZIP or URL Input */}
           {uploadMode === "zip" ? (
-            <label className="flex min-h-36 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-primary/30 bg-muted/10 hover:bg-muted/20 p-6 text-center transition-all">
-              <UploadCloud className="h-8 w-8 text-primary mb-2" />
-              <span className="font-semibold text-sm text-foreground">
-                {directFile ? directFile.name : copy.dragAndDropZip}
-              </span>
-              {directFile ? (
-                <Badge variant="secondary" className="mt-2 text-xs font-mono">
-                  {(directFile.size / (1024 * 1024)).toFixed(2)} MB · Ready to upload
-                </Badge>
-              ) : (
-                <span className="text-xs text-muted-foreground mt-1">
-                  Supports .zip archives containing sign folders (up to 2 GiB)
+            <div className="space-y-3">
+              <label className="flex min-h-36 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-primary/30 bg-muted/10 hover:bg-muted/20 p-6 text-center transition-all">
+                <UploadCloud className="h-8 w-8 text-primary mb-2" />
+                <span className="font-semibold text-sm text-foreground">
+                  {directFile ? directFile.name : copy.dragAndDropZip}
                 </span>
-              )}
-              <input
-                type="file"
-                accept=".zip,application/zip,application/x-zip-compressed"
-                className="hidden"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) setDirectFile(file);
-                }}
-              />
-            </label>
+                {directFile ? (
+                  <Badge variant="secondary" className="mt-2 text-xs font-mono">
+                    {(directFile.size / (1024 * 1024)).toFixed(2)} MB · Ready to upload
+                  </Badge>
+                ) : (
+                  <span className="text-xs text-muted-foreground mt-1">
+                    Supports .zip archives containing sign folders (up to 2 GiB)
+                  </span>
+                )}
+                <input
+                  type="file"
+                  accept=".zip,application/zip,application/x-zip-compressed"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) setDirectFile(file);
+                  }}
+                />
+              </label>
+
+              {/* Quick Starter ZIP Template Download Callout */}
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-3 rounded-xl border border-primary/20 bg-primary/[0.04]">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-lg bg-primary/15 text-primary flex items-center justify-center shrink-0">
+                    <FolderDown className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <p className="text-xs font-bold text-foreground">
+                      {copy.downloadStarterZip}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground">
+                      {copy.downloadStarterZipDesc}
+                    </p>
+                  </div>
+                </div>
+                <Button
+                  asChild
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-8 text-xs font-semibold gap-1.5 rounded-lg border-primary/30 text-primary hover:bg-primary/10 shrink-0 cursor-pointer w-full sm:w-auto"
+                >
+                  <a href="/downloads/signmate-dataset-template.zip" download="signmate-dataset-template.zip">
+                    <Download className="w-3.5 h-3.5" />
+                    <span>{language === "kh" ? "ទាញយកគំរូ (.zip)" : "Download Starter ZIP"}</span>
+                  </a>
+                </Button>
+              </div>
+            </div>
           ) : (
             <div className="space-y-1">
               <label className="text-xs font-semibold text-foreground">{copy.datasetZipUrl}</label>
@@ -834,6 +867,23 @@ export function DatasetResearchWorkspace({
                       ? "រៀបចំឯកសារទៅក្នុងថតដែលមានឈ្មោះតាមសញ្ញានីមួយៗ (ឧ. hello/, doctor/, water/)។ ថតឈ្មោះអ្នកធ្វើសញ្ញា (ឧ. signer01/) គឺស្រេចចិត្ត ប៉ុន្តែត្រូវបានលើកទឹកចិត្ត។"
                       : "Organize files inside folders named after each sign (e.g. hello/, doctor/, water/). Subfolders for signers (e.g. signer01/) are optional but recommended."}
                   </p>
+                  <div className="pt-2 border-t border-emerald-500/20 flex items-center justify-between gap-2">
+                    <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold">
+                      {language === "kh" ? "ចង់បានគំរូស្រាប់មែនទេ?" : "Ready-made starter structure:"}
+                    </span>
+                    <Button
+                      asChild
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="h-6 px-2 text-[10px] rounded-md border-emerald-500/30 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 gap-1 cursor-pointer"
+                    >
+                      <a href="/downloads/signmate-dataset-template.zip" download="signmate-dataset-template.zip">
+                        <Download className="w-3 h-3" />
+                        <span>{language === "kh" ? "ទាញយកគំរូ (.zip)" : "Download Template (.zip)"}</span>
+                      </a>
+                    </Button>
+                  </div>
                 </div>
 
                 <div className="rounded-lg border border-red-500/30 bg-red-500/5 p-3 space-y-2">
@@ -1127,7 +1177,7 @@ export function DatasetResearchWorkspace({
                           maxLength={255}
                           value={directTitle}
                           onChange={(event) => setDirectTitle(event.target.value)}
-                          placeholder={copy.title + " (e.g. CADT20 Sign Collection)"}
+                          placeholder={copy.title + (language === "kh" ? " (ឧ. សំណុំទិន្នន័យភាសាសញ្ញា, CADT20)" : " (e.g. Khmer Sign Vocabulary, CADT20)")}
                           className="text-xs"
                         />
 
@@ -1141,37 +1191,57 @@ export function DatasetResearchWorkspace({
                         />
 
                         {uploadMode === "zip" ? (
-                          <label className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-primary/30 bg-background/80 hover:bg-background p-3 text-center cursor-pointer transition-colors">
-                            <UploadCloud className="h-5 w-5 text-primary mb-1" />
-                            <span className="text-xs font-medium text-foreground">
-                              {directFile ? directFile.name : copy.dragAndDropZip}
-                            </span>
-                            {directFile ? (
-                              <span className="text-[10px] text-muted-foreground mt-0.5">
-                                {(directFile.size / (1024 * 1024)).toFixed(2)} MB
+                          <div className="space-y-2">
+                            <label className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-primary/30 bg-background/80 hover:bg-background p-3 text-center cursor-pointer transition-colors">
+                              <UploadCloud className="h-5 w-5 text-primary mb-1" />
+                              <span className="text-xs font-medium text-foreground">
+                                {directFile ? directFile.name : copy.dragAndDropZip}
                               </span>
-                            ) : (
-                              <span className="text-[10px] text-muted-foreground mt-0.5">
-                                .zip files up to 2 GB
+                              {directFile ? (
+                                <span className="text-[10px] text-muted-foreground mt-0.5">
+                                  {(directFile.size / (1024 * 1024)).toFixed(2)} MB
+                                </span>
+                              ) : (
+                                <span className="text-[10px] text-muted-foreground mt-0.5">
+                                  .zip files up to 2 GB
+                                </span>
+                              )}
+                              <input
+                                type="file"
+                                accept=".zip,application/zip,application/x-zip-compressed"
+                                className="hidden"
+                                onChange={(e) => {
+                                  const file = e.target.files?.[0];
+                                  if (file) setDirectFile(file);
+                                }}
+                              />
+                            </label>
+
+                            <div className="flex items-center justify-between p-2 rounded-lg border border-primary/20 bg-primary/[0.03]">
+                              <span className="text-[10px] text-muted-foreground">
+                                {copy.downloadStarterZipDesc}
                               </span>
-                            )}
-                            <input
-                              type="file"
-                              accept=".zip,application/zip,application/x-zip-compressed"
-                              className="hidden"
-                              onChange={(e) => {
-                                const file = e.target.files?.[0];
-                                if (file) setDirectFile(file);
-                              }}
-                            />
-                          </label>
+                              <Button
+                                asChild
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                className="h-6 px-2 text-[10px] text-primary hover:bg-primary/10 gap-1 cursor-pointer shrink-0"
+                              >
+                                <a href="/downloads/signmate-dataset-template.zip" download="signmate-dataset-template.zip">
+                                  <Download className="w-3 h-3" />
+                                  <span>{language === "kh" ? "ទាញយកគំរូ" : "Template (.zip)"}</span>
+                                </a>
+                              </Button>
+                            </div>
+                          </div>
                         ) : (
                           <Input
                             required
                             type="url"
                             value={directUrl}
                             onChange={(event) => setDirectUrl(event.target.value)}
-                            placeholder={copy.datasetZipUrlPlaceholder || "https://example.com/cadt20_dataset.zip"}
+                            placeholder={copy.datasetZipUrlPlaceholder || "https://example.com/dataset.zip"}
                             className="text-xs"
                           />
                         )}

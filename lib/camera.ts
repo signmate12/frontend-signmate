@@ -3,6 +3,56 @@ export type DetectedHand = {
   landmarks: Array<{ x: number; y: number; z: number }>;
 };
 
+export interface HandBoundingBox {
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
+  width: number;
+  height: number;
+  centerX: number;
+  centerY: number;
+}
+
+export function computeHandBoundingBox(
+  landmarks: Array<{ x: number; y: number; z: number }>,
+  padding = 0.06
+): HandBoundingBox | null {
+  if (!landmarks || landmarks.length === 0) return null;
+  let minX = 1;
+  let maxX = 0;
+  let minY = 1;
+  let maxY = 0;
+
+  for (const pt of landmarks) {
+    if (pt.x < minX) minX = pt.x;
+    if (pt.x > maxX) maxX = pt.x;
+    if (pt.y < minY) minY = pt.y;
+    if (pt.y > maxY) maxY = pt.y;
+  }
+
+  const rangeX = maxX - minX;
+  const rangeY = maxY - minY;
+  const padX = Math.max(0.02, rangeX * padding);
+  const padY = Math.max(0.02, rangeY * padding);
+
+  minX = Math.max(0, minX - padX);
+  maxX = Math.min(1, maxX + padX);
+  minY = Math.max(0, minY - padY);
+  maxY = Math.min(1, maxY + padY);
+
+  return {
+    minX,
+    minY,
+    maxX,
+    maxY,
+    width: Math.max(0.01, maxX - minX),
+    height: Math.max(0.01, maxY - minY),
+    centerX: (minX + maxX) / 2,
+    centerY: (minY + maxY) / 2,
+  };
+}
+
 export const HAND_CONNECTIONS: [number, number][] = [
   // Thumb
   [0, 1],
