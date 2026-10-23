@@ -118,7 +118,7 @@ export function RoleCapabilitiesModal({
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto p-4 sm:p-6 rounded-3xl bg-white dark:bg-[#070b16] border-slate-200 dark:border-slate-800 shadow-2xl">
+      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto p-4 sm:p-6 rounded-3xl bg-white dark:bg-[#0c1322] border-slate-200 dark:border-slate-700/80 shadow-2xl dark:shadow-[0_25px_70px_-15px_rgba(0,0,0,0.85),inset_0_1px_0_0_rgba(255,255,255,0.08)]">
         <DialogHeader className="space-y-1.5 pb-3 border-b border-slate-100 dark:border-slate-800">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-600 via-teal-500 to-cyan-500 flex items-center justify-center text-white shadow-md shadow-emerald-500/20">
@@ -172,7 +172,7 @@ export function RoleCapabilitiesModal({
             className={`rounded-2xl p-4 border transition-all flex flex-col justify-between ${
               normalizedRole === "user"
                 ? "bg-emerald-500/[0.04] dark:bg-emerald-500/[0.08] border-emerald-500/40 shadow-md ring-1 ring-emerald-500/20"
-                : "bg-white dark:bg-[#090d18] border-slate-200 dark:border-slate-800/80"
+                : "bg-white dark:bg-[#131d33]/85 border-slate-200 dark:border-slate-700/75 dark:shadow-[inset_0_1px_0_0_rgba(255,255,255,0.05)]"
             }`}
           >
             <div>
@@ -245,7 +245,7 @@ export function RoleCapabilitiesModal({
             className={`rounded-2xl p-4 border transition-all flex flex-col justify-between ${
               normalizedRole === "researcher"
                 ? "bg-teal-500/[0.04] dark:bg-teal-500/[0.08] border-teal-500/40 shadow-md ring-1 ring-teal-500/20"
-                : "bg-white dark:bg-[#090d18] border-slate-200 dark:border-slate-800/80"
+                : "bg-white dark:bg-[#131d33]/85 border-slate-200 dark:border-slate-700/75 dark:shadow-[inset_0_1px_0_0_rgba(255,255,255,0.05)]"
             }`}
           >
             <div>
@@ -411,7 +411,7 @@ export function RoleCapabilitiesModal({
             className={`rounded-2xl p-4 border transition-all flex flex-col justify-between ${
               normalizedRole === "admin"
                 ? "bg-amber-500/[0.04] dark:bg-amber-500/[0.08] border-amber-500/40 shadow-md ring-1 ring-amber-500/20"
-                : "bg-white dark:bg-[#090d18] border-slate-200 dark:border-slate-800/80"
+                : "bg-white dark:bg-[#131d33]/85 border-slate-200 dark:border-slate-700/75 dark:shadow-[inset_0_1px_0_0_rgba(255,255,255,0.05)]"
             }`}
           >
             <div>

@@ -251,7 +251,7 @@ export function UserProfileModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/80 backdrop-blur-md animate-in fade-in duration-200">
-      <div className="w-full max-w-xl bg-white dark:bg-[#0c111f] border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh] animate-in zoom-in-95 duration-200 text-slate-900 dark:text-white">
+      <div className="w-full max-w-xl bg-white dark:bg-[#0d1424] border border-slate-200 dark:border-slate-700/80 rounded-3xl shadow-2xl dark:shadow-[0_25px_70px_-15px_rgba(0,0,0,0.85),inset_0_1px_0_0_rgba(255,255,255,0.08)] overflow-hidden flex flex-col max-h-[92vh] animate-in zoom-in-95 duration-200 text-slate-900 dark:text-white">
         {/* ── 1. Hero Cover Banner ── */}
         <div className="relative h-28 sm:h-32 w-full bg-gradient-to-r from-emerald-600 via-teal-600 to-indigo-700 overflow-hidden shrink-0">
           {/* Subtle gradient pattern overlay */}
@@ -279,7 +279,7 @@ export function UserProfileModal({
             {/* Avatar with Status Ring */}
             <div className="relative inline-block">
               <div
-                className={`relative rounded-2xl overflow-hidden border-4 border-white dark:border-[#0c111f] shadow-xl shadow-black/20 ${
+                className={`relative rounded-2xl overflow-hidden border-4 border-white dark:border-[#0d1424] shadow-xl shadow-black/20 ${
                   isEditing ? "cursor-pointer group" : ""
                 }`}
                 onClick={() => {
@@ -305,7 +305,7 @@ export function UserProfileModal({
 
               {/* Online / Active status pulse ring */}
               <span
-                className="absolute bottom-1 right-1 w-4 h-4 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#0c111f] flex items-center justify-center shadow-md"
+                className="absolute bottom-1 right-1 w-4 h-4 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#0d1424] flex items-center justify-center shadow-md"
                 title="Account Active"
               >
                 <span className="w-2 h-2 rounded-full bg-white animate-pulse" />
@@ -608,7 +608,7 @@ export function UserProfileModal({
                 <div className="space-y-4">
                   {/* 3 Quick Stat Ribbon Cards */}
                   <div className="grid grid-cols-3 gap-2.5">
-                    <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800/80 space-y-1">
+                    <div className="p-3 rounded-2xl bg-slate-50 dark:bg-[#131d33]/90 border border-slate-200 dark:border-slate-700/75 dark:shadow-[inset_0_1px_0_0_rgba(255,255,255,0.05)] space-y-1">
                       <p className="text-[10px] font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">
                         {language === "kh" ? "តួនាទី" : "Role"}
                       </p>
@@ -618,7 +618,7 @@ export function UserProfileModal({
                       </p>
                     </div>
 
-                    <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800/80 space-y-1">
+                    <div className="p-3 rounded-2xl bg-slate-50 dark:bg-[#131d33]/90 border border-slate-200 dark:border-slate-700/75 dark:shadow-[inset_0_1px_0_0_rgba(255,255,255,0.05)] space-y-1">
                       <p className="text-[10px] font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">
                         {language === "kh" ? "ស្ថានភាព" : "Status"}
                       </p>
@@ -628,7 +628,7 @@ export function UserProfileModal({
                       </p>
                     </div>
 
-                    <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800/80 space-y-1">
+                    <div className="p-3 rounded-2xl bg-slate-50 dark:bg-[#131d33]/90 border border-slate-200 dark:border-slate-700/75 dark:shadow-[inset_0_1px_0_0_rgba(255,255,255,0.05)] space-y-1">
                       <p className="text-[10px] font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">
                         {language === "kh" ? "ចូលរួមតាំងពី" : "Joined"}
                       </p>
@@ -642,10 +642,10 @@ export function UserProfileModal({
                   {/* 2x2 Bento Details Grid */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     {/* Email */}
-                    <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800/80 space-y-1.5 flex flex-col justify-between">
-                      <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs">
+                    <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-[#131d33]/80 border border-slate-200 dark:border-slate-700/75 hover:border-emerald-500/30 dark:hover:border-emerald-500/40 transition-colors dark:shadow-[inset_0_1px_0_0_rgba(255,255,255,0.04)] space-y-1.5 flex flex-col justify-between">
+                      <div className="flex items-center justify-between text-slate-500 dark:text-slate-300 text-xs">
                         <span className="flex items-center gap-1.5 font-medium">
-                          <Mail className="w-3.5 h-3.5 text-indigo-500" />
+                          <Mail className="w-3.5 h-3.5 text-indigo-500 dark:text-indigo-400" />
                           <span>{language === "kh" ? "អ៊ីមែល" : "Email Address"}</span>
                         </span>
                         <Badge
@@ -670,10 +670,10 @@ export function UserProfileModal({
                     </div>
 
                     {/* Phone */}
-                    <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800/80 space-y-1.5 flex flex-col justify-between">
-                      <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs">
+                    <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-[#131d33]/80 border border-slate-200 dark:border-slate-700/75 hover:border-emerald-500/30 dark:hover:border-emerald-500/40 transition-colors dark:shadow-[inset_0_1px_0_0_rgba(255,255,255,0.04)] space-y-1.5 flex flex-col justify-between">
+                      <div className="flex items-center justify-between text-slate-500 dark:text-slate-300 text-xs">
                         <span className="flex items-center gap-1.5 font-medium">
-                          <Phone className="w-3.5 h-3.5 text-teal-500" />
+                          <Phone className="w-3.5 h-3.5 text-teal-500 dark:text-teal-400" />
                           <span>{language === "kh" ? "លេខទូរស័ព្ទ" : "Phone Number"}</span>
                         </span>
                       </div>
@@ -692,10 +692,10 @@ export function UserProfileModal({
                     </div>
 
                     {/* Organization */}
-                    <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800/80 space-y-1.5 flex flex-col justify-between">
-                      <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs">
+                    <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-[#131d33]/80 border border-slate-200 dark:border-slate-700/75 hover:border-emerald-500/30 dark:hover:border-emerald-500/40 transition-colors dark:shadow-[inset_0_1px_0_0_rgba(255,255,255,0.04)] space-y-1.5 flex flex-col justify-between">
+                      <div className="flex items-center justify-between text-slate-500 dark:text-slate-300 text-xs">
                         <span className="flex items-center gap-1.5 font-medium">
-                          <Building2 className="w-3.5 h-3.5 text-amber-500" />
+                          <Building2 className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400" />
                           <span>{language === "kh" ? "ស្ថាប័ន / អង្គភាព" : "Organization"}</span>
                         </span>
                       </div>
@@ -705,10 +705,10 @@ export function UserProfileModal({
                     </div>
 
                     {/* Preferred Language */}
-                    <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800/80 space-y-1.5 flex flex-col justify-between">
-                      <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs">
+                    <div className="p-3.5 rounded-2xl bg-slate-50/70 dark:bg-[#131d33]/80 border border-slate-200 dark:border-slate-700/75 hover:border-emerald-500/30 dark:hover:border-emerald-500/40 transition-colors dark:shadow-[inset_0_1px_0_0_rgba(255,255,255,0.04)] space-y-1.5 flex flex-col justify-between">
+                      <div className="flex items-center justify-between text-slate-500 dark:text-slate-300 text-xs">
                         <span className="flex items-center gap-1.5 font-medium">
-                          <Globe className="w-3.5 h-3.5 text-cyan-500" />
+                          <Globe className="w-3.5 h-3.5 text-cyan-500 dark:text-cyan-400" />
                           <span>{language === "kh" ? "ភាសាពេញចិត្ត" : "Language Locale"}</span>
                         </span>
                       </div>
@@ -725,7 +725,7 @@ export function UserProfileModal({
               {activeTab === "roles" && (
                 <div className="space-y-3 text-xs">
                   {/* System Roles Breakdown */}
-                  <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800/80 space-y-2.5">
+                  <div className="p-4 rounded-2xl bg-slate-50 dark:bg-[#131d33]/90 border border-slate-200 dark:border-slate-700/75 dark:shadow-[inset_0_1px_0_0_rgba(255,255,255,0.05)] space-y-2.5">
                     <div className="flex items-center justify-between">
                       <span className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
                         <Shield className="w-4 h-4 text-emerald-500" />
@@ -836,16 +836,16 @@ export function UserProfileModal({
               {activeTab === "security" && (
                 <div className="space-y-3 text-xs">
                   {/* Security Provider Badge */}
-                  <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800/80 flex items-center justify-between gap-3">
+                  <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-[#131d33]/90 border border-slate-200 dark:border-slate-700/75 dark:shadow-[inset_0_1px_0_0_rgba(255,255,255,0.05)] flex items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-500 flex items-center justify-center shrink-0">
+                      <div className="w-9 h-9 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-500 dark:text-indigo-400 flex items-center justify-center shrink-0">
                         <Lock className="w-4 h-4" />
                       </div>
                       <div>
                         <p className="font-bold text-slate-900 dark:text-white">
                           Keycloak OpenID SSO
                         </p>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                        <p className="text-[11px] text-slate-500 dark:text-slate-300">
                           PKCE 256-bit token exchange · Encrypted session
                         </p>
                       </div>
@@ -856,7 +856,7 @@ export function UserProfileModal({
                   </div>
 
                   {/* Theme Switcher */}
-                  <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800/80 flex items-center justify-between gap-3">
+                  <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-[#131d33]/90 border border-slate-200 dark:border-slate-700/75 dark:shadow-[inset_0_1px_0_0_rgba(255,255,255,0.05)] flex items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
                       <div className="w-9 h-9 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-500 flex items-center justify-center shrink-0">
                         {theme === "dark" ? <Moon className="w-4 h-4 text-indigo-400" /> : <Sun className="w-4 h-4 text-amber-500" />}
@@ -865,20 +865,20 @@ export function UserProfileModal({
                         <p className="font-bold text-slate-900 dark:text-white">
                           {language === "kh" ? "ទម្រង់រូបរាង (Theme)" : "Appearance"}
                         </p>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                          {theme === "dark" ? "Dark Mode (Dimmed Slate)" : "Light Mode (Bright)"}
+                        <p className="text-[11px] text-slate-500 dark:text-slate-300">
+                          {theme === "dark" ? "Dark Mode (Obsidian Slate)" : "Light Mode (Bright)"}
                         </p>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-1 bg-slate-200/80 dark:bg-slate-800/80 p-0.5 rounded-xl border border-slate-300 dark:border-slate-700">
+                    <div className="flex items-center gap-1 bg-slate-200/80 dark:bg-[#090e1c] p-1 rounded-xl border border-slate-300 dark:border-slate-700/80">
                       <button
                         type="button"
                         onClick={() => setTheme("light")}
                         className={`h-7 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
                           theme === "light"
                             ? "bg-white text-slate-900 shadow-xs"
-                            : "text-slate-500 hover:text-slate-900 dark:hover:text-white"
+                            : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
                         }`}
                       >
                         <Sun className="w-3.5 h-3.5 text-amber-500" />
@@ -889,11 +889,11 @@ export function UserProfileModal({
                         onClick={() => setTheme("dark")}
                         className={`h-7 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
                           theme === "dark"
-                            ? "bg-slate-900 text-white shadow-xs"
-                            : "text-slate-500 hover:text-slate-900 dark:hover:text-white"
+                            ? "bg-indigo-600 text-white shadow-sm shadow-indigo-500/30"
+                            : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
                         }`}
                       >
-                        <Moon className="w-3.5 h-3.5 text-indigo-400" />
+                        <Moon className="w-3.5 h-3.5 text-indigo-200" />
                         <span>{language === "kh" ? "ងងឹត" : "Dark"}</span>
                       </button>
                     </div>
@@ -905,7 +905,7 @@ export function UserProfileModal({
         </div>
 
         {/* ── 4. Modal Actions Footer ── */}
-        <div className="px-5 sm:px-6 py-3.5 border-t border-slate-200 dark:border-slate-800/80 bg-slate-50/50 dark:bg-slate-900/30 flex items-center justify-between gap-3 shrink-0">
+        <div className="px-5 sm:px-6 py-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-[#090e1c]/80 flex items-center justify-between gap-3 shrink-0">
           <Button
             type="button"
             variant="ghost"

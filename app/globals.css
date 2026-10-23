@@ -58,29 +58,29 @@
   --sidebar-foreground: #09090b;
 }
 
-/* ── Modern Dark theme ── */
+/* ── Modern Dark theme (Layered Obsidian-Slate Hierarchy) ── */
 .dark {
-  --background: #09090b;
-  --foreground: #fafafa;
-  --card: #121215;
-  --card-foreground: #fafafa;
-  --popover: #121215;
-  --popover-foreground: #fafafa;
+  --background: #060913;
+  --foreground: #f8fafc;
+  --card: #0e1526;
+  --card-foreground: #f8fafc;
+  --popover: #11192e;
+  --popover-foreground: #f8fafc;
   --primary: #10b981;
   --primary-foreground: #ffffff;
-  --secondary: #18181b;
-  --secondary-foreground: #f4f4f5;
-  --muted: #18181b;
-  --muted-foreground: #a1a1aa;
-  --accent: #1e1e24;
-  --accent-foreground: #fafafa;
+  --secondary: #151f38;
+  --secondary-foreground: #f1f5f9;
+  --muted: #131c31;
+  --muted-foreground: #94a3b8;
+  --accent: #18233f;
+  --accent-foreground: #f8fafc;
   --destructive: #ef4444;
   --destructive-foreground: #ffffff;
-  --border: #27272a;
-  --input: #27272a;
+  --border: #1e293b;
+  --input: #25334a;
   --ring: #10b981;
-  --sidebar: #0f0f12;
-  --sidebar-foreground: #fafafa;
+  --sidebar: #090e1c;
+  --sidebar-foreground: #f8fafc;
 }
 
 /* ── Base ── */
@@ -551,14 +551,21 @@ button, input, select, textarea {
   border-color: rgba(16, 185, 129, 0.3);
 }
 
+.dark .glass-panel {
+  background: rgba(14, 21, 38, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.06);
+}
+
 .dark .glass-card {
-  background: rgba(18, 18, 21, 0.85);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(14, 21, 38, 0.9);
+  border: 1px solid rgba(148, 163, 184, 0.15);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.06), 0 4px 20px -2px rgba(0, 0, 0, 0.35);
 }
 
 .dark .glass-card:hover {
-  border-color: rgba(16, 185, 129, 0.35);
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.35);
+  border-color: rgba(16, 185, 129, 0.45);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.1), 0 10px 32px -4px rgba(0, 0, 0, 0.5);
 }
 
 .hover-lift {
