@@ -26,6 +26,7 @@ import {
   Maximize,
   Minimize,
   Keyboard,
+  PictureInPicture2,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -168,11 +169,14 @@ export function CameraPredictor({
   const activePredictionTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const lastAutoSpokenKeyRef = useRef<string>("");
 
+  const { t, language } = useLanguage();
+
   // Presenter mode: Fullscreen & Keyboard Shortcuts
   const containerRef = useRef<HTMLDivElement>(null);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [showShortcutsModal, setShowShortcutsModal] = useState<boolean>(false);
   const [isDemoModalOpen, setIsDemoModalOpen] = useState<boolean>(false);
+  const [isPiP, setIsPiP] = useState<boolean>(false);
 
   const toggleFullscreen = useCallback(() => {
     if (!containerRef.current) return;
@@ -183,13 +187,48 @@ export function CameraPredictor({
     }
   }, []);
 
+  const togglePiP = useCallback(async () => {
+    if (!videoRef.current) return;
+    try {
+      if (document.pictureInPictureElement) {
+        await document.exitPictureInPicture();
+        setIsPiP(false);
+      } else if (document.pictureInPictureEnabled) {
+        await videoRef.current.requestPictureInPicture();
+        setIsPiP(true);
+        toast.success(
+          language === "kh"
+            ? "បានបើកផ្ទាំងអណ្តែតលើកិច្ចប្រជុំ (Zoom / Google Meet)"
+            : "Floating window launched (stays on top of Zoom / Google Meet)"
+        );
+      }
+    } catch (err) {
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : "Picture-in-Picture is not supported"
+      );
+    }
+  }, [language]);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    const onEnter = () => setIsPiP(true);
+    const onLeave = () => setIsPiP(false);
+    video.addEventListener("enterpictureinpicture", onEnter);
+    video.addEventListener("leavepictureinpicture", onLeave);
+    return () => {
+      video.removeEventListener("enterpictureinpicture", onEnter);
+      video.removeEventListener("leavepictureinpicture", onLeave);
+    };
+  }, [running]);
+
   useEffect(() => {
     const onFsChange = () => setIsFullscreen(!!document.fullscreenElement);
     document.addEventListener("fullscreenchange", onFsChange);
     return () => document.removeEventListener("fullscreenchange", onFsChange);
   }, []);
-
-  const { t, language } = useLanguage();
 
   const refreshVideoDevices = useCallback(async () => {
     if (typeof navigator === "undefined" || !navigator.mediaDevices?.enumerateDevices) return;
@@ -987,6 +1026,29 @@ export function CameraPredictor({
                     ? language === "kh" ? "បង្រួម" : "Exit"
                     : language === "kh" ? "ពេញ" : "Full"}
                 </span>
+              </button>
+
+              {/* Floating Window for Video Calls (Zoom / Google Meet) */}
+              <button
+                type="button"
+                onClick={togglePiP}
+                className={`h-7 px-2 rounded-lg text-[10px] font-bold border transition-colors flex items-center gap-1 backdrop-blur-md cursor-pointer ${
+                  isPiP
+                    ? "bg-purple-500/25 border-purple-500/50 text-purple-200"
+                    : "bg-black/60 border-white/10 text-slate-300 hover:text-white hover:bg-slate-800"
+                }`}
+                title={
+                  isPiP
+                    ? language === "kh"
+                      ? "បិទផ្ទាំងអណ្តែតលើកិច្ចប្រជុំ (PiP)"
+                      : "Exit Floating Meeting Window (PiP)"
+                    : language === "kh"
+                    ? "បើកផ្ទាំងអណ្តែតលើកិច្ចប្រជុំ Zoom/Meet (PiP)"
+                    : "Floating Video Call Overlay for Zoom / Meet (PiP)"
+                }
+              >
+                <PictureInPicture2 className="w-3 h-3" />
+                <span className="hidden sm:inline">PiP</span>
               </button>
 
               {/* Shortcuts Cheatsheet Toggle */}
