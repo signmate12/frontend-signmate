@@ -24,6 +24,8 @@ import {
   BookOpen,
   MessageSquare,
   Database,
+  Download,
+  WifiOff,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -39,6 +41,7 @@ import {
 import { useAuth } from "@/app/auth-provider";
 import { useTheme } from "@/components/theme-provider";
 import { useLanguage } from "@/components/language-provider";
+import { usePwaInstall } from "@/components/pwa-register";
 import { cn } from "@/lib/utils";
 
 const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
@@ -52,6 +55,7 @@ export function Navbar() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isApiHealthy, setIsApiHealthy] = useState<boolean | null>(null);
   const [activeSection, setActiveSection] = useState<string>("");
+  const { isInstallable, isInstalled, isOnline, promptInstall } = usePwaInstall();
 
   useEffect(() => {
     const checkHealth = async () => {
@@ -261,6 +265,42 @@ export function Navbar() {
 
           {/* ── RIGHT: Quick Actions (Status, Language, Theme, Auth) ── */}
           <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+            {/* Offline Edge Indicator */}
+            {!isOnline && (
+              <Badge
+                variant="outline"
+                className="flex items-center gap-1.5 px-2.5 py-1 rounded-full border-amber-500/40 bg-amber-500/10 text-amber-400 text-[10px] font-semibold animate-pulse"
+                title={
+                  language === "kh"
+                    ? "ទម្រង់ក្រៅបណ្តាញ (Offline Edge Mode)"
+                    : "Operating in Offline Edge Mode"
+                }
+              >
+                <WifiOff className="h-3 w-3" />
+                <span className="hidden sm:inline">
+                  {language === "kh" ? "ក្រៅបណ្តាញ" : "Offline Edge"}
+                </span>
+              </Badge>
+            )}
+
+            {/* PWA Install Button */}
+            {isInstallable && !isInstalled && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void promptInstall()}
+                className="h-8 px-2.5 rounded-full border-emerald-500/30 bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20 text-xs gap-1.5 font-semibold cursor-pointer shadow-xs"
+                title={
+                  language === "kh" ? "ដំឡើងកម្មវិធី SignMate" : "Install SignMate App"
+                }
+              >
+                <Download className="h-3.5 w-3.5" />
+                <span className="hidden md:inline">
+                  {language === "kh" ? "ដំឡើង App" : "Install App"}
+                </span>
+              </Button>
+            )}
+
             {/* Live API Health Pill */}
             <div
               className="hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-secondary/60 border border-border/70 text-[11px] font-medium text-muted-foreground"

@@ -5,6 +5,7 @@ import { ThemeProvider, useTheme } from "@/components/theme-provider";
 import { LanguageProvider } from "@/components/language-provider";
 import { AuthProvider } from "@/app/auth-provider";
 import { MouseGlowBackground } from "@/components/mouse-glow-background";
+import { PwaRegister } from "@/components/pwa-register";
 import { Toaster } from "sonner";
 
 function ThemedToaster() {
@@ -18,6 +19,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
       <LanguageProvider>
         <AuthProvider>
           <MouseGlowBackground />
+          <PwaRegister />
           {children}
           <ThemedToaster />
         </AuthProvider>

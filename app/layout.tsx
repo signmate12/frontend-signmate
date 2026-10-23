@@ -14,6 +14,12 @@ const kantumruyPro = Kantumruy_Pro({
 export const metadata: Metadata = {
   title: "SignMate | Khmer Sign Language Translation",
   description: "A fresh, privacy-minded Khmer Sign Language translation workspace.",
+  manifest: "/manifest.json",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "SignMate",
+  },
   icons: {
     icon: [
       { url: "/icon.svg", type: "image/svg+xml" },
