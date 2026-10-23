@@ -46,6 +46,10 @@ import {
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/components/language-provider";
 import { PresenterShortcutsModal } from "@/components/presenter-shortcuts-modal";
+import {
+  InteractiveDemoModal,
+  type DemoSignPreset,
+} from "@/components/interactive-demo-modal";
 
 type Props = {
   apiUrl: string;
@@ -64,6 +68,9 @@ type Props = {
   practiceStreak?: number;
   onNextPracticeSign?: () => void;
   onPracticeSuccess?: (sign: string, confidence: number) => void;
+  onInjectDemoSign?: (sign: DemoSignPreset) => void;
+  onStartPracticeTarget?: (target: string) => void;
+  onExportTranscript?: () => void;
 };
 
 const MODEL_URL =
@@ -89,6 +96,9 @@ export function CameraPredictor({
   practiceStreak = 0,
   onNextPracticeSign,
   onPracticeSuccess,
+  onInjectDemoSign,
+  onStartPracticeTarget,
+  onExportTranscript,
 }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -162,6 +172,7 @@ export function CameraPredictor({
   const containerRef = useRef<HTMLDivElement>(null);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [showShortcutsModal, setShowShortcutsModal] = useState<boolean>(false);
+  const [isDemoModalOpen, setIsDemoModalOpen] = useState<boolean>(false);
 
   const toggleFullscreen = useCallback(() => {
     if (!containerRef.current) return;
@@ -988,6 +999,17 @@ export function CameraPredictor({
                 <Keyboard className="w-3 h-3" />
                 <span>?</span>
               </button>
+
+              {/* Presenter Demo Walkthrough */}
+              <button
+                type="button"
+                onClick={() => setIsDemoModalOpen(true)}
+                className="h-7 px-2 rounded-lg text-[10px] font-bold border transition-colors flex items-center gap-1 backdrop-blur-md cursor-pointer bg-cyan-500/20 border-cyan-500/40 text-cyan-300 hover:bg-cyan-500/35"
+                title={language === "kh" ? "មគ្គុទ្ទេសក៍បទបង្ហាញ (Demo Mode)" : "Presenter Demo Walkthrough"}
+              >
+                <Sparkles className="w-3 h-3 text-cyan-300 animate-pulse" />
+                <span className="hidden sm:inline">Demo</span>
+              </button>
             </div>
           </div>
         )}
@@ -1201,6 +1223,16 @@ export function CameraPredictor({
             <Button
               type="button"
               variant="outline"
+              onClick={() => setIsDemoModalOpen(true)}
+              className="h-12 px-3.5 rounded-xl border-cyan-500/30 text-cyan-500 dark:text-cyan-400 hover:bg-cyan-500/10 cursor-pointer shrink-0"
+              title={language === "kh" ? "មគ្គុទ្ទេសក៍បទបង្ហាញ (Demo Mode)" : "Presenter Demo Walkthrough"}
+            >
+              <Sparkles className="w-5 h-5 text-cyan-400" />
+              <span className="sr-only">Demo</span>
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
               onClick={() => setShowShortcutsModal(true)}
               className="h-12 px-3.5 rounded-xl border-slate-300 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:text-emerald-500 dark:hover:text-emerald-400 cursor-pointer shrink-0"
               title={language === "kh" ? "ផ្លូវកាត់ក្តារចុច (?)" : "Keyboard Shortcuts (?)"}
@@ -1215,6 +1247,25 @@ export function CameraPredictor({
       <PresenterShortcutsModal
         open={showShortcutsModal}
         onOpenChange={setShowShortcutsModal}
+      />
+
+      <InteractiveDemoModal
+        open={isDemoModalOpen}
+        onOpenChange={setIsDemoModalOpen}
+        onInjectSign={(preset) => {
+          if (onInjectDemoSign) {
+            onInjectDemoSign(preset);
+          } else {
+            onPredictionRef.current({
+              text: preset.text,
+              khmer_text: preset.khmer_text,
+              confidence: preset.confidence,
+              model: "signmate_preset",
+            });
+          }
+        }}
+        onStartPracticeTarget={onStartPracticeTarget}
+        onExportTranscript={onExportTranscript}
       />
     </div>
   );

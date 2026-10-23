@@ -2980,6 +2980,19 @@ export default function DashboardPage() {
                               : `Mastery achieved! Perfectly held "${sign}" (${Math.round(confidence * 100)}%)!`
                           );
                         }}
+                        onInjectDemoSign={(preset) => {
+                          handleLabPrediction({
+                            text: preset.text,
+                            khmer_text: preset.khmer_text,
+                            confidence: preset.confidence,
+                            model: "signmate_preset",
+                          });
+                        }}
+                        onStartPracticeTarget={(target) => {
+                          setTargetPracticeSign(target);
+                          setHasMatchedTarget(false);
+                        }}
+                        onExportTranscript={() => downloadSessionTranscript("markdown")}
                       />
                     </div>
                   </TabsContent>
