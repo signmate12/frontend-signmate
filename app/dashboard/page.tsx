@@ -2877,6 +2877,25 @@ export default function DashboardPage() {
                         sentenceEnglish={buildEnglishSentence(labSentence)}
                         onClearSentence={clearLabSentence}
                         onSpeakSentence={speakLabSentence}
+                        targetPracticeSign={targetPracticeSign}
+                        hasMatchedTarget={hasMatchedTarget}
+                        practiceStreak={challengeStreak}
+                        onNextPracticeSign={() => {
+                          const signs = ["ជំរាបសួរ", "អរគុណ", "សុខសប្បាយទេ", "ជួយខ្ញុំផង", "លាហើយ"];
+                          const nextIdx = (signs.indexOf(targetPracticeSign) + 1) % signs.length;
+                          setTargetPracticeSign(signs[nextIdx]);
+                          setHasMatchedTarget(false);
+                        }}
+                        onPracticeSuccess={(sign, confidence) => {
+                          setHasMatchedTarget(true);
+                          setChallengeStreak((s) => s + 1);
+                          playAudioChime();
+                          toast.success(
+                            language === "kh"
+                              ? `អស្ចារ្យណាស់! អ្នកបានស្ទាត់ជំនាញកាយវិការ "${sign}" (${Math.round(confidence * 100)}%)!`
+                              : `Mastery achieved! Perfectly held "${sign}" (${Math.round(confidence * 100)}%)!`
+                          );
+                        }}
                       />
                     </div>
                   </TabsContent>

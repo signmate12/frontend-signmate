@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import { FilesetResolver, HandLandmarker } from "@mediapipe/tasks-vision";
 import {
   Camera,
@@ -18,6 +18,11 @@ import {
   Activity,
   Subtitles,
   X,
+  SwitchCamera,
+  Flame,
+  Trophy,
+  CheckCircle2,
+  SkipForward,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -50,6 +55,11 @@ type Props = {
   sentenceEnglish?: string;
   onClearSentence?: () => void;
   onSpeakSentence?: (mode?: "khmer" | "english") => void;
+  targetPracticeSign?: string;
+  hasMatchedTarget?: boolean;
+  practiceStreak?: number;
+  onNextPracticeSign?: () => void;
+  onPracticeSuccess?: (sign: string, confidence: number) => void;
 };
 
 const MODEL_URL =
@@ -70,6 +80,11 @@ export function CameraPredictor({
   sentenceEnglish = "",
   onClearSentence,
   onSpeakSentence,
+  targetPracticeSign,
+  hasMatchedTarget = false,
+  practiceStreak = 0,
+  onNextPracticeSign,
+  onPracticeSuccess,
 }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -101,11 +116,20 @@ export function CameraPredictor({
   const onHandPresenceRef = useRef(onHandPresence);
   onHandPresenceRef.current = onHandPresence;
 
+  const onPracticeSuccessRef = useRef(onPracticeSuccess);
+  onPracticeSuccessRef.current = onPracticeSuccess;
+
   const [running, setRunning] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [handsCount, setHandsCount] = useState<number>(0);
   const [stabilityRatio, setStabilityRatio] = useState<number | null>(null);
+
+  // Multi-camera switcher state
+  const [facingMode, setFacingMode] = useState<"user" | "environment">("user");
+  const [availableCameras, setAvailableCameras] = useState<MediaDeviceInfo[]>([]);
+  const [selectedCameraId, setSelectedCameraId] = useState<string | null>(null);
+  const [isSwitchingCamera, setIsSwitchingCamera] = useState<boolean>(false);
 
   // Real-time AI HUD telemetry and visual controls
   const [detectedBoxes, setDetectedBoxes] = useState<
@@ -119,12 +143,73 @@ export function CameraPredictor({
   const [showSubtitles, setShowSubtitles] = useState<boolean>(true);
   const [autoSpeakOnPause, setAutoSpeakOnPause] = useState<boolean>(true);
 
+  // Sign Practice Mastery Hold State
+  const [practiceHoldProgress, setPracticeHoldProgress] = useState<number>(0);
+  const [isMasteredCelebration, setIsMasteredCelebration] = useState<boolean>(false);
+  const practiceHoldStartMsRef = useRef<number | null>(null);
+  const celebrationTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
   const fpsFrameCountRef = useRef(0);
   const fpsLastTimeRef = useRef(performance.now());
   const activePredictionTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const lastAutoSpokenKeyRef = useRef<string>("");
 
   const { t, language } = useLanguage();
+
+  const refreshVideoDevices = useCallback(async () => {
+    if (typeof navigator === "undefined" || !navigator.mediaDevices?.enumerateDevices) return;
+    try {
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      const videoInputs = devices.filter((d) => d.kind === "videoinput");
+      setAvailableCameras(videoInputs);
+    } catch {
+      // ignore enumeration errors
+    }
+  }, []);
+
+  async function switchCameraSource(targetFacingMode?: "user" | "environment", targetDeviceId?: string) {
+    if (!running || isSwitchingCamera) return;
+    setIsSwitchingCamera(true);
+    try {
+      const newFacingMode = targetFacingMode || (facingMode === "user" ? "environment" : "user");
+      // Stop current camera stream track
+      streamRef.current?.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+
+      let newStream: MediaStream;
+      try {
+        newStream = await navigator.mediaDevices.getUserMedia({
+          video: targetDeviceId
+            ? { deviceId: { exact: targetDeviceId }, width: { ideal: 1280 }, height: { ideal: 720 } }
+            : { facingMode: newFacingMode, width: { ideal: 1280 }, height: { ideal: 720 } },
+          audio: false,
+        });
+      } catch {
+        newStream = await navigator.mediaDevices.getUserMedia({
+          video: targetDeviceId ? { deviceId: { exact: targetDeviceId } } : true,
+          audio: false,
+        });
+      }
+
+      streamRef.current = newStream;
+      if (videoRef.current) {
+        videoRef.current.srcObject = newStream;
+        await videoRef.current.play();
+      }
+      setFacingMode(newFacingMode);
+      if (targetDeviceId) setSelectedCameraId(targetDeviceId);
+      await refreshVideoDevices();
+      toast.success(
+        language === "kh"
+          ? (newFacingMode === "environment" ? "បានប្តូរទៅកាមេរ៉ាក្រោយ" : "បានប្តូរទៅកាមេរ៉ាមុខ")
+          : (newFacingMode === "environment" ? "Switched to Back Camera" : "Switched to Front Camera")
+      );
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to switch camera");
+    } finally {
+      setIsSwitchingCamera(false);
+    }
+  }
 
   // Auto-speak combined sentence when user pauses signing (lowers hands for 2.2s after >= 2 signs)
   useEffect(() => {
@@ -215,15 +300,14 @@ export function CameraPredictor({
 
       // 2. Request camera stream with fallback constraints
       let stream: MediaStream;
+      const initialConstraints: MediaStreamConstraints = {
+        video: selectedCameraId
+          ? { deviceId: { exact: selectedCameraId }, width: { ideal: 1280 }, height: { ideal: 720 } }
+          : { facingMode, width: { ideal: 1280 }, height: { ideal: 720 } },
+        audio: false,
+      };
       try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: {
-            facingMode: "user",
-            width: { ideal: 1280 },
-            height: { ideal: 720 },
-          },
-          audio: false,
-        });
+        stream = await navigator.mediaDevices.getUserMedia(initialConstraints);
       } catch (mediaErr: unknown) {
         const err = mediaErr as { name?: string; message?: string };
         if (err.name === "OverconstrainedError") {
@@ -367,6 +451,10 @@ export function CameraPredictor({
           setDetectedBoxes(boxes);
         } else {
           setDetectedBoxes([]);
+          if (practiceHoldStartMsRef.current !== null) {
+            practiceHoldStartMsRef.current = null;
+            setPracticeHoldProgress(0);
+          }
           if (handPresenceEmittedRef.current && nowMs - lastHandSeenMsRef.current > 350) {
             handPresenceEmittedRef.current = false;
             onHandPresenceRef.current?.(false);
@@ -409,6 +497,39 @@ export function CameraPredictor({
               onPredictionRef.current(smoothed.prediction);
               setActivePrediction(smoothed.prediction);
 
+              // Evaluate Practice Target Hold Progress
+              if (targetPracticeSign) {
+                const detected = (smoothed.prediction.khmer_text || smoothed.prediction.text || "").toLowerCase();
+                const target = targetPracticeSign.toLowerCase();
+                const isMatch =
+                  smoothed.prediction.confidence >= 0.55 &&
+                  (detected.includes(target) || target.includes(detected));
+
+                if (isMatch) {
+                  if (practiceHoldStartMsRef.current === null) {
+                    practiceHoldStartMsRef.current = performance.now();
+                  }
+                  const elapsed = performance.now() - practiceHoldStartMsRef.current;
+                  const progress = Math.min(100, Math.round((elapsed / 1200) * 100));
+                  setPracticeHoldProgress(progress);
+
+                  if (progress >= 100 && !isMasteredCelebration) {
+                    setIsMasteredCelebration(true);
+                    playAudioChime();
+                    onPracticeSuccessRef.current?.(targetPracticeSign, smoothed.prediction.confidence);
+                    if (celebrationTimeoutRef.current) clearTimeout(celebrationTimeoutRef.current);
+                    celebrationTimeoutRef.current = setTimeout(() => {
+                      setIsMasteredCelebration(false);
+                      setPracticeHoldProgress(0);
+                      practiceHoldStartMsRef.current = null;
+                    }, 4000);
+                  }
+                } else {
+                  practiceHoldStartMsRef.current = null;
+                  setPracticeHoldProgress(0);
+                }
+              }
+
               if (activePredictionTimeoutRef.current) {
                 clearTimeout(activePredictionTimeoutRef.current);
               }
@@ -449,13 +570,16 @@ export function CameraPredictor({
       <div className="relative overflow-hidden rounded-2xl border border-border bg-neutral-950 min-h-[360px] sm:min-h-[440px] aspect-video w-full flex items-center justify-center shadow-md">
         <video
           ref={videoRef}
-          className="camera-preview w-full h-full object-cover"
+          className="camera-preview w-full h-full object-cover transition-transform duration-200"
+          style={{ transform: facingMode === "user" ? "scaleX(-1)" : "scaleX(1)" }}
           muted
           playsInline
         />
         <canvas
           ref={canvasRef}
-          className="absolute inset-0 w-full h-full pointer-events-none object-cover -scale-x-100"
+          className={`absolute inset-0 w-full h-full pointer-events-none object-cover ${
+            facingMode === "user" ? "-scale-x-100" : "scale-x-100"
+          }`}
         />
 
         {/* Unauthenticated guest barrier */}
@@ -545,7 +669,9 @@ export function CameraPredictor({
 
         {/* ── Real-Time HUD Reticle Bounding Boxes ── */}
         {running && showBoundingBoxes && detectedBoxes.map((item, idx) => {
-          const leftPercent = Math.max(0, Math.min(95, (1 - item.box.maxX) * 100));
+          const leftPercent = facingMode === "user"
+            ? Math.max(0, Math.min(95, (1 - item.box.maxX) * 100))
+            : Math.max(0, Math.min(95, item.box.minX * 100));
           const topPercent = Math.max(0, Math.min(95, item.box.minY * 100));
           const widthPercent = Math.min(100 - leftPercent, item.box.width * 100);
           const heightPercent = Math.min(100 - topPercent, item.box.height * 100);
@@ -689,6 +815,106 @@ export function CameraPredictor({
                 <Volume2 className="w-3 h-3" />
                 <span className="hidden md:inline">{language === "kh" ? "អានស្វ័យប្រវត្តិ" : "Auto-Speak"}</span>
               </button>
+
+              {/* Flip Camera (Front / Back Camera) */}
+              <button
+                type="button"
+                disabled={isSwitchingCamera}
+                onClick={() => switchCameraSource()}
+                className={`h-7 px-2 rounded-lg text-[10px] font-bold border transition-colors flex items-center gap-1 backdrop-blur-md cursor-pointer ${
+                  isSwitchingCamera
+                    ? "bg-slate-800 border-white/10 text-slate-400"
+                    : "bg-black/60 border-white/10 text-slate-300 hover:text-white hover:bg-slate-800"
+                }`}
+                title={
+                  language === "kh"
+                    ? facingMode === "user"
+                      ? "ប្តូរទៅកាមេរ៉ាក្រោយ (Back Camera)"
+                      : "ប្តូរទៅកាមេរ៉ាមុខ (Front Camera)"
+                    : facingMode === "user"
+                    ? "Switch to Back Camera"
+                    : "Switch to Front Camera"
+                }
+              >
+                <SwitchCamera className={`w-3 h-3 ${isSwitchingCamera ? "animate-spin" : ""}`} />
+                <span className="hidden sm:inline">
+                  {facingMode === "user"
+                    ? language === "kh" ? "កាមេរ៉ាមុខ" : "Front"
+                    : language === "kh" ? "កាមេរ៉ាក្រោយ" : "Back"}
+                </span>
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* ── Interactive Sign Practice Mastery Target HUD ── */}
+        {running && targetPracticeSign && (
+          <div className="absolute top-12 left-3 z-20 pointer-events-auto animate-in fade-in slide-in-from-top-1 duration-200">
+            <div
+              className={`rounded-2xl border backdrop-blur-md shadow-2xl p-3 max-w-[280px] sm:max-w-xs transition-all ${
+                isMasteredCelebration || hasMatchedTarget
+                  ? "bg-emerald-950/90 border-emerald-400/60 shadow-emerald-500/20"
+                  : "bg-slate-950/85 border-amber-500/30 shadow-black/80"
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                  <Trophy className="w-3 h-3 text-amber-400" />
+                  <span>{language === "kh" ? "គោលដៅអនុវត្ត" : "Practice Goal"}</span>
+                </span>
+
+                {practiceStreak > 0 && (
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-orange-500/15 border border-orange-500/30 text-[10px] font-bold text-orange-400">
+                    <Flame className="w-3 h-3 fill-orange-400" />
+                    <span>{practiceStreak}</span>
+                  </span>
+                )}
+              </div>
+
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <p className="text-base sm:text-lg font-black text-white leading-tight">
+                    {targetPracticeSign}
+                  </p>
+                  <p className="text-[11px] text-slate-300 font-medium">
+                    {isMasteredCelebration || hasMatchedTarget
+                      ? language === "kh" ? "✨ បានស្ទាត់ជំនាញ!" : "✨ Mastered!"
+                      : language === "kh" ? "កាន់កាយវិការ 1.2s ដើម្បីស្ទាត់" : "Hold sign 1.2s to master"}
+                  </p>
+                </div>
+
+                {onNextPracticeSign && (
+                  <button
+                    type="button"
+                    onClick={onNextPracticeSign}
+                    className="h-7 px-2 text-[10px] rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-slate-200 flex items-center gap-1 font-semibold transition-colors cursor-pointer"
+                    title={language === "kh" ? "កាយវិការបន្ទាប់" : "Next practice target"}
+                  >
+                    <span>{language === "kh" ? "បន្ទាប់" : "Next"}</span>
+                    <SkipForward className="w-3 h-3" />
+                  </button>
+                )}
+              </div>
+
+              {/* Stability Hold Progress Bar */}
+              <div className="mt-2 space-y-1">
+                <div className="flex justify-between text-[10px] font-mono font-bold text-slate-400">
+                  <span>{language === "kh" ? "ភាពស្ថិតស្ថេរ" : "Stability Hold"}</span>
+                  <span className={practiceHoldProgress >= 100 || hasMatchedTarget ? "text-emerald-400" : "text-amber-400"}>
+                    {hasMatchedTarget || practiceHoldProgress >= 100 ? "100%" : `${practiceHoldProgress}%`}
+                  </span>
+                </div>
+                <div className="w-full h-2 rounded-full bg-slate-800/80 overflow-hidden border border-white/10">
+                  <div
+                    className={`h-full rounded-full transition-all duration-150 ${
+                      hasMatchedTarget || practiceHoldProgress >= 100
+                        ? "bg-gradient-to-r from-emerald-500 via-teal-400 to-cyan-400 shadow-[0_0_10px_rgba(52,211,153,0.8)]"
+                        : "bg-gradient-to-r from-amber-500 to-yellow-400"
+                    }`}
+                    style={{ width: `${hasMatchedTarget ? 100 : practiceHoldProgress}%` }}
+                  />
+                </div>
+              </div>
             </div>
           </div>
         )}
