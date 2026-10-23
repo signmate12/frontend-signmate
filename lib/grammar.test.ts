@@ -4,6 +4,8 @@ import {
   buildKhmerSentence,
   coalesceTokens,
   deduplicateConsecutiveWords,
+  exportSentenceToSrt,
+  formatSrtTimestamp,
   normalizeTokenText,
 } from "./grammar";
 
@@ -131,5 +133,20 @@ describe("grammar smoothing engine", () => {
     const thankTeacher = [p("thank_you", "អរគុណ"), p("teacher", "គ្រូ")];
     expect(buildEnglishSentence(thankTeacher)).toBe("Thank you, teacher!");
     expect(buildKhmerSentence(thankTeacher)).toBe("អរគុណលោកគ្រូ!");
+  });
+
+  it("formats SubRip (.srt) timestamps and exports bilingual sentence cues", () => {
+    expect(formatSrtTimestamp(0)).toBe("00:00:00,000");
+    expect(formatSrtTimestamp(1.5)).toBe("00:00:01,500");
+    expect(formatSrtTimestamp(65.25)).toBe("00:01:05,250");
+
+    const srt = exportSentenceToSrt([
+      { text: "market", khmer_text: "ផ្សារ", start_sec: 0, end_sec: 1.2 },
+      { text: "where", khmer_text: "កន្លែងណា", start_sec: 1.2, end_sec: 2.5 },
+    ]);
+
+    expect(srt).toContain("00:00:00,000 --> 00:00:01,200\nផ្សារ (market)");
+    expect(srt).toContain("00:00:01,200 --> 00:00:02,500\nកន្លែងណា (where)");
+    expect(srt).toContain("តើផ្សារនៅឯណា?\nWhere is the market?");
   });
 });

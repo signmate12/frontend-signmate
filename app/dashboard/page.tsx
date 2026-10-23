@@ -77,6 +77,7 @@ import {
   BookmarkCheck,
   Star,
   Flag,
+  Download,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/app/auth-provider";
@@ -113,6 +114,7 @@ import {
   buildKhmerSentence,
   coalesceTokens,
   deduplicateConsecutiveWords,
+  exportSentenceToSrt,
   CADT20_SAMPLE_PRESETS,
 } from "@/lib/grammar";
 import { CameraPredictor } from "@/components/camera-predictor";
@@ -1041,6 +1043,23 @@ export default function DashboardPage() {
     const copyVal = language === "kh" && khmerSentence ? `${khmerSentence} (${engSentence})` : engSentence;
     navigator.clipboard.writeText(copyVal);
     toast.success(language === "kh" ? "បានចម្លងប្រយោគទៅក្ដារតម្បៀតខ្ទាស់" : "Sentence copied to clipboard");
+  };
+
+  const downloadLabSentenceSrt = () => {
+    if (labSentence.length === 0) return;
+    const srtContent = exportSentenceToSrt(labSentence);
+    const blob = new Blob([srtContent], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `signmate-subtitles-${Date.now()}.srt`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success(
+      language === "kh"
+        ? "បានទាញយកឯកសារអក្សររត់ (.SRT) ដោយជោគជ័យ"
+        : "Downloaded bilingual subtitle file (.SRT)"
+    );
   };
 
   const saveLabSentenceToHistory = async () => {
@@ -2853,6 +2872,11 @@ export default function DashboardPage() {
                         onPrediction={handleLabPrediction}
                         onStatus={setLabStatus}
                         onHandPresence={handleCameraHandPresence}
+                        sentenceTokens={labSentence}
+                        sentenceKhmer={buildKhmerSentence(labSentence)}
+                        sentenceEnglish={buildEnglishSentence(labSentence)}
+                        onClearSentence={clearLabSentence}
+                        onSpeakSentence={speakLabSentence}
                       />
                     </div>
                   </TabsContent>
@@ -3206,6 +3230,18 @@ export default function DashboardPage() {
                             >
                               <Copy className="h-3 w-3" />
                               <span className="hidden sm:inline">{language === "kh" ? "ចម្លង" : "Copy"}</span>
+                            </Button>
+
+                            {/* Download .SRT Subtitles */}
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={downloadLabSentenceSrt}
+                              className="h-6 px-1.5 text-[10px] font-semibold text-cyan-600 dark:text-cyan-400 hover:bg-cyan-500/10 cursor-pointer gap-1"
+                              title={language === "kh" ? "ទាញយកអក្សររត់ (.SRT)" : "Export SubRip (.SRT) subtitle file"}
+                            >
+                              <Download className="h-3 w-3" />
+                              <span>.SRT</span>
                             </Button>
 
                             {/* Save to History */}
@@ -3625,47 +3661,114 @@ export default function DashboardPage() {
               )}
 
               {sentenceResult && (
-                <div className="p-5 rounded-2xl bg-gradient-to-r from-purple-50 via-white to-slate-50 dark:from-purple-950/40 dark:via-slate-900/80 dark:to-slate-900 border border-purple-200 dark:border-purple-500/30 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-xs">
-                  <div>
-                    <span className="text-[10px] uppercase font-bold text-purple-600 dark:text-purple-400">
-                      {language === "kh" ? "លទ្ធផលការវិភាគប្រយោគបន្ត (Sentence)" : "Continuous Sentence Result"}
-                    </span>
-                    <h3 className="text-2xl font-extrabold text-slate-900 dark:text-white">{sentenceResult.khmer_text || sentenceResult.text}</h3>
-                    <p className="text-xs text-purple-600 dark:text-purple-300 font-medium">{sentenceResult.text}</p>
-                    <div className="mt-1 flex items-center gap-2">
-                      <Badge variant="outline" className="text-[10px] border-purple-500/30 text-purple-600 dark:text-purple-400">
-                        {Math.round(sentenceResult.confidence * 100)}% Confidence
-                      </Badge>
-                      <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                        ({sentenceResult.processed_frames} video frames decoded)
-                      </span>
+                <div className="space-y-4">
+                  {/* Synced Video Preview Player with Live Bilingual Subtitle Overlay */}
+                  {mediaPreviewUrl && mediaFileType === "video" && (
+                    <div className="relative overflow-hidden rounded-2xl border border-purple-500/30 bg-slate-950 aspect-video max-h-[380px] w-full mx-auto shadow-xl">
+                      <video
+                        src={mediaPreviewUrl}
+                        controls
+                        playsInline
+                        className="w-full h-full object-contain"
+                      />
+                      {/* Floating Closed-Caption Subtitle Overlay on Video */}
+                      <div className="absolute bottom-12 left-4 right-4 flex justify-center pointer-events-none">
+                        <div className="max-w-xl w-full rounded-xl bg-slate-950/90 border border-purple-500/40 backdrop-blur-md px-4 py-2.5 text-center shadow-2xl">
+                          <p className="text-base sm:text-lg font-extrabold text-white drop-shadow">
+                            {sentenceResult.khmer_sentence || sentenceResult.khmer_text || sentenceResult.text}
+                          </p>
+                          <p className="text-xs sm:text-sm font-semibold text-purple-300 mt-0.5">
+                            {sentenceResult.sentence || sentenceResult.text}
+                          </p>
+                        </div>
+                      </div>
                     </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Button
-                      onClick={() => void handleSpeak(sentenceResult.khmer_text || sentenceResult.text, sentenceResult.text, "khmer")}
-                      className="rounded-xl text-xs bg-purple-600 hover:bg-purple-500 text-white gap-1.5 cursor-pointer font-semibold"
-                    >
-                      <Volume2 className="w-3.5 h-3.5" /> {language === "kh" ? "ចាក់សំឡេង" : "Speak"}
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => {
-                        openFeedbackModal({
-                          predictedLabel: sentenceResult.sentence || sentenceResult.text,
-                          khmerLabel: sentenceResult.khmer_sentence || sentenceResult.khmer_text,
-                          confidence: sentenceResult.confidence,
-                          modelVersion: "sentence-model",
-                          inputMode: "video",
-                        });
-                      }}
-                      className="rounded-xl text-xs gap-1.5 border-rose-300 dark:border-rose-900/60 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer"
-                      title="Report issue or suggest correction"
-                    >
-                      <Flag className="w-3.5 h-3.5" />
-                      <span>{language === "kh" ? "រាយការណ៍" : "Report"}</span>
-                    </Button>
+                  )}
+
+                  <div className="p-5 rounded-2xl bg-gradient-to-r from-purple-50 via-white to-slate-50 dark:from-purple-950/40 dark:via-slate-900/80 dark:to-slate-900 border border-purple-200 dark:border-purple-500/30 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-xs">
+                    <div>
+                      <span className="text-[10px] uppercase font-bold text-purple-600 dark:text-purple-400">
+                        {language === "kh" ? "លទ្ធផលការវិភាគប្រយោគបន្ត (Sentence)" : "Continuous Sentence Result"}
+                      </span>
+                      <h3 className="text-2xl font-extrabold text-slate-900 dark:text-white">
+                        {sentenceResult.khmer_sentence || sentenceResult.khmer_text || sentenceResult.text}
+                      </h3>
+                      <p className="text-xs text-purple-600 dark:text-purple-300 font-medium">
+                        {sentenceResult.sentence || sentenceResult.text}
+                      </p>
+                      <div className="mt-1 flex items-center gap-2">
+                        <Badge variant="outline" className="text-[10px] border-purple-500/30 text-purple-600 dark:text-purple-400">
+                          {Math.round(sentenceResult.confidence * 100)}% Confidence
+                        </Badge>
+                        <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                          ({sentenceResult.processed_frames} video frames decoded)
+                        </span>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        onClick={() =>
+                          void handleSpeak(
+                            sentenceResult.khmer_sentence || sentenceResult.khmer_text || sentenceResult.text,
+                            sentenceResult.sentence || sentenceResult.text,
+                            "khmer"
+                          )
+                        }
+                        className="rounded-xl text-xs bg-purple-600 hover:bg-purple-500 text-white gap-1.5 cursor-pointer font-semibold"
+                      >
+                        <Volume2 className="w-3.5 h-3.5" /> {language === "kh" ? "ចាក់សំឡេង" : "Speak"}
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          const srt = exportSentenceToSrt([
+                            {
+                              text: sentenceResult.sentence || sentenceResult.text,
+                              khmer_text: sentenceResult.khmer_sentence || sentenceResult.khmer_text,
+                              confidence: sentenceResult.confidence,
+                              start_sec: 0,
+                              end_sec: Math.max(2, Math.round((sentenceResult.processed_frames || 30) / 15)),
+                            },
+                          ]);
+                          const blob = new Blob([srt], { type: "text/plain;charset=utf-8" });
+                          const url = URL.createObjectURL(blob);
+                          const a = document.createElement("a");
+                          a.href = url;
+                          a.download = `signmate-video-subtitle-${Date.now()}.srt`;
+                          a.click();
+                          URL.revokeObjectURL(url);
+                          toast.success(
+                            language === "kh"
+                              ? "បានទាញយកអក្សររត់វីដេអូ (.SRT)"
+                              : "Downloaded video subtitle (.SRT)"
+                          );
+                        }}
+                        className="rounded-xl text-xs gap-1.5 border-purple-300 dark:border-purple-500/40 text-purple-700 dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-950/30 cursor-pointer"
+                        title={language === "kh" ? "ទាញយកអក្សររត់ (.SRT)" : "Download .SRT Subtitle"}
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        <span>.SRT</span>
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          openFeedbackModal({
+                            predictedLabel: sentenceResult.sentence || sentenceResult.text,
+                            khmerLabel: sentenceResult.khmer_sentence || sentenceResult.khmer_text,
+                            confidence: sentenceResult.confidence,
+                            modelVersion: "sentence-model",
+                            inputMode: "video",
+                          });
+                        }}
+                        className="rounded-xl text-xs gap-1.5 border-rose-300 dark:border-rose-900/60 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer"
+                        title="Report issue or suggest correction"
+                      >
+                        <Flag className="w-3.5 h-3.5" />
+                        <span>{language === "kh" ? "រាយការណ៍" : "Report"}</span>
+                      </Button>
+                    </div>
                   </div>
                 </div>
               )}
@@ -4973,8 +5076,16 @@ export default function DashboardPage() {
         onClose={() => setIsMeetingExtensionOpen(false)}
         apiUrl={apiUrl}
         token={token || undefined}
-        latestSignKhmer={labPrediction?.khmer_text || history[0]?.khmer || currentSample.khmer}
-        latestSignEnglish={labPrediction?.text || history[0]?.english || currentSample.english}
+        latestSignKhmer={
+          labSentence.length > 0
+            ? buildKhmerSentence(labSentence) || buildEnglishSentence(labSentence)
+            : labPrediction?.khmer_text || history[0]?.khmer || currentSample.khmer
+        }
+        latestSignEnglish={
+          labSentence.length > 0
+            ? buildEnglishSentence(labSentence)
+            : labPrediction?.text || history[0]?.english || currentSample.english
+        }
         latestConfidence={labPrediction?.confidence || history[0]?.confidence || currentSample.confidence}
       />
 

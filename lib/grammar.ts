@@ -452,3 +452,84 @@ export function buildKhmerSentence(words: Prediction[]): string {
 
   return `${joined}។`;
 }
+
+/**
+ * Formats seconds into standard SubRip (.srt) timestamp: HH:MM:SS,mmm
+ */
+export function formatSrtTimestamp(seconds: number): string {
+  const safeSec = Math.max(0, Number.isFinite(seconds) ? seconds : 0);
+  const totalMs = Math.round(safeSec * 1000);
+  const hours = Math.floor(totalMs / 3600000);
+  const minutes = Math.floor((totalMs % 3600000) / 60000);
+  const secs = Math.floor((totalMs % 60000) / 1000);
+  const ms = totalMs % 1000;
+
+  const pad2 = (n: number) => String(n).padStart(2, "0");
+  const pad3 = (n: number) => String(n).padStart(3, "0");
+
+  return `${pad2(hours)}:${pad2(minutes)}:${pad2(secs)},${pad3(ms)}`;
+}
+
+/**
+ * Generates a standard bilingual SubRip (.srt) subtitle file from sequential sign tokens
+ * or timestamped video segments, ending with the full grammar-smoothed summary cue.
+ */
+export function exportSentenceToSrt(
+  words: Array<{
+    text: string;
+    khmer_text?: string;
+    confidence?: number;
+    start_sec?: number;
+    end_sec?: number;
+  }>,
+  stepSeconds = 1.5
+): string {
+  if (!words || words.length === 0) return "";
+
+  const blocks: string[] = [];
+  let cueIndex = 1;
+  let lastEndSec = 0;
+
+  words.forEach((word, idx) => {
+    const startSec =
+      typeof word.start_sec === "number" ? word.start_sec : idx * stepSeconds;
+    const endSec =
+      typeof word.end_sec === "number" && word.end_sec > startSec
+        ? word.end_sec
+        : startSec + stepSeconds;
+    lastEndSec = Math.max(lastEndSec, endSec);
+
+    const en = word.text.replace(/_/g, " ").trim();
+    const kh = (word.khmer_text || "").trim();
+    const line = kh && kh !== en ? `${kh} (${en})` : en;
+
+    blocks.push(
+      `${cueIndex}\n${formatSrtTimestamp(startSec)} --> ${formatSrtTimestamp(endSec)}\n${line}`
+    );
+    cueIndex++;
+  });
+
+  // Append final full smoothed sentence cue if there are multiple words
+  if (words.length > 1) {
+    const predictions: Prediction[] = words.map((w) => ({
+      text: w.text,
+      khmer_text: w.khmer_text || w.text,
+      confidence: w.confidence ?? 0.9,
+      model: "signmate",
+    }));
+    const fullKhmer = buildKhmerSentence(predictions);
+    const fullEnglish = buildEnglishSentence(predictions);
+    const summaryStart = lastEndSec;
+    const summaryEnd = lastEndSec + Math.max(2.5, stepSeconds * 1.5);
+    const summaryText =
+      fullKhmer && fullKhmer !== fullEnglish
+        ? `${fullKhmer}\n${fullEnglish}`
+        : fullEnglish;
+
+    blocks.push(
+      `${cueIndex}\n${formatSrtTimestamp(summaryStart)} --> ${formatSrtTimestamp(summaryEnd)}\n${summaryText}`
+    );
+  }
+
+  return blocks.join("\n\n") + "\n";
+}
