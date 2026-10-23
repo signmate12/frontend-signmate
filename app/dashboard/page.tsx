@@ -115,6 +115,7 @@ import {
   coalesceTokens,
   deduplicateConsecutiveWords,
   exportSentenceToSrt,
+  exportSessionTranscript,
   CADT20_SAMPLE_PRESETS,
 } from "@/lib/grammar";
 import { CameraPredictor } from "@/components/camera-predictor";
@@ -1059,6 +1060,71 @@ export default function DashboardPage() {
       language === "kh"
         ? "បានទាញយកឯកសារអក្សររត់ (.SRT) ដោយជោគជ័យ"
         : "Downloaded bilingual subtitle file (.SRT)"
+    );
+  };
+
+  const downloadSessionTranscript = (format: "markdown" | "txt" | "json" = "markdown") => {
+    const title =
+      language === "kh"
+        ? "កំណត់ត្រាការបកប្រែ SignMate (Session Transcript)"
+        : "SignMate Translation Session Transcript";
+
+    let itemsToExport: Array<{
+      text: string;
+      khmer_text?: string;
+      confidence?: number;
+      timestamp?: string;
+    }> = [];
+
+    if (labSentence.length > 0) {
+      itemsToExport = labSentence.map((tok) => ({
+        text: tok.text,
+        khmer_text: tok.khmer_text || tok.text,
+        confidence: tok.confidence ?? 0.9,
+        timestamp: new Date().toISOString(),
+      }));
+    } else if (history.length > 0) {
+      itemsToExport = history.map((h) => ({
+        text: h.english,
+        khmer_text: h.khmer,
+        confidence: h.confidence,
+        timestamp: h.time,
+      }));
+    }
+
+    if (itemsToExport.length === 0) {
+      toast.info(
+        language === "kh"
+          ? "មិនមានទិន្នន័យដើម្បីទាញយកទេ"
+          : "No translation entries to export"
+      );
+      return;
+    }
+
+    const content = exportSessionTranscript(itemsToExport, format, title);
+    const mimeTypes = {
+      markdown: "text/markdown;charset=utf-8",
+      txt: "text/plain;charset=utf-8",
+      json: "application/json;charset=utf-8",
+    };
+    const extensions = {
+      markdown: "md",
+      txt: "txt",
+      json: "json",
+    };
+
+    const blob = new Blob([content], { type: mimeTypes[format] });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `signmate-session-${Date.now()}.${extensions[format]}`;
+    a.click();
+    URL.revokeObjectURL(url);
+
+    toast.success(
+      language === "kh"
+        ? `បានទាញយកកំណត់ត្រា (${extensions[format].toUpperCase()}) ដោយជោគជ័យ`
+        : `Exported session transcript (${extensions[format].toUpperCase()})`
     );
   };
 
@@ -2638,6 +2704,24 @@ export default function DashboardPage() {
                       </Button>
                       <Button
                         size="sm"
+                        variant="outline"
+                        onClick={() => downloadSessionTranscript("markdown")}
+                        className="h-6 px-2 text-[10px] rounded-lg border-slate-300 dark:border-slate-700 text-indigo-600 dark:text-indigo-400 cursor-pointer"
+                        title={language === "kh" ? "ទាញយកកំណត់ត្រាជា Markdown" : "Export session notes as Markdown"}
+                      >
+                        {language === "kh" ? "ទាញយក MD" : "Export MD"}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => downloadSessionTranscript("json")}
+                        className="h-6 px-2 text-[10px] rounded-lg border-slate-300 dark:border-slate-700 text-cyan-600 dark:text-cyan-400 cursor-pointer"
+                        title={language === "kh" ? "ទាញយកជា JSON" : "Export session as JSON"}
+                      >
+                        {language === "kh" ? "ទាញយក JSON" : "Export JSON"}
+                      </Button>
+                      <Button
+                        size="sm"
                         variant="ghost"
                         onClick={() => setHistory([])}
                         className="h-6 text-[10px] text-slate-400 hover:text-rose-400 cursor-pointer"
@@ -3261,6 +3345,18 @@ export default function DashboardPage() {
                             >
                               <Download className="h-3 w-3" />
                               <span>.SRT</span>
+                            </Button>
+
+                            {/* Export Markdown Session Transcript */}
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => downloadSessionTranscript("markdown")}
+                              className="h-6 px-1.5 text-[10px] font-semibold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/10 cursor-pointer gap-1"
+                              title={language === "kh" ? "ទាញយកកំណត់ត្រា (.MD)" : "Export Markdown (.MD) session notes"}
+                            >
+                              <Download className="h-3 w-3" />
+                              <span>.MD</span>
                             </Button>
 
                             {/* Save to History */}

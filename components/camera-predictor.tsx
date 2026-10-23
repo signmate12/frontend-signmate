@@ -23,6 +23,9 @@ import {
   Trophy,
   CheckCircle2,
   SkipForward,
+  Maximize,
+  Minimize,
+  Keyboard,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -42,6 +45,7 @@ import {
 } from "@/lib/recognition";
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/components/language-provider";
+import { PresenterShortcutsModal } from "@/components/presenter-shortcuts-modal";
 
 type Props = {
   apiUrl: string;
@@ -153,6 +157,26 @@ export function CameraPredictor({
   const fpsLastTimeRef = useRef(performance.now());
   const activePredictionTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const lastAutoSpokenKeyRef = useRef<string>("");
+
+  // Presenter mode: Fullscreen & Keyboard Shortcuts
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
+  const [showShortcutsModal, setShowShortcutsModal] = useState<boolean>(false);
+
+  const toggleFullscreen = useCallback(() => {
+    if (!containerRef.current) return;
+    if (!document.fullscreenElement) {
+      containerRef.current.requestFullscreen().catch(() => {});
+    } else {
+      document.exitFullscreen().catch(() => {});
+    }
+  }, []);
+
+  useEffect(() => {
+    const onFsChange = () => setIsFullscreen(!!document.fullscreenElement);
+    document.addEventListener("fullscreenchange", onFsChange);
+    return () => document.removeEventListener("fullscreenchange", onFsChange);
+  }, []);
 
   const { t, language } = useLanguage();
 
@@ -400,6 +424,86 @@ export function CameraPredictor({
     }
   }
 
+  // Presenter Keyboard Shortcuts Listener
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement)?.tagName?.toLowerCase();
+      const isInput =
+        tag === "input" ||
+        tag === "textarea" ||
+        tag === "select" ||
+        (e.target as HTMLElement)?.isContentEditable;
+      if (isInput) return;
+
+      if (e.code === "Space") {
+        e.preventDefault();
+        if (running) {
+          stopCamera();
+        } else {
+          void startCamera();
+        }
+      } else if (e.key === "c" || e.key === "C") {
+        e.preventDefault();
+        void switchCameraSource();
+      } else if (e.key === "s" || e.key === "S") {
+        e.preventDefault();
+        if (sentenceTokens.length > 0 && onSpeakSentence) {
+          onSpeakSentence(language === "kh" ? "khmer" : "english");
+        } else if (activePrediction) {
+          playAudioChime();
+          void speakTranslation({
+            text: activePrediction.khmer_text || activePrediction.text,
+            english: activePrediction.text,
+            preferKhmer: language === "kh",
+          });
+        }
+      } else if (e.key === "x" || e.key === "X") {
+        e.preventDefault();
+        onClearSentence?.();
+      } else if (e.key === "b" || e.key === "B") {
+        e.preventDefault();
+        setShowBoundingBoxes((prev) => !prev);
+      } else if (e.key === "k" || e.key === "K") {
+        e.preventDefault();
+        setShowSkeleton((prev) => !prev);
+      } else if (e.key === "m" || e.key === "M") {
+        e.preventDefault();
+        setAutoSpeakOnPause((prev) => {
+          const next = !prev;
+          toast.info(
+            language === "kh"
+              ? next
+                ? "បានបើកការអានស្វ័យប្រវត្តិ"
+                : "បានផ្អាកការអានស្វ័យប្រវត្តិ"
+              : next
+              ? "Auto-speak enabled"
+              : "Auto-speak paused"
+          );
+          return next;
+        });
+      } else if (e.key === "f" || e.key === "F") {
+        e.preventDefault();
+        toggleFullscreen();
+      } else if (e.key === "?" || (e.shiftKey && e.key === "/")) {
+        e.preventDefault();
+        setShowShortcutsModal((prev) => !prev);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [
+    running,
+    sentenceTokens,
+    activePrediction,
+    onSpeakSentence,
+    onClearSentence,
+    language,
+    toggleFullscreen,
+    facingMode,
+    isSwitchingCamera,
+  ]);
+
   function processFrame() {
     const video = videoRef.current;
     const landmarker = landmarkerRef.current;
@@ -567,7 +671,14 @@ export function CameraPredictor({
   return (
     <div className="space-y-4">
       {/* Video preview container */}
-      <div className="relative overflow-hidden rounded-2xl border border-border bg-neutral-950 min-h-[360px] sm:min-h-[440px] aspect-video w-full flex items-center justify-center shadow-md">
+      <div
+        ref={containerRef}
+        className={`relative overflow-hidden ${
+          isFullscreen
+            ? "fixed inset-0 z-50 rounded-none w-screen h-screen bg-black"
+            : "rounded-2xl border border-border bg-neutral-950 min-h-[360px] sm:min-h-[440px] aspect-video w-full shadow-md"
+        } flex items-center justify-center`}
+      >
         <video
           ref={videoRef}
           className="camera-preview w-full h-full object-cover transition-transform duration-200"
@@ -843,6 +954,40 @@ export function CameraPredictor({
                     : language === "kh" ? "កាមេរ៉ាក្រោយ" : "Back"}
                 </span>
               </button>
+
+              {/* Fullscreen Toggle */}
+              <button
+                type="button"
+                onClick={toggleFullscreen}
+                className={`h-7 px-2 rounded-lg text-[10px] font-bold border transition-colors flex items-center gap-1 backdrop-blur-md cursor-pointer ${
+                  isFullscreen
+                    ? "bg-sky-500/20 border-sky-500/40 text-sky-300"
+                    : "bg-black/60 border-white/10 text-slate-300 hover:text-white hover:bg-slate-800"
+                }`}
+                title={
+                  isFullscreen
+                    ? language === "kh" ? "ចាកចេញពីពេញអេក្រង់ (F)" : "Exit Fullscreen (F)"
+                    : language === "kh" ? "ពង្រីកពេញអេក្រង់ (F)" : "Fullscreen Mode (F)"
+                }
+              >
+                {isFullscreen ? <Minimize className="w-3 h-3" /> : <Maximize className="w-3 h-3" />}
+                <span className="hidden lg:inline">
+                  {isFullscreen
+                    ? language === "kh" ? "បង្រួម" : "Exit"
+                    : language === "kh" ? "ពេញ" : "Full"}
+                </span>
+              </button>
+
+              {/* Shortcuts Cheatsheet Toggle */}
+              <button
+                type="button"
+                onClick={() => setShowShortcutsModal(true)}
+                className="h-7 px-2 rounded-lg text-[10px] font-bold border transition-colors flex items-center gap-1 backdrop-blur-md cursor-pointer bg-slate-900/80 border-slate-700/80 text-emerald-300 hover:bg-slate-800 hover:border-emerald-500/40"
+                title={language === "kh" ? "ផ្លូវកាត់ក្តារចុច (?)" : "Presenter Keyboard Shortcuts (?)"}
+              >
+                <Keyboard className="w-3 h-3" />
+                <span>?</span>
+              </button>
             </div>
           </div>
         )}
@@ -1028,32 +1173,49 @@ export function CameraPredictor({
             </a>
           </Button>
         ) : (
-          <Button
-            onClick={running ? stopCamera : startCamera}
-            disabled={loading}
-            variant={running ? "destructive" : "default"}
-            className="w-full h-12 rounded-xl text-base font-semibold transition-all shadow-md cursor-pointer"
-            size="lg"
-          >
-            {loading ? (
-              <>
-                <Loader2 className="h-5 w-5 animate-spin mr-2" />
-                {t.translate.loadingCamera}
-              </>
-            ) : running ? (
-              <>
-                <StopCircle className="h-5 w-5 mr-2" />
-                {t.translate.stopCamera}
-              </>
-            ) : (
-              <>
-                <Play className="h-5 w-5 mr-2" />
-                {t.translate.startCamera}
-              </>
-            )}
-          </Button>
+          <>
+            <Button
+              onClick={running ? stopCamera : startCamera}
+              disabled={loading}
+              variant={running ? "destructive" : "default"}
+              className="flex-1 h-12 rounded-xl text-base font-semibold transition-all shadow-md cursor-pointer"
+              size="lg"
+            >
+              {loading ? (
+                <>
+                  <Loader2 className="h-5 w-5 animate-spin mr-2" />
+                  {t.translate.loadingCamera}
+                </>
+              ) : running ? (
+                <>
+                  <StopCircle className="h-5 w-5 mr-2" />
+                  {t.translate.stopCamera}
+                </>
+              ) : (
+                <>
+                  <Play className="h-5 w-5 mr-2" />
+                  {t.translate.startCamera}
+                </>
+              )}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setShowShortcutsModal(true)}
+              className="h-12 px-3.5 rounded-xl border-slate-300 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:text-emerald-500 dark:hover:text-emerald-400 cursor-pointer shrink-0"
+              title={language === "kh" ? "ផ្លូវកាត់ក្តារចុច (?)" : "Keyboard Shortcuts (?)"}
+            >
+              <Keyboard className="w-5 h-5" />
+              <span className="sr-only">Shortcuts</span>
+            </Button>
+          </>
         )}
       </div>
+
+      <PresenterShortcutsModal
+        open={showShortcutsModal}
+        onOpenChange={setShowShortcutsModal}
+      />
     </div>
   );
 }

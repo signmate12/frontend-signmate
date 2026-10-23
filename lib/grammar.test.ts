@@ -5,6 +5,7 @@ import {
   coalesceTokens,
   deduplicateConsecutiveWords,
   exportSentenceToSrt,
+  exportSessionTranscript,
   formatSrtTimestamp,
   normalizeTokenText,
 } from "./grammar";
@@ -148,5 +149,47 @@ describe("grammar smoothing engine", () => {
     expect(srt).toContain("00:00:00,000 --> 00:00:01,200\nផ្សារ (market)");
     expect(srt).toContain("00:00:01,200 --> 00:00:02,500\nកន្លែងណា (where)");
     expect(srt).toContain("តើផ្សារនៅឯណា?\nWhere is the market?");
+  });
+
+  it("exports session transcripts to Markdown, text, and JSON formats", () => {
+    const items = [
+      {
+        text: "Where is the market?",
+        khmer_text: "តើផ្សារនៅឯណា?",
+        confidence: 0.94,
+        timestamp: "2026-10-23T10:00:00Z",
+      },
+      {
+        text: "Thank you, teacher!",
+        khmer_text: "អរគុណលោកគ្រូ!",
+        confidence: 0.98,
+        timestamp: "2026-10-23T10:01:00Z",
+      },
+    ];
+
+    // Markdown
+    const md = exportSessionTranscript(items, "markdown", "CSL Demo Session");
+    expect(md).toContain("# 📜 CSL Demo Session");
+    expect(md).toContain("| 1 |");
+    expect(md).toContain("តើផ្សារនៅឯណា?");
+    expect(md).toContain("Where is the market?");
+    expect(md).toContain("94%");
+    expect(md).toContain("98%");
+
+    // Text
+    const txt = exportSessionTranscript(items, "txt", "CSL Demo Session");
+    expect(txt).toContain("CSL DEMO SESSION");
+    expect(txt).toContain("តើផ្សារនៅឯណា? (Where is the market?) [94%]");
+
+    // JSON
+    const jsonStr = exportSessionTranscript(items, "json", "CSL Demo Session");
+    const parsed = JSON.parse(jsonStr);
+    expect(parsed.metadata.title).toBe("CSL Demo Session");
+    expect(parsed.metadata.total_sentences).toBe(2);
+    expect(parsed.records).toHaveLength(2);
+    expect(parsed.records[0].english).toBe("Where is the market?");
+
+    // Empty list fallback
+    expect(exportSessionTranscript([], "markdown")).toContain("No translations recorded");
   });
 });
