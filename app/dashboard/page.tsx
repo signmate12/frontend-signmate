@@ -927,10 +927,17 @@ export default function DashboardPage() {
   useEffect(() => {
     if (!accountSub) return;
     const pref = profile?.profilePreferences as Record<string, string> | undefined;
-    if (pref?.phoneNumber) {
+    const isLegacyPhone = (p?: string) => !p || p === "+855 96 821 4590";
+    const isLegacyOrg = (o?: string) =>
+      !o ||
+      o === "SignMate Citizen Community" ||
+      o === "SignMate Research Lab · RUPP" ||
+      o === "SignMate Systems Administration";
+
+    if (pref?.phoneNumber && !isLegacyPhone(pref.phoneNumber)) {
       setPhoneNumber(pref.phoneNumber);
     }
-    if (pref?.organization) {
+    if (pref?.organization && !isLegacyOrg(pref.organization)) {
       setOrganization(pref.organization);
     }
     if (pref?.preferredLanguage) {
@@ -941,9 +948,15 @@ export default function DashboardPage() {
       const saved = localStorage.getItem(`signmate_user_profile_meta_${accountSub}`);
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (!pref?.phoneNumber && parsed.phoneNumber) setPhoneNumber(parsed.phoneNumber);
-        if (!pref?.organization && parsed.organization) setOrganization(parsed.organization);
-        if (!pref?.preferredLanguage && parsed.preferredLanguage) setPreferredLanguage(parsed.preferredLanguage);
+        if (!pref?.phoneNumber && parsed.phoneNumber && !isLegacyPhone(parsed.phoneNumber)) {
+          setPhoneNumber(parsed.phoneNumber);
+        }
+        if (!pref?.organization && parsed.organization && !isLegacyOrg(parsed.organization)) {
+          setOrganization(parsed.organization);
+        }
+        if (!pref?.preferredLanguage && parsed.preferredLanguage) {
+          setPreferredLanguage(parsed.preferredLanguage);
+        }
       }
     } catch {
       // Ignore parsing errors
