@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Kantumruy_Pro } from "next/font/google";
+import Script from "next/script";
 import "./globals.css";
 import { Providers } from "@/components/providers";
 import { AppShell } from "@/components/app-shell";
@@ -56,10 +57,11 @@ const themeScript = `
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" suppressHydrationWarning className={`dark ${kantumruyPro.variable}`}>
-      <head>
-        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
-      </head>
+      <head />
       <body className={kantumruyPro.className}>
+        <Script id="signmate-theme-init" strategy="beforeInteractive">
+          {themeScript}
+        </Script>
         <Providers>
           <AppShell>{children}</AppShell>
         </Providers>

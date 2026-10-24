@@ -548,8 +548,23 @@ export default function DashboardPage() {
     };
   }, [token]);
 
-  // Load User Prediction History from API
+  // Load User Prediction History from API & Local Storage
   useEffect(() => {
+    // 1. Immediate hydration from localStorage
+    try {
+      if (typeof window !== "undefined") {
+        const stored = localStorage.getItem("signmate_recent_history");
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            setHistory(parsed);
+          }
+        }
+      }
+    } catch {
+      // ignore storage error
+    }
+
     if (!token) return;
     let mounted = true;
     const loadHistory = async () => {
@@ -575,7 +590,21 @@ export default function DashboardPage() {
             time: formattedTime,
           };
         });
-        setHistory(mapped);
+
+        if (mapped.length > 0) {
+          setHistory((prev) => {
+            const remoteIds = new Set(mapped.map((m) => m.id));
+            const remoteTexts = new Set(mapped.map((m) => m.english.toLowerCase()));
+            const localOnly = prev.filter((p) => !remoteIds.has(p.id) && !remoteTexts.has(p.english.toLowerCase()));
+            const merged = [...localOnly, ...mapped].slice(0, 30);
+            try {
+              if (typeof window !== "undefined") {
+                localStorage.setItem("signmate_recent_history", JSON.stringify(merged));
+              }
+            } catch {}
+            return merged;
+          });
+        }
       } catch {
         // Keep existing history if API is offline
       }
@@ -585,6 +614,74 @@ export default function DashboardPage() {
       mounted = false;
     };
   }, [token]);
+
+  // Central helper to record translation history (React state + LocalStorage + optional API sync)
+  const recordHistoryItem = (newItem: {
+    id?: string;
+    khmer: string;
+    english: string;
+    confidence: number;
+    mode: "camera" | "image" | "video";
+    time?: string;
+  }) => {
+    const id = newItem.id || `lab-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const time = newItem.time || (language === "kh" ? "ទើបតែឥឡូវ" : "Just now");
+    const entry: HistoryItem = {
+      id,
+      khmer: newItem.khmer,
+      english: newItem.english,
+      confidence: newItem.confidence,
+      mode: newItem.mode,
+      time,
+    };
+
+    setHistory((prev) => {
+      // Avoid immediate duplicate if top item has same text and mode
+      if (
+        prev.length > 0 &&
+        prev[0].english.toLowerCase() === entry.english.toLowerCase() &&
+        prev[0].mode === entry.mode
+      ) {
+        const updated = [entry, ...prev.slice(1)];
+        try {
+          if (typeof window !== "undefined") {
+            localStorage.setItem("signmate_recent_history", JSON.stringify(updated));
+          }
+        } catch {}
+        return updated;
+      }
+      const updated = [entry, ...prev.slice(0, 29)];
+      try {
+        if (typeof window !== "undefined") {
+          localStorage.setItem("signmate_recent_history", JSON.stringify(updated));
+        }
+      } catch {}
+      return updated;
+    });
+
+    if (token) {
+      void savePredictionHistory(
+        apiUrl,
+        {
+          kind: "sign_result",
+          text: entry.english,
+          khmer_text: entry.khmer || null,
+          category: entry.mode,
+          confidence: entry.confidence,
+        },
+        token
+      ).catch(() => {});
+    }
+  };
+
+  const handleClearHistory = () => {
+    setHistory([]);
+    try {
+      if (typeof window !== "undefined") {
+        localStorage.removeItem("signmate_recent_history");
+      }
+    } catch {}
+  };
 
 
 
@@ -847,15 +944,6 @@ export default function DashboardPage() {
         if (!pref?.phoneNumber && parsed.phoneNumber) setPhoneNumber(parsed.phoneNumber);
         if (!pref?.organization && parsed.organization) setOrganization(parsed.organization);
         if (!pref?.preferredLanguage && parsed.preferredLanguage) setPreferredLanguage(parsed.preferredLanguage);
-      } else if (!pref?.phoneNumber && !pref?.organization) {
-        const defaultOrg =
-          primaryRole === "researcher"
-            ? "SignMate Research Lab · RUPP"
-            : primaryRole === "admin"
-            ? "SignMate Systems Administration"
-            : "SignMate Citizen Community";
-        if (!pref?.phoneNumber) setPhoneNumber("+855 96 821 4590");
-        if (!pref?.organization) setOrganization(defaultOrg);
       }
     } catch {
       // Ignore parsing errors
@@ -927,8 +1015,14 @@ export default function DashboardPage() {
     }
   };
 
-  const handleLabPrediction = (pred: Prediction) => {
-    if (detectionInputTabRef.current === "camera" && !cameraHasHandRef.current) {
+  const handleLabPrediction = (
+    pred: Prediction,
+    options?: { isManual?: boolean; mode?: "camera" | "image" | "video" }
+  ) => {
+    const isManual = options?.isManual ?? (pred.model === "signmate_preset" || pred.model === "cadt20_v1");
+    const mode = options?.mode ?? detectionInputTabRef.current;
+
+    if (!isManual && mode === "camera" && !cameraHasHandRef.current) {
       return;
     }
     if (pred && pred.text && pred.text !== "waiting") {
@@ -948,9 +1042,11 @@ export default function DashboardPage() {
       sentenceVotes.lastPredictionAt = now;
       sentenceVotes.recent = [...sentenceVotes.recent, pred].slice(-3);
 
-      const confirmedWord = [...sentenceVotes.recent].reverse().find((candidate) =>
-        sentenceVotes.recent.filter((item) => item.text === candidate.text).length >= 2
-      );
+      const confirmedWord = isManual
+        ? pred
+        : [...sentenceVotes.recent].reverse().find((candidate) =>
+            sentenceVotes.recent.filter((item) => item.text === candidate.text).length >= 2
+          );
       if (confirmedWord && confirmedWord.text !== sentenceVotes.lastEmittedText) {
         sentenceVotes.lastEmittedText = confirmedWord.text;
         setLabSentence((prev) => {
@@ -960,7 +1056,7 @@ export default function DashboardPage() {
       }
     }
 
-    if (!eventGateRef.current.accept(pred, now)) return;
+    if (!isManual && !eventGateRef.current.accept(pred, now)) return;
 
     const detectedText = pred.khmer_text || pred.text;
     if (
@@ -980,31 +1076,12 @@ export default function DashboardPage() {
     }
 
     if (validWord) {
-      setHistory((prev) => [
-        {
-          id: `lab-${Date.now()}`,
-          khmer: pred.khmer_text || pred.text,
-          english: pred.text,
-          confidence: pred.confidence,
-          mode: "camera",
-          time: language === "kh" ? "ទើបតែឥឡូវ" : "Just now",
-        },
-        ...prev.slice(0, 19),
-      ]);
-
-      if (token) {
-        void savePredictionHistory(
-          apiUrl,
-          {
-            kind: "sign_result",
-            text: pred.text,
-            khmer_text: pred.khmer_text || null,
-            category: "camera",
-            confidence: pred.confidence,
-          },
-          token
-        ).catch(() => {});
-      }
+      recordHistoryItem({
+        khmer: pred.khmer_text || pred.text,
+        english: pred.text,
+        confidence: pred.confidence,
+        mode: mode,
+      });
     }
   };
 
@@ -1036,7 +1113,7 @@ export default function DashboardPage() {
     setLabUploadStatus(language === "kh" ? "កំពុងវិភាគឯកសារ..." : "Analyzing media file...");
     try {
       const result = await predictMediaFile(apiUrl, file, type, fetch, token);
-      handleLabPrediction(result);
+      handleLabPrediction(result, { isManual: true, mode: type });
       setLabUploadStatus(language === "kh" ? "វិភាគបានជោគជ័យ" : "Analysis complete.");
       setLabStatus("Media prediction complete.");
     } catch (error) {
@@ -1166,9 +1243,8 @@ export default function DashboardPage() {
   };
 
   const saveLabSentenceToHistory = async () => {
-    if (labSentence.length === 0) return;
-    if (!token) {
-      toast.error(language === "kh" ? "សូមចូលប្រើប្រាស់ដើម្បីរក្សាទុកក្នុងប្រវត្តិ" : "Please sign in to save sentence to history");
+    if (labSentence.length === 0) {
+      toast.info(language === "kh" ? "មិនទាន់មានពាក្យក្នុងប្រយោគទេ" : "No words in sentence yet");
       return;
     }
     const khmerSentence = buildKhmerSentence(labSentence);
@@ -1177,28 +1253,27 @@ export default function DashboardPage() {
 
     setIsSavingSentence(true);
     try {
-      await savePredictionHistory(
-        apiUrl,
-        {
-          kind: "sentence",
-          text: engSentence,
-          khmer_text: khmerSentence || null,
-          category: "camera",
-          confidence: avgConfidence,
-        },
-        token
-      );
-      setHistory((prev) => [
-        {
-          id: `sentence-${Date.now()}`,
-          khmer: khmerSentence || engSentence,
-          english: engSentence,
-          confidence: avgConfidence,
-          mode: "video",
-          time: language === "kh" ? "ទើបតែឥឡូវ" : "Just now",
-        },
-        ...prev.slice(0, 19),
-      ]);
+      recordHistoryItem({
+        id: `sentence-${Date.now()}`,
+        khmer: khmerSentence || engSentence,
+        english: engSentence,
+        confidence: avgConfidence,
+        mode: detectionInputTabRef.current,
+      });
+
+      if (token) {
+        await savePredictionHistory(
+          apiUrl,
+          {
+            kind: "sentence",
+            text: engSentence,
+            khmer_text: khmerSentence || null,
+            category: detectionInputTabRef.current,
+            confidence: avgConfidence,
+          },
+          token
+        ).catch(() => {});
+      }
       playAudioChime();
       toast.success(
         language === "kh" ? "បានរក្សាទុកប្រយោគក្នុងប្រវត្តិដោយជោគជ័យ!" : "Sentence saved to history successfully!"
@@ -1234,62 +1309,26 @@ export default function DashboardPage() {
         playAudioChime();
         toast.success(language === "kh" ? "ការវិភាគប្រយោគបានជោគជ័យ!" : "Sentence video analysis successful!");
 
-        setHistory((prev) => [
-          {
-            id: `sentence-${Date.now()}`,
-            khmer: res.khmer_text || res.text,
-            english: res.text,
-            confidence: res.confidence,
-            mode: "video",
-            time: language === "kh" ? "ទើបតែឥឡូវ" : "Just now",
-          },
-          ...prev.slice(0, 19),
-        ]);
-
-        if (token) {
-          void savePredictionHistory(
-            apiUrl,
-            {
-              kind: "sentence",
-              text: res.text,
-              khmer_text: res.khmer_text || null,
-              category: "video",
-              confidence: res.confidence,
-            },
-            token
-          ).catch(() => {});
-        }
+        recordHistoryItem({
+          id: `sentence-${Date.now()}`,
+          khmer: res.khmer_text || res.text,
+          english: res.text,
+          confidence: res.confidence,
+          mode: "video",
+        });
       } else {
         const res = await predictMediaFile(apiUrl, mediaFile, mediaFileType, fetch, token);
         setMediaResult(res);
         playAudioChime();
         toast.success(language === "kh" ? "ការវិភាគបានជោគជ័យ!" : "Media analysis successful!");
 
-        setHistory((prev) => [
-          {
-            id: `media-${Date.now()}`,
-            khmer: res.khmer_text || res.text,
-            english: res.text,
-            confidence: res.confidence,
-            mode: mediaFileType,
-            time: language === "kh" ? "ទើបតែឥឡូវ" : "Just now",
-          },
-          ...prev.slice(0, 19),
-        ]);
-
-        if (token) {
-          void savePredictionHistory(
-            apiUrl,
-            {
-              kind: "sign_result",
-              text: res.text,
-              khmer_text: res.khmer_text || null,
-              category: mediaFileType,
-              confidence: res.confidence,
-            },
-            token
-          ).catch(() => {});
-        }
+        recordHistoryItem({
+          id: `media-${Date.now()}`,
+          khmer: res.khmer_text || res.text,
+          english: res.text,
+          confidence: res.confidence,
+          mode: mediaFileType,
+        });
       }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Media analysis failed";
@@ -1300,8 +1339,16 @@ export default function DashboardPage() {
   };
 
   const handleDeleteHistoryItem = async (id: string) => {
-    setHistory((prev) => prev.filter((item) => item.id !== id));
-    if (token && !id.startsWith("h-") && !id.startsWith("lab-") && !id.startsWith("media-")) {
+    setHistory((prev) => {
+      const next = prev.filter((item) => item.id !== id);
+      try {
+        if (typeof window !== "undefined") {
+          localStorage.setItem("signmate_recent_history", JSON.stringify(next));
+        }
+      } catch {}
+      return next;
+    });
+    if (token && !id.startsWith("h-") && !id.startsWith("lab-") && !id.startsWith("media-") && !id.startsWith("sentence-") && !id.startsWith("hist-")) {
       try {
         await deletePredictionHistory(apiUrl, id, token);
       } catch {
@@ -2046,20 +2093,6 @@ export default function DashboardPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {/* Live API Health Status */}
-            <div
-              className={`flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-full border ${
-                isApiHealthy === true
-                  ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
-                  : isApiHealthy === false
-                  ? "bg-rose-500/10 text-rose-500 dark:text-rose-400 border-rose-500/30"
-                  : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700"
-              }`}
-            >
-              <span className={`w-1.5 h-1.5 rounded-full ${isApiHealthy ? "bg-emerald-500 dark:bg-emerald-400 animate-pulse" : "bg-rose-500 dark:bg-rose-400"}`} />
-              <span>{isApiHealthy ? (language === "kh" ? "ម៉ាស៊ីនបម្រើបើក" : "Backend Online") : (language === "kh" ? "ម៉ាស៊ីនបម្រើបិទ" : "Backend Offline")}</span>
-            </div>
-
             {/* Dark / Light Mode Toggle */}
             <Button
               variant="outline"
@@ -2760,7 +2793,7 @@ export default function DashboardPage() {
                       <Button
                         size="sm"
                         variant="ghost"
-                        onClick={() => setHistory([])}
+                        onClick={handleClearHistory}
                         className="h-6 text-[10px] text-slate-400 hover:text-rose-400 cursor-pointer"
                       >
                         {language === "kh" ? "សម្អាត" : "Clear"}
@@ -2771,8 +2804,35 @@ export default function DashboardPage() {
               </div>
 
               {history.length === 0 ? (
-                <div className="py-8 text-center text-xs text-slate-500">
-                  {language === "kh" ? "មិនទាន់មានប្រវត្តិបកប្រែទេ។ ចាប់ផ្តើមអនុវត្តក្នុង Detection Lab!" : "No recent activity yet. Start practicing in Detection Lab!"}
+                <div className="py-8 text-center text-xs text-slate-500 space-y-2">
+                  <p>
+                    {language === "kh"
+                      ? "មិនទាន់មានប្រវត្តិបកប្រែទេ។ ចាប់ផ្តើមអនុវត្តក្នុង Detection Lab ឬជ្រើសរើសកាយវិការគំរូខាងក្រោម៖"
+                      : "No recent activity yet. Start practicing in Detection Lab or try a sample gesture below:"}
+                  </p>
+                  <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                    {[
+                      { khmer: "ជំរាបសួរ", english: "Hello" },
+                      { khmer: "អរគុណ", english: "Thank you" },
+                      { khmer: "ស្រឡាញ់", english: "Love" },
+                    ].map((sample) => (
+                      <button
+                        key={sample.english}
+                        type="button"
+                        onClick={() =>
+                          recordHistoryItem({
+                            khmer: sample.khmer,
+                            english: sample.english,
+                            confidence: 0.98,
+                            mode: "camera",
+                          })
+                        }
+                        className="px-2.5 py-1 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 hover:border-emerald-500/50 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors cursor-pointer"
+                      >
+                        {sample.khmer} ({sample.english})
+                      </button>
+                    ))}
+                  </div>
                 </div>
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -2983,12 +3043,15 @@ export default function DashboardPage() {
                           onClearSentence={clearLabSentence}
                           onSpeakSentence={speakLabSentence}
                           onInjectDemoSign={(preset) => {
-                            handleLabPrediction({
-                              text: preset.text,
-                              khmer_text: preset.khmer_text,
-                              confidence: preset.confidence,
-                              model: "signmate_preset",
-                            });
+                            handleLabPrediction(
+                              {
+                                text: preset.text,
+                                khmer_text: preset.khmer_text,
+                                confidence: preset.confidence,
+                                model: "signmate_preset",
+                              },
+                              { isManual: true, mode: "camera" }
+                            );
                           }}
                           onExportTranscript={() => downloadSessionTranscript("markdown")}
                         />
@@ -3373,6 +3436,17 @@ export default function DashboardPage() {
                           {labSentence.length > 0 && (
                             <div className="flex items-center gap-1">
                               <Button
+                                variant="outline"
+                                size="sm"
+                                disabled={isSavingSentence}
+                                onClick={saveLabSentenceToHistory}
+                                className="h-6 px-2 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 cursor-pointer gap-1"
+                                title={language === "kh" ? "រក្សាទុកប្រយោគក្នុងប្រវត្តិ" : "Save sentence to history"}
+                              >
+                                <Save className="h-3 w-3" />
+                                <span className="hidden sm:inline">{language === "kh" ? "រក្សាទុក" : "Save"}</span>
+                              </Button>
+                              <Button
                                 variant="ghost"
                                 size="sm"
                                 onClick={popSentenceToken}
@@ -3458,14 +3532,20 @@ export default function DashboardPage() {
                                   key={preset.id}
                                   type="button"
                                   onClick={() => {
-                                    setLabSentence(
-                                      preset.tokens.map((t) => ({
-                                        text: t.text,
-                                        khmer_text: t.khmer_text,
-                                        confidence: 0.95,
-                                        model: "cadt20_v1",
-                                      }))
-                                    );
+                                    const tokens = preset.tokens.map((t) => ({
+                                      text: t.text,
+                                      khmer_text: t.khmer_text,
+                                      confidence: 0.95,
+                                      model: "cadt20_v1",
+                                    }));
+                                    setLabSentence(tokens);
+                                    setLabPrediction(tokens[tokens.length - 1]);
+                                    recordHistoryItem({
+                                      khmer: preset.tokens.map((t) => t.khmer_text).join(" "),
+                                      english: preset.tokens.map((t) => t.text).join(" "),
+                                      confidence: 0.95,
+                                      mode: "camera",
+                                    });
                                   }}
                                   className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-emerald-500/10 hover:text-emerald-600 dark:hover:text-emerald-400 border border-slate-200 dark:border-slate-700 shadow-2xs transition-colors cursor-pointer"
                                 >

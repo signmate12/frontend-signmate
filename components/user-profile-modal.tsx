@@ -113,15 +113,8 @@ export function UserProfileModal({
   // Form drafts
   const [draftDisplayName, setDraftDisplayName] = useState(displayName);
   const [draftUsername, setDraftUsername] = useState(cleanHandle || username || "");
-  const [draftPhoneNumber, setDraftPhoneNumber] = useState(phoneNumber || "+855 96 821 4590");
-  const [draftOrganization, setDraftOrganization] = useState(
-    organization ||
-      (primaryRole === "researcher"
-        ? "SignMate Research Lab · RUPP"
-        : primaryRole === "admin"
-        ? "SignMate Systems Administration"
-        : "SignMate Citizen Community")
-  );
+  const [draftPhoneNumber, setDraftPhoneNumber] = useState(phoneNumber || "");
+  const [draftOrganization, setDraftOrganization] = useState(organization || "");
   const [draftPreferredLanguage, setDraftPreferredLanguage] = useState(
     preferredLanguage || (language === "kh" ? "km-KH" : "en-US")
   );
@@ -141,15 +134,8 @@ export function UserProfileModal({
   const beginEdit = () => {
     setDraftDisplayName(displayName);
     setDraftUsername(cleanHandle || username || "");
-    setDraftPhoneNumber(phoneNumber || "+855 96 821 4590");
-    setDraftOrganization(
-      organization ||
-        (primaryRole === "researcher"
-          ? "SignMate Research Lab · RUPP"
-          : primaryRole === "admin"
-          ? "SignMate Systems Administration"
-          : "SignMate Citizen Community")
-    );
+    setDraftPhoneNumber(phoneNumber || "");
+    setDraftOrganization(organization || "");
     setDraftPreferredLanguage(preferredLanguage || (language === "kh" ? "km-KH" : "en-US"));
     setSelectedImage(undefined);
     setImagePreview(undefined);
@@ -398,50 +384,47 @@ export function UserProfileModal({
 
           {/* Navigation Tabs (Overview / Roles / Security) */}
           {!isEditing && (
-            <div className="flex items-center gap-1.5 border-b border-slate-200 dark:border-slate-800/80 pt-3 mt-2">
-              <button
-                type="button"
-                onClick={() => setActiveTab("overview")}
-                className={`pb-2.5 px-3 text-xs font-semibold border-b-2 transition-all cursor-pointer flex items-center gap-1.5 ${
-                  activeTab === "overview"
-                    ? "border-emerald-500 text-emerald-600 dark:text-emerald-400 font-bold"
-                    : "border-transparent text-slate-500 hover:text-slate-900 dark:hover:text-white"
-                }`}
-              >
-                <User className="w-3.5 h-3.5" />
-                <span>{language === "kh" ? "ព័ត៌មានទូទៅ" : "Overview"}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setActiveTab("roles")}
-                className={`pb-2.5 px-3 text-xs font-semibold border-b-2 transition-all cursor-pointer flex items-center gap-1.5 ${
-                  activeTab === "roles"
-                    ? "border-emerald-500 text-emerald-600 dark:text-emerald-400 font-bold"
-                    : "border-transparent text-slate-500 hover:text-slate-900 dark:hover:text-white"
-                }`}
-              >
-                <Shield className="w-3.5 h-3.5" />
-                <span>{language === "kh" ? "តួនាទី & សិទ្ធិ" : "Roles & Access"}</span>
-                {applicationRoles.length > 0 && (
-                  <span className="ml-1 rounded-full bg-slate-100 dark:bg-slate-800 px-1.5 py-0.2 text-[10px] font-mono">
-                    {applicationRoles.length}
-                  </span>
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setActiveTab("security")}
-                className={`pb-2.5 px-3 text-xs font-semibold border-b-2 transition-all cursor-pointer flex items-center gap-1.5 ${
-                  activeTab === "security"
-                    ? "border-emerald-500 text-emerald-600 dark:text-emerald-400 font-bold"
-                    : "border-transparent text-slate-500 hover:text-slate-900 dark:hover:text-white"
-                }`}
-              >
-                <KeyRound className="w-3.5 h-3.5" />
-                <span>{language === "kh" ? "សុវត្ថិភាព & រូបរាង" : "Security & Theme"}</span>
-              </button>
+            <div
+              role="tablist"
+              className="grid grid-cols-3 gap-1 p-1 mt-3 rounded-xl bg-slate-100 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800"
+            >
+              {(
+                [
+                  { id: "overview", Icon: User, label: language === "kh" ? "ព័ត៌មានទូទៅ" : "Overview", count: 0 },
+                  { id: "roles", Icon: Shield, label: language === "kh" ? "តួនាទី & សិទ្ធិ" : "Roles & Access", count: applicationRoles.length },
+                  { id: "security", Icon: KeyRound, label: language === "kh" ? "សុវត្ថិភាព & រូបរាង" : "Security & Theme", count: 0 },
+                ] as const
+              ).map(({ id, Icon, label, count }) => {
+                const active = activeTab === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setActiveTab(id)}
+                    className={`h-9 px-2 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center justify-center gap-1.5 min-w-0 ${
+                      active
+                        ? "bg-white dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 shadow-sm ring-1 ring-emerald-500/30"
+                        : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-white/60 dark:hover:bg-slate-800/50"
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">{label}</span>
+                    {count > 0 && (
+                      <span
+                        className={`rounded-full px-1.5 text-[10px] font-mono leading-4 shrink-0 ${
+                          active
+                            ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                            : "bg-slate-200 dark:bg-slate-800 text-slate-500"
+                        }`}
+                      >
+                        {count}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
             </div>
           )}
         </div>
@@ -700,7 +683,11 @@ export function UserProfileModal({
                         </span>
                       </div>
                       <p className="font-semibold text-xs text-slate-900 dark:text-white truncate">
-                        {organization || (primaryRole === "researcher" ? "SignMate Research Lab · RUPP" : "SignMate Citizen Community")}
+                        {organization || (
+                          <span className="text-slate-400 dark:text-slate-500 font-normal italic">
+                            {language === "kh" ? "មិនទាន់កំណត់" : "Not set"}
+                          </span>
+                        )}
                       </p>
                     </div>
 
@@ -713,7 +700,7 @@ export function UserProfileModal({
                         </span>
                       </div>
                       <p className="font-semibold text-xs text-slate-900 dark:text-white">
-                        {preferredLanguage === "km-KH"
+                        {(preferredLanguage || (language === "kh" ? "km-KH" : "en-US")) === "km-KH"
                           ? language === "kh" ? "ភាសាខ្មែរ (Khmer)" : "Khmer (Cambodia · km-KH)"
                           : language === "kh" ? "អង់គ្លេស (United States)" : "English (United States · en-US)"}
                       </p>
