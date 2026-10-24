@@ -78,6 +78,8 @@ import {
   Star,
   Flag,
   Download,
+  Maximize,
+  Minimize,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/app/auth-provider";
@@ -304,6 +306,10 @@ export default function DashboardPage() {
   const [labUploadStatus, setLabUploadStatus] = useState("");
   const labImageInputRef = useRef<HTMLInputElement>(null);
   const labVideoInputRef = useRef<HTMLInputElement>(null);
+  const [labImagePreviewUrl, setLabImagePreviewUrl] = useState<string | null>(null);
+  const [labVideoPreviewUrl, setLabVideoPreviewUrl] = useState<string | null>(null);
+  const [isDetectionStudioFullscreen, setIsDetectionStudioFullscreen] = useState(false);
+  const detectionStudioRef = useRef<HTMLDivElement>(null);
   const eventGateRef = useRef(new PredictionEventGate());
   const liveSentenceVotesRef = useRef<{
     recent: Prediction[];
@@ -859,8 +865,33 @@ export default function DashboardPage() {
   useEffect(() => {
     return () => {
       if (mediaPreviewUrl?.startsWith("blob:")) URL.revokeObjectURL(mediaPreviewUrl);
+      if (labImagePreviewUrl?.startsWith("blob:")) URL.revokeObjectURL(labImagePreviewUrl);
+      if (labVideoPreviewUrl?.startsWith("blob:")) URL.revokeObjectURL(labVideoPreviewUrl);
     };
-  }, [mediaPreviewUrl]);
+  }, [mediaPreviewUrl, labImagePreviewUrl, labVideoPreviewUrl]);
+
+  const toggleDetectionStudioFullscreen = useCallback(async () => {
+    if (!detectionStudioRef.current) return;
+    try {
+      if (!document.fullscreenElement) {
+        await detectionStudioRef.current.requestFullscreen();
+        setIsDetectionStudioFullscreen(true);
+      } else {
+        await document.exitFullscreen();
+        setIsDetectionStudioFullscreen(false);
+      }
+    } catch (err) {
+      console.warn("Detection studio fullscreen toggle failed:", err);
+    }
+  }, []);
+
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      setIsDetectionStudioFullscreen(Boolean(document.fullscreenElement));
+    };
+    document.addEventListener("fullscreenchange", handleFullscreenChange);
+    return () => document.removeEventListener("fullscreenchange", handleFullscreenChange);
+  }, []);
 
 
   const handleCopyText = async (text: string, id: string) => {
@@ -994,6 +1025,12 @@ export default function DashboardPage() {
     if (!token) {
       toast.error(language === "kh" ? "សូមចូលប្រើប្រាស់គណនីជាមុនសិន" : "Please sign in first");
       return;
+    }
+    const previewUrl = URL.createObjectURL(file);
+    if (type === "image") {
+      setLabImagePreviewUrl(previewUrl);
+    } else {
+      setLabVideoPreviewUrl(previewUrl);
     }
     setIsLabUploading(true);
     setLabUploadStatus(language === "kh" ? "កំពុងវិភាគឯកសារ..." : "Analyzing media file...");
@@ -2856,163 +2893,136 @@ export default function DashboardPage() {
               </div>
             </div>
 
-            {/* Target Practice Selector Banner */}
-            <div className="rounded-2xl border border-emerald-500/20 bg-emerald-50/70 dark:bg-emerald-950/20 p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 flex items-center justify-center shrink-0">
-                  <Target className="w-5 h-5" />
-                </div>
-                <div>
+            <div
+              ref={detectionStudioRef}
+              className={`w-full transition-all ${
+                isDetectionStudioFullscreen
+                  ? "fixed inset-0 z-50 bg-slate-950 p-4 sm:p-6 overflow-y-auto flex flex-col justify-between"
+                  : ""
+              }`}
+            >
+              {isDetectionStudioFullscreen && (
+                <div className="flex items-center justify-between pb-3 border-b border-white/10 mb-4 shrink-0">
                   <div className="flex items-center gap-2">
-                    <span className="text-[10px] uppercase font-bold text-emerald-700 dark:text-emerald-400 tracking-wider">
-                      {language === "kh" ? "មុខងារអនុវត្តតាមគោលដៅ (5-Sign Challenge)" : "Guided 5-Sign Camera Challenge"}
+                    <span className="h-2.5 w-2.5 rounded-full bg-emerald-400 animate-pulse" />
+                    <span className="text-sm font-bold text-white">
+                      {language === "kh" ? "ទម្រង់ពេញអេក្រង់ (Studio Presenter Mode)" : "Studio Fullscreen Mode"}
                     </span>
-                    <Badge
-                      variant="outline"
-                      className="text-[10px] border-amber-500/40 text-amber-600 dark:text-amber-400 bg-amber-500/10 font-bold"
-                    >
-                      🔥 {challengeStreak} {language === "kh" ? "ជាប់គ្នា" : "Streak"}
+                    <Badge variant="outline" className="text-xs border-emerald-500/40 text-emerald-400 bg-emerald-500/10 uppercase">
+                      {detectionInputTab}
                     </Badge>
                   </div>
-                  <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-                    <p className="text-sm font-bold text-slate-900 dark:text-white">
-                      {language === "kh" ? "កាយវិការគោលដៅ:" : "Target Sign:"}{" "}
-                      <span className="text-emerald-600 dark:text-emerald-400 underline decoration-dotted">{targetPracticeSign}</span>
-                    </p>
-                    {hasMatchedTarget && (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-500/20 px-2 py-0.5 rounded-full border border-emerald-500/40">
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                        {language === "kh" ? "បានផ្ទៀងផ្ទាត់!" : "Matched!"}
-                      </span>
-                    )}
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => {
-                        const signs = ["ជំរាបសួរ", "អរគុណ", "សុខសប្បាយទេ", "ជួយខ្ញុំផង", "លាហើយ"];
-                        const nextIdx = (signs.indexOf(targetPracticeSign) + 1) % signs.length;
-                        if (hasMatchedTarget) {
-                          setChallengeStreak((s) => s + 1);
-                        }
-                        setTargetPracticeSign(signs[nextIdx]);
-                        setHasMatchedTarget(false);
-                      }}
-                      className="h-6 px-2 text-[11px] rounded-lg text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 cursor-pointer gap-1 font-semibold"
-                    >
-                      <span>{language === "kh" ? "កាយវិការបន្ទាប់" : "Next Target"}</span>
-                      <SkipForward className="w-3 h-3" />
-                    </Button>
-                  </div>
-                </div>
-              </div>
-
-              {/* Target Selector Dropdown / Pills */}
-              <div className="flex items-center gap-1.5 flex-wrap">
-                <span className="text-xs text-slate-600 dark:text-slate-400 mr-1">{language === "kh" ? "ផ្លាស់ប្តូរ:" : "Change:"}</span>
-                {["ជំរាបសួរ", "អរគុណ", "សុខសប្បាយទេ", "ជួយខ្ញុំផង", "លាហើយ"].map((sign) => (
-                  <button
-                    key={sign}
+                  <Button
                     type="button"
-                    onClick={() => {
-                      setTargetPracticeSign(sign);
-                      setHasMatchedTarget(false);
-                    }}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
-                      targetPracticeSign === sign
-                        ? "bg-emerald-500 text-slate-950 font-bold"
-                        : "bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white"
-                    }`}
+                    variant="outline"
+                    onClick={toggleDetectionStudioFullscreen}
+                    className="h-9 px-3 rounded-xl border-white/20 bg-white/10 text-white hover:bg-white/20 cursor-pointer text-xs font-semibold gap-1.5"
                   >
-                    {sign}
-                  </button>
-                ))}
-              </div>
-            </div>
+                    <Minimize className="h-4 w-4" />
+                    <span>{language === "kh" ? "ចាកចេញពីពេញអេក្រង់ (ESC)" : "Exit Fullscreen (ESC)"}</span>
+                  </Button>
+                </div>
+              )}
 
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 w-full">
-              {/* Left Column (7 cols): Input Area (Camera / Image / Video Tabs) */}
-              <div className="lg:col-span-7 space-y-4">
-                <Tabs value={detectionInputTab} onValueChange={(v) => setDetectionInputTab(v as "camera" | "image" | "video")} className="w-full">
-                  <TabsList className="grid w-full grid-cols-3 h-11 mb-3 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-1">
-                    <TabsTrigger value="camera" className="h-full data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:text-emerald-600 dark:data-[state=active]:text-emerald-400 font-semibold text-xs sm:text-sm">
-                      <Camera className="mr-2 h-4 w-4" /> {language === "kh" ? "កាមេរ៉ាផ្ទាល់" : "Live Camera"}
-                    </TabsTrigger>
-                    <TabsTrigger value="image" className="h-full data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:text-emerald-600 dark:data-[state=active]:text-emerald-400 font-semibold text-xs sm:text-sm">
-                      <ImageIcon className="mr-2 h-4 w-4" /> {language === "kh" ? "រូបភាព" : "Image"}
-                    </TabsTrigger>
-                    <TabsTrigger value="video" className="h-full data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:text-emerald-600 dark:data-[state=active]:text-emerald-400 font-semibold text-xs sm:text-sm">
-                      <Video className="mr-2 h-4 w-4" /> {language === "kh" ? "វីដេអូ" : "Video"}
-                    </TabsTrigger>
-                  </TabsList>
+              <div className={`grid grid-cols-1 ${isDetectionStudioFullscreen ? "lg:grid-cols-12 gap-6 flex-1 items-start" : "lg:grid-cols-12 gap-6 w-full"}`}>
+                {/* Left Column (7 cols): Input Area (Camera / Image / Video Tabs) */}
+                <div className="lg:col-span-7 space-y-4">
+                  <Tabs value={detectionInputTab} onValueChange={(v) => setDetectionInputTab(v as "camera" | "image" | "video")} className="w-full">
+                    <div className="flex items-center justify-between gap-2 mb-3">
+                      <TabsList className="grid flex-1 grid-cols-3 h-11 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-1">
+                        <TabsTrigger value="camera" className="h-full data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:text-emerald-600 dark:data-[state=active]:text-emerald-400 font-semibold text-xs sm:text-sm">
+                          <Camera className="mr-2 h-4 w-4" /> {language === "kh" ? "កាមេរ៉ាផ្ទាល់" : "Live Camera"}
+                        </TabsTrigger>
+                        <TabsTrigger value="image" className="h-full data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:text-emerald-600 dark:data-[state=active]:text-emerald-400 font-semibold text-xs sm:text-sm">
+                          <ImageIcon className="mr-2 h-4 w-4" /> {language === "kh" ? "រូបភាព" : "Image"}
+                        </TabsTrigger>
+                        <TabsTrigger value="video" className="h-full data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:text-emerald-600 dark:data-[state=active]:text-emerald-400 font-semibold text-xs sm:text-sm">
+                          <Video className="mr-2 h-4 w-4" /> {language === "kh" ? "វីដេអូ" : "Video"}
+                        </TabsTrigger>
+                      </TabsList>
 
-                  {/* Tab 1: Live Camera */}
-                  <TabsContent value="camera" className="mt-0 outline-none">
-                    <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1526] p-4 sm:p-5 shadow-sm">
-                      <CameraPredictor
-                        apiUrl={apiUrl}
-                        accessToken={token || ""}
-                        eventGate={eventGateRef.current}
-                        onPrediction={handleLabPrediction}
-                        onStatus={setLabStatus}
-                        onHandPresence={handleCameraHandPresence}
-                        sentenceTokens={labSentence}
-                        sentenceKhmer={buildKhmerSentence(labSentence)}
-                        sentenceEnglish={buildEnglishSentence(labSentence)}
-                        onClearSentence={clearLabSentence}
-                        onSpeakSentence={speakLabSentence}
-                        targetPracticeSign={targetPracticeSign}
-                        hasMatchedTarget={hasMatchedTarget}
-                        practiceStreak={challengeStreak}
-                        onNextPracticeSign={() => {
-                          const signs = ["ជំរាបសួរ", "អរគុណ", "សុខសប្បាយទេ", "ជួយខ្ញុំផង", "លាហើយ"];
-                          const nextIdx = (signs.indexOf(targetPracticeSign) + 1) % signs.length;
-                          setTargetPracticeSign(signs[nextIdx]);
-                          setHasMatchedTarget(false);
-                        }}
-                        onPracticeSuccess={(sign, confidence) => {
-                          setHasMatchedTarget(true);
-                          setChallengeStreak((s) => s + 1);
-                          playAudioChime();
-                          toast.success(
-                            language === "kh"
-                              ? `អស្ចារ្យណាស់! អ្នកបានស្ទាត់ជំនាញកាយវិការ "${sign}" (${Math.round(confidence * 100)}%)!`
-                              : `Mastery achieved! Perfectly held "${sign}" (${Math.round(confidence * 100)}%)!`
-                          );
-                        }}
-                        onInjectDemoSign={(preset) => {
-                          handleLabPrediction({
-                            text: preset.text,
-                            khmer_text: preset.khmer_text,
-                            confidence: preset.confidence,
-                            model: "signmate_preset",
-                          });
-                        }}
-                        onStartPracticeTarget={(target) => {
-                          setTargetPracticeSign(target);
-                          setHasMatchedTarget(false);
-                        }}
-                        onExportTranscript={() => downloadSessionTranscript("markdown")}
-                      />
+                      {/* Universal Fullscreen Button */}
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={toggleDetectionStudioFullscreen}
+                        className="h-11 px-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:text-emerald-500 hover:border-emerald-500/40 shrink-0 cursor-pointer shadow-xs gap-1.5"
+                        title={
+                          isDetectionStudioFullscreen
+                            ? language === "kh" ? "ចាកចេញពីពេញអេក្រង់ (F)" : "Exit Fullscreen (F)"
+                            : language === "kh" ? "ពង្រីកពេញអេក្រង់ (កាមេរ៉ា, រូបភាព, វីដេអូ)" : "Fullscreen Mode (Camera, Image, Video)"
+                        }
+                      >
+                        {isDetectionStudioFullscreen ? (
+                          <>
+                            <Minimize className="h-4 w-4 text-emerald-500" />
+                            <span className="text-xs font-semibold hidden md:inline">{language === "kh" ? "បង្រួម" : "Exit"}</span>
+                          </>
+                        ) : (
+                          <>
+                            <Maximize className="h-4 w-4" />
+                            <span className="text-xs font-semibold hidden md:inline">{language === "kh" ? "ពេញអេក្រង់" : "Fullscreen"}</span>
+                          </>
+                        )}
+                      </Button>
                     </div>
-                  </TabsContent>
 
-                  {/* Tab 2: Image File Upload */}
-                  <TabsContent value="image" className="mt-0 outline-none">
-                    <Card className="rounded-2xl border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1526] shadow-sm">
-                      <CardHeader className="pb-3">
-                        <CardTitle className="text-base font-bold text-slate-900 dark:text-white">
-                          {language === "kh" ? "ផ្ទុកឡើងរូបភាពកាយវិការ" : "Upload Gesture Image"}
-                        </CardTitle>
-                        <CardDescription className="text-xs text-slate-500">
-                          {language === "kh" ? "ជ្រើសរើសរូបថតដៃជាទម្រង់ PNG ឬ JPG ដើម្បីវិភាគ" : "Select a PNG or JPG photo containing hand gestures to analyze"}
-                        </CardDescription>
-                      </CardHeader>
-                      <CardContent>
-                        <div
-                          className="border border-dashed border-slate-300 dark:border-slate-700 rounded-2xl p-6 sm:p-10 text-center flex flex-col items-center justify-center min-h-[280px] bg-slate-50/50 dark:bg-slate-900/30 hover:border-emerald-500 cursor-pointer transition-colors"
-                          onClick={() => labImageInputRef.current?.click()}
-                        >
+                    {/* Tab 1: Live Camera */}
+                    <TabsContent value="camera" className="mt-0 outline-none">
+                      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1526] p-4 sm:p-5 shadow-sm">
+                        <CameraPredictor
+                          apiUrl={apiUrl}
+                          accessToken={token || ""}
+                          eventGate={eventGateRef.current}
+                          onPrediction={handleLabPrediction}
+                          onStatus={setLabStatus}
+                          onHandPresence={handleCameraHandPresence}
+                          sentenceTokens={labSentence}
+                          sentenceKhmer={buildKhmerSentence(labSentence)}
+                          sentenceEnglish={buildEnglishSentence(labSentence)}
+                          onClearSentence={clearLabSentence}
+                          onSpeakSentence={speakLabSentence}
+                          onInjectDemoSign={(preset) => {
+                            handleLabPrediction({
+                              text: preset.text,
+                              khmer_text: preset.khmer_text,
+                              confidence: preset.confidence,
+                              model: "signmate_preset",
+                            });
+                          }}
+                          onExportTranscript={() => downloadSessionTranscript("markdown")}
+                        />
+                      </div>
+                    </TabsContent>
+
+                    {/* Tab 2: Image File Upload */}
+                    <TabsContent value="image" className="mt-0 outline-none">
+                      <Card className="rounded-2xl border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1526] shadow-sm overflow-hidden">
+                        <CardHeader className="pb-3 border-b border-slate-100 dark:border-slate-800/80">
+                          <div className="flex items-center justify-between">
+                            <div>
+                              <CardTitle className="text-base font-bold text-slate-900 dark:text-white">
+                                {language === "kh" ? "ផ្ទុកឡើងរូបភាពកាយវិការ" : "Upload Gesture Image"}
+                              </CardTitle>
+                              <CardDescription className="text-xs text-slate-500">
+                                {language === "kh" ? "ជ្រើសរើសរូបថតដៃជាទម្រង់ PNG ឬ JPG ដើម្បីវិភាគ" : "Select a PNG or JPG photo containing hand gestures to analyze"}
+                              </CardDescription>
+                            </div>
+                            {labImagePreviewUrl && (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => labImageInputRef.current?.click()}
+                                className="h-8 px-2.5 rounded-lg text-xs font-semibold border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:text-emerald-500 cursor-pointer"
+                              >
+                                <Upload className="w-3.5 h-3.5 mr-1" />
+                                <span>{language === "kh" ? "ប្តូររូបភាព" : "Change Image"}</span>
+                              </Button>
+                            )}
+                          </div>
+                        </CardHeader>
+                        <CardContent className="pt-4">
                           <input
                             type="file"
                             ref={labImageInputRef}
@@ -3024,45 +3034,80 @@ export default function DashboardPage() {
                               }
                             }}
                           />
+
                           {isLabUploading ? (
-                            <div className="flex flex-col items-center gap-2">
-                              <Loader2 className="h-10 w-10 text-emerald-500 animate-spin" />
+                            <div className="border border-dashed border-slate-300 dark:border-slate-700 rounded-2xl p-10 text-center flex flex-col items-center justify-center min-h-[300px] bg-slate-50/50 dark:bg-slate-900/30">
+                              <Loader2 className="h-10 w-10 text-emerald-500 animate-spin mb-3" />
                               <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">{labUploadStatus}</p>
                             </div>
+                          ) : labImagePreviewUrl ? (
+                            <div className="relative aspect-video w-full rounded-2xl overflow-hidden bg-black flex items-center justify-center border border-slate-200 dark:border-slate-800 shadow-inner">
+                              <img
+                                src={labImagePreviewUrl}
+                                alt="Uploaded gesture"
+                                className="max-h-full max-w-full object-contain"
+                              />
+                              {labPrediction && (
+                                <div className="absolute bottom-3 left-3 right-3 flex justify-center pointer-events-none">
+                                  <div className="px-4 py-2 rounded-xl bg-slate-950/90 border border-emerald-500/50 backdrop-blur-md text-center shadow-lg">
+                                    <p className="text-lg font-bold text-white">
+                                      {labPrediction.khmer_text || labPrediction.text}
+                                    </p>
+                                    {labPrediction.khmer_text && (
+                                      <p className="text-xs font-medium text-emerald-300">
+                                        {labPrediction.text}
+                                      </p>
+                                    )}
+                                  </div>
+                                </div>
+                              )}
+                            </div>
                           ) : (
-                            <div className="flex flex-col items-center gap-3">
-                              <div className="h-12 w-12 rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                            <div
+                              className="border border-dashed border-slate-300 dark:border-slate-700 rounded-2xl p-6 sm:p-10 text-center flex flex-col items-center justify-center min-h-[300px] bg-slate-50/50 dark:bg-slate-900/30 hover:border-emerald-500 cursor-pointer transition-colors"
+                              onClick={() => labImageInputRef.current?.click()}
+                            >
+                              <div className="h-12 w-12 rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-3">
                                 <Upload className="h-6 w-6" />
                               </div>
-                              <div>
-                                <p className="text-sm font-bold text-slate-900 dark:text-white">
-                                  {language === "kh" ? "ចុចដើម្បីផ្ទុកឡើងរូបភាព" : "Click to upload an image"}
-                                </p>
-                                <p className="text-xs text-slate-500 mt-1">PNG, JPG, WEBP (Max 10MB)</p>
-                              </div>
+                              <p className="text-sm font-bold text-slate-900 dark:text-white">
+                                {language === "kh" ? "ចុចដើម្បីផ្ទុកឡើងរូបភាព" : "Click to upload an image"}
+                              </p>
+                              <p className="text-xs text-slate-500 mt-1">PNG, JPG, WEBP (Max 10MB)</p>
                             </div>
                           )}
-                        </div>
-                      </CardContent>
-                    </Card>
-                  </TabsContent>
+                        </CardContent>
+                      </Card>
+                    </TabsContent>
 
-                  {/* Tab 3: Video File Upload */}
-                  <TabsContent value="video" className="mt-0 outline-none">
-                    <Card className="rounded-2xl border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1526] shadow-sm">
-                      <CardHeader className="pb-3">
-                        <CardTitle className="text-base font-bold text-slate-900 dark:text-white">
-                          {language === "kh" ? "ផ្ទុកឡើងវីដេអូកាយវិការ" : "Upload Gesture Video"}
-                        </CardTitle>
-                        <CardDescription className="text-xs text-slate-500">
-                          {language === "kh" ? "ជ្រើសរើសវីដេអូ MP4 ឬ WebM ដើម្បីស្រង់ទិន្នន័យ" : "Select an MP4 or WebM video recording of hand signs"}
-                        </CardDescription>
-                      </CardHeader>
-                      <CardContent>
-                        <div
-                          className="border border-dashed border-slate-300 dark:border-slate-700 rounded-2xl p-6 sm:p-10 text-center flex flex-col items-center justify-center min-h-[280px] bg-slate-50/50 dark:bg-slate-900/30 hover:border-emerald-500 cursor-pointer transition-colors"
-                          onClick={() => labVideoInputRef.current?.click()}
-                        >
+                    {/* Tab 3: Video File Upload */}
+                    <TabsContent value="video" className="mt-0 outline-none">
+                      <Card className="rounded-2xl border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1526] shadow-sm overflow-hidden">
+                        <CardHeader className="pb-3 border-b border-slate-100 dark:border-slate-800/80">
+                          <div className="flex items-center justify-between">
+                            <div>
+                              <CardTitle className="text-base font-bold text-slate-900 dark:text-white">
+                                {language === "kh" ? "ផ្ទុកឡើងវីដេអូកាយវិការ" : "Upload Gesture Video"}
+                              </CardTitle>
+                              <CardDescription className="text-xs text-slate-500">
+                                {language === "kh" ? "ជ្រើសរើសវីដេអូ MP4 ឬ WebM ដើម្បីស្រង់ទិន្នន័យ" : "Select an MP4 or WebM video recording of hand signs"}
+                              </CardDescription>
+                            </div>
+                            {labVideoPreviewUrl && (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => labVideoInputRef.current?.click()}
+                                className="h-8 px-2.5 rounded-lg text-xs font-semibold border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:text-emerald-500 cursor-pointer"
+                              >
+                                <Video className="w-3.5 h-3.5 mr-1" />
+                                <span>{language === "kh" ? "ប្តូរវីដេអូ" : "Change Video"}</span>
+                              </Button>
+                            )}
+                          </div>
+                        </CardHeader>
+                        <CardContent className="pt-4">
                           <input
                             type="file"
                             ref={labVideoInputRef}
@@ -3074,503 +3119,400 @@ export default function DashboardPage() {
                               }
                             }}
                           />
+
                           {isLabUploading ? (
-                            <div className="flex flex-col items-center gap-2">
-                              <Loader2 className="h-10 w-10 text-emerald-500 animate-spin" />
+                            <div className="border border-dashed border-slate-300 dark:border-slate-700 rounded-2xl p-10 text-center flex flex-col items-center justify-center min-h-[300px] bg-slate-50/50 dark:bg-slate-900/30">
+                              <Loader2 className="h-10 w-10 text-emerald-500 animate-spin mb-3" />
                               <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">{labUploadStatus}</p>
                             </div>
+                          ) : labVideoPreviewUrl ? (
+                            <div className="relative aspect-video w-full rounded-2xl overflow-hidden bg-black flex items-center justify-center border border-slate-200 dark:border-slate-800 shadow-inner">
+                              <video
+                                src={labVideoPreviewUrl}
+                                controls
+                                className="max-h-full max-w-full object-contain"
+                              />
+                              {labPrediction && (
+                                <div className="absolute bottom-12 left-3 right-3 flex justify-center pointer-events-none">
+                                  <div className="px-4 py-2 rounded-xl bg-slate-950/90 border border-emerald-500/50 backdrop-blur-md text-center shadow-lg">
+                                    <p className="text-lg font-bold text-white">
+                                      {labPrediction.khmer_text || labPrediction.text}
+                                    </p>
+                                    {labPrediction.khmer_text && (
+                                      <p className="text-xs font-medium text-emerald-300">
+                                        {labPrediction.text}
+                                      </p>
+                                    )}
+                                  </div>
+                                </div>
+                              )}
+                            </div>
                           ) : (
-                            <div className="flex flex-col items-center gap-3">
-                              <div className="h-12 w-12 rounded-2xl bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 flex items-center justify-center">
+                            <div
+                              className="border border-dashed border-slate-300 dark:border-slate-700 rounded-2xl p-6 sm:p-10 text-center flex flex-col items-center justify-center min-h-[300px] bg-slate-50/50 dark:bg-slate-900/30 hover:border-emerald-500 cursor-pointer transition-colors"
+                              onClick={() => labVideoInputRef.current?.click()}
+                            >
+                              <div className="h-12 w-12 rounded-2xl bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 flex items-center justify-center mb-3">
                                 <Video className="h-6 w-6" />
                               </div>
-                              <div>
-                                <p className="text-sm font-bold text-slate-900 dark:text-white">
-                                  {language === "kh" ? "ចុចដើម្បីផ្ទុកឡើងវីដេអូ" : "Click to upload a video"}
-                                </p>
-                                <p className="text-xs text-slate-500 mt-1">MP4, WebM, MOV (Max 50MB)</p>
-                              </div>
+                              <p className="text-sm font-bold text-slate-900 dark:text-white">
+                                {language === "kh" ? "ចុចដើម្បីផ្ទុកឡើងវីដេអូ" : "Click to upload a video"}
+                              </p>
+                              <p className="text-xs text-slate-500 mt-1">MP4, WebM, MOV (Max 50MB)</p>
                             </div>
                           )}
-                        </div>
-                      </CardContent>
-                    </Card>
-                  </TabsContent>
-                </Tabs>
-              </div>
+                        </CardContent>
+                      </Card>
+                    </TabsContent>
+                  </Tabs>
+                </div>
 
-              {/* Right Column (5 cols): Rich Output Panel (matching pasted-image-1.png) */}
-              <div className="lg:col-span-5">
-                <Card className="rounded-2xl border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1526] shadow-sm flex flex-col h-full">
-                  <CardHeader className="pb-3 border-b border-slate-100 dark:border-slate-800/80">
-                    <div className="flex items-center justify-between">
-                      <CardTitle className="text-base font-bold flex items-center gap-2 text-slate-900 dark:text-white">
-                        <span>{language === "kh" ? "លទ្ធផលបកប្រែ" : "Output"}</span>
-                      </CardTitle>
-                      <Badge
-                        variant="outline"
-                        className={
-                          detectionInputTab === "camera"
+                {/* Right Column (5 cols): Unified Live Translation Panel */}
+                <div className="lg:col-span-5">
+                  <Card className="rounded-2xl border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1526] shadow-sm flex flex-col h-full overflow-hidden">
+                    <CardHeader className="pb-3 border-b border-slate-100 dark:border-slate-800/80 bg-slate-50/50 dark:bg-slate-900/30">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
+                          <CardTitle className="text-base font-bold text-slate-900 dark:text-white">
+                            {language === "kh" ? "លទ្ធផលបកប្រែផ្ទាល់" : "Live Translation"}
+                          </CardTitle>
+                        </div>
+                        <Badge
+                          variant="outline"
+                          className={
+                            detectionInputTab === "camera"
+                              ? cameraHasHand
+                                ? labPrediction
+                                  ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 text-xs font-semibold"
+                                  : "bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border-cyan-500/30 text-xs font-semibold animate-pulse"
+                                : "bg-slate-100 dark:bg-slate-800 text-slate-500 border-slate-200 dark:border-slate-700 text-xs"
+                              : Boolean(labPrediction)
+                                ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 text-xs font-semibold"
+                                : "bg-slate-100 dark:bg-slate-800 text-slate-500 border-slate-200 dark:border-slate-700 text-xs"
+                          }
+                        >
+                          {detectionInputTab === "camera"
                             ? cameraHasHand
                               ? labPrediction
-                                ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 text-xs font-semibold"
-                                : "bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border-cyan-500/30 text-xs font-semibold animate-pulse"
-                              : "bg-slate-100 dark:bg-slate-800 text-slate-500 border-slate-200 dark:border-slate-700 text-xs"
+                                ? (language === "kh" ? "បានរកឃើញ" : "Active Recognition")
+                                : (language === "kh" ? "កំពុងតាមដានដៃ" : "Tracking Hand")
+                              : (language === "kh" ? "រង់ចាំដៃ" : "Waiting for Hand")
                             : Boolean(labPrediction)
-                              ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 text-xs font-semibold"
-                              : "bg-slate-100 dark:bg-slate-800 text-slate-500 border-slate-200 dark:border-slate-700 text-xs"
-                        }
-                      >
-                        {detectionInputTab === "camera"
-                          ? cameraHasHand
-                            ? labPrediction
-                              ? (language === "kh" ? "សកម្ម (បានស្គាល់)" : "Active (Detected)")
-                              : (language === "kh" ? "សកម្ម (តាមដានដៃ)" : "Active (Tracking Hand)")
-                            : (language === "kh" ? "រង់ចាំ (គ្មានដៃ)" : "Idle (No hand)")
-                          : Boolean(labPrediction)
-                            ? (language === "kh" ? "សកម្ម" : "Active")
-                            : (language === "kh" ? "រង់ចាំ" : "Idle")}
-                      </Badge>
-                    </div>
-                  </CardHeader>
+                              ? (language === "kh" ? "បានបកប្រែ" : "Translated")
+                              : (language === "kh" ? "រង់ចាំឯកសារ" : "Waiting for File")}
+                        </Badge>
+                      </div>
+                    </CardHeader>
 
-                  <CardContent className="pt-4 flex-grow flex flex-col gap-4">
-                    {/* Primary Translation Display */}
-                    <div>
-                      <div className="flex items-center justify-between mb-2">
-                        <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                          {language === "kh" ? "អត្ថបទដែលបានស្គាល់" : "Predicted Text"}
-                        </span>
+                    <CardContent className="pt-4 flex-grow flex flex-col gap-4">
+                      {/* Primary Translation Hero */}
+                      <div className="rounded-2xl p-5 border border-emerald-500/25 bg-gradient-to-b from-emerald-500/5 via-slate-500/5 to-transparent relative overflow-hidden flex flex-col justify-between min-h-[160px]">
+                        {labPrediction?.category && (
+                          <div className="absolute top-3 right-3">
+                            <Badge variant="outline" className="text-[9px] uppercase font-mono tracking-wider bg-white/80 dark:bg-slate-900/80 border-slate-200 dark:border-slate-700 text-emerald-600 dark:text-emerald-400">
+                              {labPrediction.category.replace("_", " ")}
+                            </Badge>
+                          </div>
+                        )}
+
+                        {(detectionInputTab === "camera" ? cameraHasHand && Boolean(labPrediction) : Boolean(labPrediction)) && labPrediction ? (
+                          <div className="space-y-3">
+                            <div className="space-y-1">
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                                {language === "kh" ? "ភាសាខ្មែរ" : "Khmer"}
+                              </span>
+                              <p className="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight leading-tight">
+                                {labSentence.length > 1
+                                  ? (buildKhmerSentence(labSentence) || labPrediction.khmer_text || labPrediction.text)
+                                  : (labPrediction.khmer_text || labPrediction.text)}
+                              </p>
+                            </div>
+
+                            <div className="space-y-1 pt-1 border-t border-slate-200/60 dark:border-slate-800/60">
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                                {language === "kh" ? "អង់គ្លេស" : "English Translation"}
+                              </span>
+                              <p className="text-base sm:text-lg font-semibold text-emerald-600 dark:text-emerald-400 leading-snug">
+                                {labSentence.length > 1
+                                  ? (buildEnglishSentence(labSentence) || labPrediction.text)
+                                  : labPrediction.text}
+                              </p>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="flex flex-col items-center justify-center py-6 text-center text-slate-400 my-auto">
+                            <Hand className={`h-8 w-8 mb-2 ${cameraHasHand ? "text-cyan-500 animate-pulse" : "text-slate-400 opacity-40"}`} />
+                            <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
+                              {detectionInputTab === "camera"
+                                ? cameraHasHand
+                                  ? (language === "kh" ? "បានរកឃើញដៃ — សូមធ្វើកាយវិការដៃដើម្បីបកប្រែ" : "Hand detected — perform a sign gesture")
+                                  : (language === "kh" ? "សូមបង្ហាញដៃនៅមុខកាមេរ៉ាដើម្បីចាប់ផ្តើម" : "Show your hand to the camera to begin")
+                                : (language === "kh" ? "សូមផ្ទុកឡើងរូបភាព ឬ វីដេអូដើម្បីបកប្រែ" : "Upload an image or video to translate")}
+                            </p>
+                            <p className="text-xs text-slate-400 mt-1">
+                              {detectionInputTab === "camera"
+                                ? (language === "kh" ? "ម៉ូដែល MediaPipe តាមដាន 21 សន្លាក់ដៃក្នុងពេលជាក់ស្តែង" : "MediaPipe 21 hand landmarks tracking in real-time")
+                                : (language === "kh" ? "គាំទ្រទម្រង់រូបភាព PNG, JPG និង វីដេអូ MP4" : "Supports PNG, JPG images and MP4 videos")}
+                            </p>
+                          </div>
+                        )}
+
+                        {/* Sound & Action Toolbar */}
                         {(detectionInputTab === "camera" ? cameraHasHand && Boolean(labPrediction) : Boolean(labPrediction)) && labPrediction && (
-                          <div className="flex items-center gap-1">
-                            {/* Khmer Sound Button */}
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              className="h-7 px-2 text-xs gap-1 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:text-emerald-600 hover:border-emerald-500/40 cursor-pointer"
-                              onClick={() => {
-                                void handleSpeak(labPrediction.khmer_text || labPrediction.text, labPrediction.text, "khmer");
-                              }}
-                              title="Play Khmer audio"
-                            >
-                              <Volume2 className="h-3.5 w-3.5 text-emerald-500" />
-                              <span className="font-bold text-[10px]">ខ្មែរ</span>
-                            </Button>
+                          <div className="flex items-center justify-between gap-2 pt-3 mt-2 border-t border-slate-200/60 dark:border-slate-800/60">
+                            {/* Audio Controls */}
+                            <div className="flex items-center gap-1.5">
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="h-7 px-2.5 text-xs gap-1.5 rounded-lg border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 cursor-pointer"
+                                onClick={() => {
+                                  void handleSpeak(labPrediction.khmer_text || labPrediction.text, labPrediction.text, "khmer");
+                                }}
+                                title="Play Khmer audio"
+                              >
+                                <Volume2 className="h-3.5 w-3.5 text-emerald-500" />
+                                <span className="font-bold text-[11px]">ខ្មែរ</span>
+                              </Button>
 
-                            {/* English Sound Button */}
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              className="h-7 px-2 text-xs gap-1 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:text-emerald-600 hover:border-emerald-500/40 cursor-pointer"
-                              onClick={() => {
-                                void handleSpeak(labPrediction.khmer_text || labPrediction.text, labPrediction.text, "english");
-                              }}
-                              title="Play English audio"
-                            >
-                              <Volume2 className="h-3.5 w-3.5 text-cyan-500" />
-                              <span className="font-bold text-[10px]">EN</span>
-                            </Button>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="h-7 px-2.5 text-xs gap-1.5 rounded-lg border-cyan-500/30 bg-cyan-500/10 text-cyan-700 dark:text-cyan-300 hover:bg-cyan-500/20 cursor-pointer"
+                                onClick={() => {
+                                  void handleSpeak(labPrediction.khmer_text || labPrediction.text, labPrediction.text, "english");
+                                }}
+                                title="Play English audio"
+                              >
+                                <Volume2 className="h-3.5 w-3.5 text-cyan-500" />
+                                <span className="font-bold text-[11px]">EN</span>
+                              </Button>
+                            </div>
 
-                            {/* Copy button */}
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-7 w-7 text-slate-500 hover:text-slate-900 dark:hover:text-white cursor-pointer"
-                              onClick={copyLabPrediction}
-                              title="Copy translation"
-                            >
-                              {labCopied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
-                            </Button>
+                            {/* Action Icons */}
+                            <div className="flex items-center gap-1">
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-7 w-7 rounded-lg text-slate-500 hover:text-slate-900 dark:hover:text-white cursor-pointer"
+                                onClick={copyLabPrediction}
+                                title="Copy translation"
+                              >
+                                {labCopied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
+                              </Button>
 
-                            {/* Bookmark button */}
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className={`h-7 w-7 cursor-pointer ${
-                                isFavorite(labPrediction.text)
-                                  ? "text-amber-500 hover:text-amber-600 bg-amber-500/10"
-                                  : "text-slate-500 hover:text-slate-900 dark:hover:text-white"
-                              }`}
-                              onClick={() => void handleToggleFavorite(labPrediction.text, { text_en: labPrediction.text, text_kh: labPrediction.khmer_text, notes: labPrediction.category })}
-                              title={isFavorite(labPrediction.text) ? "Remove from saved signs" : "Save sign to favorites"}
-                            >
-                              <Bookmark className={`h-3.5 w-3.5 ${isFavorite(labPrediction.text) ? "fill-amber-500" : ""}`} />
-                            </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className={`h-7 w-7 rounded-lg cursor-pointer ${
+                                  isFavorite(labPrediction.text)
+                                    ? "text-amber-500 hover:text-amber-600 bg-amber-500/10"
+                                    : "text-slate-500 hover:text-slate-900 dark:hover:text-white"
+                                }`}
+                                onClick={() => void handleToggleFavorite(labPrediction.text, { text_en: labPrediction.text, text_kh: labPrediction.khmer_text, notes: labPrediction.category })}
+                                title={isFavorite(labPrediction.text) ? "Remove from saved signs" : "Save sign to favorites"}
+                              >
+                                <Bookmark className={`h-3.5 w-3.5 ${isFavorite(labPrediction.text) ? "fill-amber-500" : ""}`} />
+                              </Button>
 
-                            {/* Report issue button */}
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-7 w-7 text-slate-500 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
-                              onClick={() => {
-                                openFeedbackModal({
-                                  predictedLabel: labPrediction.text,
-                                  khmerLabel: labPrediction.khmer_text,
-                                  confidence: labPrediction.confidence,
-                                  modelVersion: labPrediction.model,
-                                  inputMode: detectionInputTab,
-                                });
-                              }}
-                              title="Report incorrect translation or suggest correction"
-                            >
-                              <Flag className="h-3.5 w-3.5" />
-                            </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-7 w-7 rounded-lg text-slate-500 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
+                                onClick={() => {
+                                  openFeedbackModal({
+                                    predictedLabel: labPrediction.text,
+                                    khmerLabel: labPrediction.khmer_text,
+                                    confidence: labPrediction.confidence,
+                                    modelVersion: labPrediction.model,
+                                    inputMode: detectionInputTab,
+                                  });
+                                }}
+                                title="Report incorrect translation"
+                              >
+                                <Flag className="h-3.5 w-3.5" />
+                              </Button>
+                            </div>
                           </div>
                         )}
                       </div>
 
-                      {(detectionInputTab === "camera" ? cameraHasHand && Boolean(labPrediction) : Boolean(labPrediction)) && labPrediction ? (
-                        <div className="rounded-2xl p-5 min-h-[130px] flex flex-col items-center justify-center border border-emerald-500/20 bg-emerald-50/40 dark:bg-emerald-950/10 relative overflow-hidden">
-                          {labPrediction.category && (
-                            <div className="absolute top-2.5 right-2.5">
-                              <Badge variant="outline" className="text-[9px] uppercase font-mono tracking-wider bg-white/80 dark:bg-slate-900/80 border-slate-200 dark:border-slate-700">
-                                {labPrediction.category.replace("_", " ")}
-                              </Badge>
-                            </div>
-                          )}
-                          <p className={`${labSentence.length > 1 ? "text-2xl sm:text-3xl" : "text-3xl sm:text-4xl"} font-extrabold text-slate-900 dark:text-white text-center break-words w-full tracking-tight`}>
-                            {language === "kh"
-                              ? (buildKhmerSentence(labSentence) || labPrediction.khmer_text || labPrediction.text)
-                              : (buildEnglishSentence(labSentence) || labPrediction.text)}
-                          </p>
-                          {(labPrediction.khmer_text || labPrediction.text) && (
-                            <p className="text-xs sm:text-sm font-semibold text-emerald-600 dark:text-emerald-400 mt-1.5 text-center">
-                              {language === "kh"
-                                ? (buildEnglishSentence(labSentence) || labPrediction.text)
-                                : (buildKhmerSentence(labSentence) || labPrediction.khmer_text)}
-                            </p>
-                          )}
-                        </div>
-                      ) : detectionInputTab === "camera" && cameraHasHand ? (
-                        <div className="rounded-2xl p-6 min-h-[130px] flex flex-col items-center justify-center border border-dashed border-cyan-500/30 bg-cyan-50/40 dark:bg-cyan-950/10 text-cyan-700 dark:text-cyan-300 text-center animate-in fade-in duration-150">
-                          <Hand className="h-6 w-6 mb-2 text-cyan-500 animate-pulse" />
-                          <p className="text-xs font-semibold text-cyan-700 dark:text-cyan-300">
-                            {language === "kh" ? "បានរកឃើញដៃ — សូមធ្វើកាយវិការដៃដើម្បីបកប្រែ" : "Hand detected — perform a sign gesture"}
-                          </p>
-                          <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1">
-                            {language === "kh" ? "កាមេរ៉ាកំពុងតាមដានកាយវិការដៃរបស់អ្នក" : "Camera is actively tracking your hand landmarks"}
-                          </p>
-                        </div>
-                      ) : (
-                        <div className="rounded-2xl p-6 min-h-[130px] flex flex-col items-center justify-center border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/20 text-slate-400 text-center">
-                          <Hand className="h-6 w-6 mb-2 opacity-40 text-slate-400" />
-                          <p className="text-xs font-medium">
-                            {detectionInputTab === "camera"
-                              ? (language === "kh" ? "មិនបានរកឃើញដៃ — សូមបង្ហាញដៃនៅមុខកាមេរ៉ា" : "No hand detected — show hands to camera")
-                              : (language === "kh" ? "កំពុងរង់ចាំកាយវិការដៃ..." : "Waiting for sign input...")}
-                          </p>
+                      {/* Confidence Meter */}
+                      {(detectionInputTab === "camera" ? cameraHasHand && Boolean(labPrediction) : Boolean(labPrediction)) && labPrediction && (
+                        <div className="space-y-1.5 px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40">
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="text-slate-500 font-medium">{language === "kh" ? "ភាពជឿជាក់លើការស្គាល់" : "Recognition Confidence"}</span>
+                            <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                              {(labPrediction.confidence * 100).toFixed(1)}%
+                            </span>
+                          </div>
+                          <Progress value={labPrediction.confidence * 100} className="h-1.5 bg-slate-200 dark:bg-slate-800" />
+                          <div className="flex items-center justify-between pt-0.5 text-[10px] text-slate-400">
+                            <span>{language === "kh" ? "ម៉ូដែល AI" : "AI Model"}</span>
+                            <span className="font-mono">{labPrediction.model || activeModel?.model_version || "signmate-kh-v1"}</span>
+                          </div>
                         </div>
                       )}
-                    </div>
 
-                    {/* Confidence Metric & Model */}
-                    {(detectionInputTab === "camera" ? cameraHasHand && Boolean(labPrediction) : Boolean(labPrediction)) && labPrediction && (
-                      <div className="space-y-2 bg-slate-50 dark:bg-slate-900/60 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800">
-                        <div className="flex justify-between text-xs">
-                          <span className="text-slate-500 font-medium">{language === "kh" ? "ភាពជឿជាក់" : "Confidence"}</span>
-                          <span className="font-bold text-slate-900 dark:text-white">
-                            {(labPrediction.confidence * 100).toFixed(1)}%
-                          </span>
-                        </div>
-                        <Progress value={labPrediction.confidence * 100} className="h-1.5 bg-slate-200 dark:bg-slate-800" />
-                        <div className="flex items-center justify-between pt-1">
-                          <span className="text-[10px] text-slate-400">{language === "kh" ? "ម៉ូដែល AI" : "Model"}</span>
-                          <Badge variant="secondary" className="font-mono text-[10px] bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
-                            {labPrediction.model || activeModel?.model_version || "signmate-kh-v1"}
-                          </Badge>
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Enhanced Sentence Builder & Grammar Smoothing Component */}
-                    <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40 p-4 space-y-3">
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <div className="w-6 h-6 rounded-lg bg-emerald-500/15 flex items-center justify-center text-emerald-500 dark:text-emerald-400">
-                            <Sparkles className="h-3.5 w-3.5" />
+                      {/* Sentence Sequence & Export Actions */}
+                      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40 p-3.5 space-y-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-1.5">
+                            <Sparkles className="h-3.5 w-3.5 text-emerald-500" />
+                            <span className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
+                              {language === "kh" ? "ប្រយោគបន្តគ្នា" : "Sentence Stream"}
+                            </span>
+                            {labSentence.length > 0 && (
+                              <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-emerald-500/30 text-emerald-600 dark:text-emerald-400 font-bold">
+                                {labSentence.length}
+                              </Badge>
+                            )}
                           </div>
-                          <span className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">
-                            {language === "kh" ? "ការផ្គុំប្រយោគ & វេយ្យាករណ៍" : "Sentence Builder & Grammar"}
-                          </span>
+
                           {labSentence.length > 0 && (
-                            <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-emerald-500/30 text-emerald-600 dark:text-emerald-400">
-                              {labSentence.length} {language === "kh" ? "កាយវិការ" : "signs"}
-                            </Badge>
-                          )}
-                          {detectionInputTab === "camera" && !cameraHasHand && labSentence.length > 0 && (
-                            <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-amber-500/30 text-amber-600 dark:text-amber-400 font-medium">
-                              {language === "kh" ? "គ្មានដៃក្នុងកាមេរ៉ា" : "No Hand in Frame"}
-                            </Badge>
+                            <div className="flex items-center gap-1">
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={popSentenceToken}
+                                className="h-6 px-1.5 text-[10px] text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white cursor-pointer gap-1"
+                                title={language === "kh" ? "លុបកាយវិការចុងក្រោយ" : "Undo last sign"}
+                              >
+                                <RotateCcw className="h-3 w-3" />
+                                <span className="hidden sm:inline">{language === "kh" ? "ថយក្រោយ" : "Undo"}</span>
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={copyLabSentence}
+                                className="h-6 px-1.5 text-[10px] text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white cursor-pointer gap-1"
+                                title={language === "kh" ? "ចម្លងប្រយោគ" : "Copy sentence"}
+                              >
+                                <Copy className="h-3 w-3" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={downloadLabSentenceSrt}
+                                className="h-6 px-1.5 text-[10px] font-semibold text-cyan-600 dark:text-cyan-400 hover:bg-cyan-500/10 cursor-pointer"
+                                title="Export Subtitles (.SRT)"
+                              >
+                                .SRT
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => downloadSessionTranscript("markdown")}
+                                className="h-6 px-1.5 text-[10px] font-semibold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/10 cursor-pointer"
+                                title="Export Notes (.MD)"
+                              >
+                                .MD
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={clearLabSentence}
+                                className="h-6 w-6 text-slate-400 hover:text-rose-500 cursor-pointer"
+                                title={language === "kh" ? "សម្អាតប្រយោគ" : "Clear all"}
+                              >
+                                <Trash2 className="h-3 w-3" />
+                              </Button>
+                            </div>
                           )}
                         </div>
 
-
-                        {/* Top controls: Mode Switcher & Quick Actions */}
-                        {labSentence.length > 0 && (
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            {/* Toggle Smoothed / Raw Gloss */}
-                            <button
-                              type="button"
-                              onClick={() => setSentenceDisplayMode(prev => prev === "smoothed" ? "raw" : "smoothed")}
-                              className={`px-2 py-0.5 rounded-lg text-[10px] font-semibold border transition-colors cursor-pointer ${
-                                sentenceDisplayMode === "smoothed"
-                                  ? "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/30"
-                                  : "bg-slate-200/60 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700"
-                              }`}
-                              title={sentenceDisplayMode === "smoothed" ? "Switch to raw sign gloss sequence" : "Switch to grammar-smoothed sentence"}
-                            >
-                              {sentenceDisplayMode === "smoothed"
-                                ? (language === "kh" ? "✨ វេយ្យាករណ៍សម្រួល" : "✨ Smoothed")
-                                : (language === "kh" ? "🔍 លំដាប់កាយវិការដើម" : "🔍 Raw Gloss")}
-                            </button>
-
-                            {/* Undo last sign button */}
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={popSentenceToken}
-                              className="h-6 px-1.5 text-[10px] font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-slate-800 cursor-pointer gap-1"
-                              title={language === "kh" ? "លុបកាយវិការចុងក្រោយ" : "Undo last sign"}
-                            >
-                              <RotateCcw className="h-3 w-3" />
-                              <span className="hidden sm:inline">{language === "kh" ? "ថយក្រោយ" : "Undo"}</span>
-                            </Button>
-
-                            {/* Copy Sentence */}
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={copyLabSentence}
-                              className="h-6 px-1.5 text-[10px] font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-slate-800 cursor-pointer gap-1"
-                              title={language === "kh" ? "ចម្លងប្រយោគ" : "Copy sentence"}
-                            >
-                              <Copy className="h-3 w-3" />
-                              <span className="hidden sm:inline">{language === "kh" ? "ចម្លង" : "Copy"}</span>
-                            </Button>
-
-                            {/* Download .SRT Subtitles */}
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={downloadLabSentenceSrt}
-                              className="h-6 px-1.5 text-[10px] font-semibold text-cyan-600 dark:text-cyan-400 hover:bg-cyan-500/10 cursor-pointer gap-1"
-                              title={language === "kh" ? "ទាញយកអក្សររត់ (.SRT)" : "Export SubRip (.SRT) subtitle file"}
-                            >
-                              <Download className="h-3 w-3" />
-                              <span>.SRT</span>
-                            </Button>
-
-                            {/* Export Markdown Session Transcript */}
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => downloadSessionTranscript("markdown")}
-                              className="h-6 px-1.5 text-[10px] font-semibold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/10 cursor-pointer gap-1"
-                              title={language === "kh" ? "ទាញយកកំណត់ត្រា (.MD)" : "Export Markdown (.MD) session notes"}
-                            >
-                              <Download className="h-3 w-3" />
-                              <span>.MD</span>
-                            </Button>
-
-                            {/* Save to History */}
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              disabled={isSavingSentence}
-                              onClick={saveLabSentenceToHistory}
-                              className="h-6 px-1.5 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 cursor-pointer gap-1"
-                              title={language === "kh" ? "រក្សាទុកក្នុងប្រវត្តិ" : "Save sentence to history"}
-                            >
-                              {isSavingSentence ? <Loader2 className="h-3 w-3 animate-spin" /> : <Save className="h-3 w-3" />}
-                              <span>{language === "kh" ? "រក្សាទុក" : "Save"}</span>
-                            </Button>
-
-                            {/* Watch as Sign Video Playlist */}
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => {
-                                const textToPlay = sentenceDisplayMode === "smoothed"
-                                  ? (language === "kh" ? buildKhmerSentence(labSentence) || buildEnglishSentence(labSentence) : buildEnglishSentence(labSentence))
-                                  : (language === "kh" ? labSentence.map((w) => w.khmer_text || w.text).join(" ") : labSentence.map((w) => w.text).join(" "));
-                                if (textToPlay.trim()) {
-                                  setActiveNavTab("text-to-sign");
-                                  void handleRenderTextToSign(textToPlay.trim());
-                                }
-                              }}
-                              className="h-6 px-1.5 text-[10px] font-semibold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/10 cursor-pointer gap-1"
-                              title={language === "kh" ? "មើលកាយវិការជាវីដេអូ" : "Play sentence as sign video"}
-                            >
-                              <Film className="h-3 w-3" />
-                              <span className="hidden sm:inline">{language === "kh" ? "មើលវីដេអូ" : "Watch Video"}</span>
-                            </Button>
-
-                            {/* Clear All */}
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={clearLabSentence}
-                              className="h-6 w-6 text-slate-400 hover:text-rose-500 cursor-pointer"
-                              title={language === "kh" ? "សម្អាតប្រយោគ" : "Clear all"}
-                            >
-                              <Trash2 className="h-3 w-3" />
-                            </Button>
-                          </div>
-                        )}
-                      </div>
-
-                      {labSentence.length > 0 ? (
-                        <div className="space-y-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 p-3.5" aria-live="polite" aria-atomic="true">
-                          {/* Dual Language Smoothed Display */}
-                          <div className="grid gap-3 sm:grid-cols-2">
-                            {/* English Card */}
-                            <div className="min-w-0 p-3 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800/80 space-y-1 relative">
-                              <div className="flex items-center justify-between">
-                                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">English Sentence</p>
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() => speakLabSentence("english")}
-                                  className="h-5 px-1.5 text-[10px] font-semibold text-cyan-600 hover:bg-cyan-500/10 cursor-pointer"
-                                  title="Speak English sentence"
+                        {labSentence.length > 0 ? (
+                          <div className="flex flex-wrap gap-1.5 pt-1">
+                            {labSentence.map((word, i) => (
+                              <span
+                                key={`${word.text}-${i}`}
+                                className="group inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 px-2 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300 transition-colors shadow-2xs"
+                              >
+                                <span className="text-[10px] opacity-60 font-mono">#{i + 1}</span>
+                                <span>{word.khmer_text || word.text}</span>
+                                {word.khmer_text && word.khmer_text !== word.text && (
+                                  <span className="text-[10px] opacity-75">({word.text})</span>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => removeSentenceToken(i)}
+                                  className="ml-0.5 text-emerald-600 dark:text-emerald-400 hover:text-rose-500 hover:bg-rose-500/10 rounded p-0.5 transition-colors cursor-pointer"
+                                  title={language === "kh" ? `លុប "${word.text}"` : `Remove "${word.text}"`}
                                 >
-                                  <Volume2 className="h-3 w-3 mr-0.5" /> Listen
-                                </Button>
-                              </div>
-                              <p lang="en" className="break-words text-sm sm:text-base font-bold text-slate-900 dark:text-white leading-relaxed">
-                                {sentenceDisplayMode === "smoothed"
-                                  ? buildEnglishSentence(labSentence)
-                                  : labSentence.map((w) => w.text).join(" ")}
-                              </p>
-                            </div>
-
-                            {/* Khmer Card */}
-                            <div className="min-w-0 p-3 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-800/80 space-y-1 relative">
-                              <div className="flex items-center justify-between">
-                                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Khmer Sentence (ខ្មែរ)</p>
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() => speakLabSentence("khmer")}
-                                  className="h-5 px-1.5 text-[10px] font-semibold text-emerald-600 hover:bg-emerald-500/10 cursor-pointer"
-                                  title="Speak Khmer sentence"
-                                >
-                                  <Volume2 className="h-3 w-3 mr-0.5" /> ស្តាប់
-                                </Button>
-                              </div>
-                              <p lang="km" className="break-words text-sm sm:text-base font-bold text-indigo-600 dark:text-indigo-400 leading-relaxed">
-                                {sentenceDisplayMode === "smoothed"
-                                  ? (buildKhmerSentence(labSentence) || "មិនមានអក្សរខ្មែរសម្រាប់សញ្ញាខ្លះទេ")
-                                  : labSentence.map((w) => w.khmer_text || w.text).join(" ")}
-                              </p>
-                            </div>
-                          </div>
-
-                          {/* Interactive Token Chips sequence with individual removal */}
-                          <div className="space-y-1.5 pt-1 border-t border-slate-100 dark:border-slate-800/80">
-                            <div className="flex items-center justify-between text-[10px] text-slate-400">
-                              <span>{language === "kh" ? "លំដាប់កាយវិការដែលបានស្គាល់ (ចុច ✕ ដើម្បីលុប):" : "Signed tokens (click ✕ to remove):"}</span>
-                              <span className="font-mono">
-                                {Math.round((labSentence.reduce((s, w) => s + (w.confidence || 0.8), 0) / labSentence.length) * 100)}% avg
+                                  <X className="w-3 h-3" />
+                                </button>
                               </span>
-                            </div>
-
-                            <div className="flex flex-wrap gap-1.5" aria-label={language === "kh" ? "សញ្ញាដែលបានស្គាល់" : "Recognized signs"}>
-                              {labSentence.map((word, i) => (
-                                <span
-                                  key={`${word.text}-${i}`}
-                                  className="group inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 px-2 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300 transition-colors shadow-2xs"
+                            ))}
+                          </div>
+                        ) : (
+                          <div className="space-y-1.5">
+                            <p className="text-[11px] text-slate-400">
+                              {language === "kh"
+                                ? "កាយវិការដែលរកឃើញនឹងផ្គុំជាប្រយោគដោយស្វ័យប្រវត្តិ។ សាកល្បងគំរូ CADT20៖"
+                                : "Detected signs will accumulate here. Test with CADT20 presets:"}
+                            </p>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {CADT20_SAMPLE_PRESETS.map((preset) => (
+                                <button
+                                  key={preset.id}
+                                  type="button"
+                                  onClick={() => {
+                                    setLabSentence(
+                                      preset.tokens.map((t) => ({
+                                        text: t.text,
+                                        khmer_text: t.khmer_text,
+                                        confidence: 0.95,
+                                        model: "cadt20_v1",
+                                      }))
+                                    );
+                                  }}
+                                  className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-emerald-500/10 hover:text-emerald-600 dark:hover:text-emerald-400 border border-slate-200 dark:border-slate-700 shadow-2xs transition-colors cursor-pointer"
                                 >
-                                  <span className="text-[10px] opacity-60 font-mono">#{i + 1}</span>
-                                  <span>{word.text}</span>
-                                  {word.khmer_text && <span lang="km" className="text-[10px] opacity-80">{word.khmer_text}</span>}
-                                  <button
-                                    type="button"
-                                    onClick={() => removeSentenceToken(i)}
-                                    className="ml-0.5 text-emerald-600 dark:text-emerald-400 hover:text-rose-500 hover:bg-rose-500/10 rounded p-0.5 transition-colors cursor-pointer"
-                                    title={language === "kh" ? `លុប "${word.text}"` : `Remove "${word.text}"`}
-                                  >
-                                    <X className="w-3 h-3" />
-                                  </button>
-                                </span>
+                                  {language === "kh" ? preset.labelKh : preset.labelEn}
+                                </button>
                               ))}
                             </div>
                           </div>
-                        </div>
-                      ) : (
-                        <div className="space-y-3 p-3.5 rounded-xl border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/30">
-                          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                            {detectionInputTab === "camera" && !cameraHasHand
-                              ? (language === "kh"
-                                  ? "មិនមានដៃក្នុងកាមេរ៉ា — បង្ហាញដៃដើម្បីចាប់ផ្តើម ឬចុចលើកន្សោមពាក្យគំរូខាងក្រោមដើម្បីសាកល្បងផ្គុំប្រយោគ៖"
-                                  : "No hand detected — show hands to camera or click a CADT20 preset below to test sentence building:")
-                              : (language === "kh"
-                                  ? "កាយវិការដែលរកឃើញនឹងផ្គុំជាប្រយោគដោយស្វ័យប្រវត្តិ។ អ្នកក៏អាចចុចលើកន្សោមពាក្យគំរូខាងក្រោមដើម្បីសាកល្បង៖"
-                                  : "Detected signs will accumulate and smooth automatically. You can also test with a CADT20 preset below:")}
-                          </p>
+                        )}
+                      </div>
 
-                          {/* Quick CADT20 Sentence Presets */}
-                          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                            <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider mr-0.5">
-                              {language === "kh" ? "គំរូ CADT20:" : "CADT20 Presets:"}
-                            </span>
-                            {CADT20_SAMPLE_PRESETS.map((preset) => (
-                              <button
-                                key={preset.id}
-                                type="button"
-                                onClick={() => {
-                                  setLabSentence(
-                                    preset.tokens.map((t) => ({
-                                      text: t.text,
-                                      khmer_text: t.khmer_text,
-                                      confidence: 0.95,
-                                      model: "cadt20_v1",
-                                    }))
-                                  );
-                                }}
-                                className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-emerald-500/10 hover:text-emerald-600 dark:hover:text-emerald-400 border border-slate-200 dark:border-slate-700 shadow-2xs transition-colors cursor-pointer"
+                      {/* Recent Predictions History (Render ONLY when history has items) */}
+                      {history.length > 0 && (
+                        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 p-3 space-y-2">
+                          <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">
+                            <Clock className="h-3.5 w-3.5 text-slate-400" />
+                            <span>{language === "kh" ? "ប្រវត្តិថ្មីៗ" : "Recent Detections"}</span>
+                          </div>
+                          <div className="space-y-1.5 max-h-[130px] overflow-y-auto pr-1">
+                            {history.slice(0, 4).map((item) => (
+                              <div
+                                key={item.id}
+                                className="flex items-center justify-between p-2 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800/60 text-xs"
                               >
-                                {language === "kh" ? preset.labelKh : preset.labelEn}
-                              </button>
+                                <div className="flex items-center gap-2">
+                                  <span className="font-bold text-slate-900 dark:text-white">{item.khmer}</span>
+                                  <span className="text-slate-400 text-[10px]">({item.english})</span>
+                                </div>
+                                <div className="flex items-center gap-1.5">
+                                  <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded-full">
+                                    {Math.round(item.confidence * 100)}%
+                                  </span>
+                                  <span className="text-[10px] text-slate-400">{item.time}</span>
+                                </div>
+                              </div>
                             ))}
                           </div>
                         </div>
                       )}
-                    </div>
+                    </CardContent>
 
-                    {/* Recent Predictions History */}
-                    <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 p-3.5 space-y-2">
-                      <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">
-                        <Clock className="h-3.5 w-3.5 text-slate-400" />
-                        <span>{language === "kh" ? "ប្រវត្តិថ្មីៗ" : "Recent Detections"}</span>
-                      </div>
-                      <div className="space-y-1.5 max-h-[140px] overflow-y-auto pr-1">
-                        {history.slice(0, 4).map((item) => (
-                          <div
-                            key={item.id}
-                            className="flex items-center justify-between p-2 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/60 dark:border-slate-800/60 text-xs"
-                          >
-                            <div className="flex items-center gap-2">
-                              <span className="font-bold text-slate-900 dark:text-white">{item.khmer}</span>
-                              <span className="text-slate-400 text-[10px]">({item.english})</span>
-                            </div>
-                            <div className="flex items-center gap-1.5">
-                              <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded-full">
-                                {Math.round(item.confidence * 100)}%
-                              </span>
-                              <span className="text-[10px] text-slate-400">{item.time}</span>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  </CardContent>
-
-                  <CardFooter className="pt-2 pb-3 border-t border-slate-100 dark:border-slate-800/80 text-[11px] text-slate-400 flex items-center justify-between">
-                    <span>{labStatus}</span>
-                    <span className="font-mono text-[10px] text-emerald-600 dark:text-emerald-400">21 Landmarks / 30fps</span>
-                  </CardFooter>
-                </Card>
+                    <CardFooter className="pt-2 pb-3 border-t border-slate-100 dark:border-slate-800/80 text-[11px] text-slate-400 flex items-center justify-between bg-slate-50/30 dark:bg-slate-900/20">
+                      <span>{labStatus}</span>
+                      <span className="font-mono text-[10px] text-emerald-600 dark:text-emerald-400">21 Landmarks / Real-time</span>
+                    </CardFooter>
+                  </Card>
+                </div>
               </div>
             </div>
           </div>

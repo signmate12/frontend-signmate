@@ -115,10 +115,10 @@ export function CameraPredictor({
   const handPresenceEmittedRef = useRef<boolean>(false);
   const smootherRef = useRef<TemporalPredictionSmoother>(
     new TemporalPredictionSmoother({
-      windowSize: 3,
+      windowSize: 1,
       minMajorityCount: 1,
-      emaAlpha: 0.65,
-      minCalibratedConfidence: 0.5,
+      emaAlpha: 0.85,
+      minCalibratedConfidence: 0.45,
     })
   );
 
@@ -634,10 +634,11 @@ export function CameraPredictor({
 
         const now = Date.now();
         eventGate.observeHandPresence(hands.length > 0, now);
+        const effectiveInterval = Math.min(rules?.request_interval_ms || 150, 150);
         if (
           hands.length &&
           !requestingRef.current &&
-          now - lastRequestRef.current >= rules.request_interval_ms
+          now - lastRequestRef.current >= effectiveInterval
         ) {
           requestingRef.current = true;
           lastRequestRef.current = now;
@@ -841,7 +842,7 @@ export function CameraPredictor({
           return (
             <div
               key={idx}
-              className="absolute pointer-events-none transition-all duration-75 ease-out z-10"
+              className="absolute pointer-events-none will-change-[left,top,width,height] z-10"
               style={{
                 left: `${leftPercent}%`,
                 top: `${topPercent}%`,
@@ -850,7 +851,7 @@ export function CameraPredictor({
               }}
             >
               {/* Corner Brackets Reticle */}
-              <div className="relative w-full h-full border border-emerald-500/30 rounded-xl">
+              <div className="relative w-full h-full border border-emerald-500/40 rounded-xl">
                 {/* Top-Left Bracket */}
                 <div className="absolute -top-1 -left-1 w-4 h-4 border-t-2 border-l-2 border-emerald-400 rounded-tl-sm shadow-[0_0_8px_rgba(52,211,153,0.8)]" />
                 {/* Top-Right Bracket */}
@@ -860,8 +861,8 @@ export function CameraPredictor({
                 {/* Bottom-Right Bracket */}
                 <div className="absolute -bottom-1 -right-1 w-4 h-4 border-b-2 border-r-2 border-emerald-400 rounded-br-sm shadow-[0_0_8px_rgba(52,211,153,0.8)]" />
 
-                {/* Floating Chirality & Tracking Badge */}
-                <div className="absolute -top-8 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full bg-slate-950/90 border border-emerald-500/40 backdrop-blur-md shadow-md text-white whitespace-nowrap flex items-center gap-1.5 select-none animate-in fade-in duration-150">
+                {/* Instant Chirality & Tracking Badge (zero animation delay) */}
+                <div className="absolute -top-8 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full bg-slate-950/90 border border-emerald-500/50 backdrop-blur-md shadow-md text-white whitespace-nowrap flex items-center gap-1.5 select-none">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
                   <span className="text-[10px] font-bold text-emerald-300">
                     {isRight
@@ -882,7 +883,7 @@ export function CameraPredictor({
           );
         })}
 
-        {/* ── Top Telemetry & Controls Bar ── */}
+        {/* ── Top Telemetry Bar (Minimalist & Non-Intrusive) ── */}
         {running && (
           <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2 z-20 pointer-events-auto">
             {/* Live Indicator & Telemetry */}
@@ -904,247 +905,13 @@ export function CameraPredictor({
               </div>
             </div>
 
-            {/* Visual HUD Toggles & Hand Indicator */}
-            <div className="flex items-center gap-1.5">
-              {handsCount > 0 && (
-                <div className="flex items-center gap-1.5 rounded-full bg-emerald-950/80 border border-emerald-500/40 px-2.5 py-1 text-xs font-semibold text-emerald-400 backdrop-blur-md shadow-lg">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-ping" />
-                  <span>{language === "kh" ? `ដៃ (${handsCount})` : `Hand (${handsCount})`}</span>
-                </div>
-              )}
-
-              {/* Toggle Bounding Box */}
-              <button
-                type="button"
-                onClick={() => setShowBoundingBoxes(!showBoundingBoxes)}
-                className={`h-7 px-2 rounded-lg text-[10px] font-bold border transition-colors flex items-center gap-1 backdrop-blur-md cursor-pointer ${
-                  showBoundingBoxes
-                    ? "bg-emerald-500/20 border-emerald-500/40 text-emerald-300"
-                    : "bg-black/60 border-white/10 text-slate-400 hover:text-white"
-                }`}
-                title={language === "kh" ? "បិទ/បើកប្រអប់កំណត់ដៃ" : "Toggle Bounding Box"}
-              >
-                <Crosshair className="w-3 h-3" />
-                <span className="hidden md:inline">{language === "kh" ? "ប្រអប់" : "Box"}</span>
-              </button>
-
-              {/* Toggle Skeleton */}
-              <button
-                type="button"
-                onClick={() => setShowSkeleton(!showSkeleton)}
-                className={`h-7 px-2 rounded-lg text-[10px] font-bold border transition-colors flex items-center gap-1 backdrop-blur-md cursor-pointer ${
-                  showSkeleton
-                    ? "bg-cyan-500/20 border-cyan-500/40 text-cyan-300"
-                    : "bg-black/60 border-white/10 text-slate-400 hover:text-white"
-                }`}
-                title={language === "kh" ? "បិទ/បើកឆ្អឹងដៃ" : "Toggle Skeleton"}
-              >
-                {showSkeleton ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
-                <span className="hidden md:inline">{language === "kh" ? "ឆ្អឹងដៃ" : "Skeleton"}</span>
-              </button>
-
-              {/* Toggle Closed-Caption Subtitles (CC) */}
-              <button
-                type="button"
-                onClick={() => setShowSubtitles(!showSubtitles)}
-                className={`h-7 px-2 rounded-lg text-[10px] font-bold border transition-colors flex items-center gap-1 backdrop-blur-md cursor-pointer ${
-                  showSubtitles
-                    ? "bg-indigo-500/25 border-indigo-500/50 text-indigo-200"
-                    : "bg-black/60 border-white/10 text-slate-400 hover:text-white"
-                }`}
-                title={language === "kh" ? "បិទ/បើកអក្សររត់ប្រយោគ (CC)" : "Toggle Live Sentence Subtitles (CC)"}
-              >
-                <Subtitles className="w-3 h-3" />
-                <span>CC</span>
-              </button>
-
-              {/* Toggle Auto-Speak Sentence on Pause */}
-              <button
-                type="button"
-                onClick={() => setAutoSpeakOnPause(!autoSpeakOnPause)}
-                className={`h-7 px-2 rounded-lg text-[10px] font-bold border transition-colors flex items-center gap-1 backdrop-blur-md cursor-pointer ${
-                  autoSpeakOnPause
-                    ? "bg-amber-500/20 border-amber-500/40 text-amber-300"
-                    : "bg-black/60 border-white/10 text-slate-400 hover:text-white"
-                }`}
-                title={
-                  language === "kh"
-                    ? "អានប្រយោគស្វ័យប្រវត្តិពេលដាក់ដៃចុះ"
-                    : "Auto-speak full sentence when hands pause"
-                }
-              >
-                <Volume2 className="w-3 h-3" />
-                <span className="hidden md:inline">{language === "kh" ? "អានស្វ័យប្រវត្តិ" : "Auto-Speak"}</span>
-              </button>
-
-              {/* Flip Camera (Front / Back Camera) */}
-              <button
-                type="button"
-                disabled={isSwitchingCamera}
-                onClick={() => switchCameraSource()}
-                className={`h-7 px-2 rounded-lg text-[10px] font-bold border transition-colors flex items-center gap-1 backdrop-blur-md cursor-pointer ${
-                  isSwitchingCamera
-                    ? "bg-slate-800 border-white/10 text-slate-400"
-                    : "bg-black/60 border-white/10 text-slate-300 hover:text-white hover:bg-slate-800"
-                }`}
-                title={
-                  language === "kh"
-                    ? facingMode === "user"
-                      ? "ប្តូរទៅកាមេរ៉ាក្រោយ (Back Camera)"
-                      : "ប្តូរទៅកាមេរ៉ាមុខ (Front Camera)"
-                    : facingMode === "user"
-                    ? "Switch to Back Camera"
-                    : "Switch to Front Camera"
-                }
-              >
-                <SwitchCamera className={`w-3 h-3 ${isSwitchingCamera ? "animate-spin" : ""}`} />
-                <span className="hidden sm:inline">
-                  {facingMode === "user"
-                    ? language === "kh" ? "កាមេរ៉ាមុខ" : "Front"
-                    : language === "kh" ? "កាមេរ៉ាក្រោយ" : "Back"}
-                </span>
-              </button>
-
-              {/* Fullscreen Toggle */}
-              <button
-                type="button"
-                onClick={toggleFullscreen}
-                className={`h-7 px-2 rounded-lg text-[10px] font-bold border transition-colors flex items-center gap-1 backdrop-blur-md cursor-pointer ${
-                  isFullscreen
-                    ? "bg-sky-500/20 border-sky-500/40 text-sky-300"
-                    : "bg-black/60 border-white/10 text-slate-300 hover:text-white hover:bg-slate-800"
-                }`}
-                title={
-                  isFullscreen
-                    ? language === "kh" ? "ចាកចេញពីពេញអេក្រង់ (F)" : "Exit Fullscreen (F)"
-                    : language === "kh" ? "ពង្រីកពេញអេក្រង់ (F)" : "Fullscreen Mode (F)"
-                }
-              >
-                {isFullscreen ? <Minimize className="w-3 h-3" /> : <Maximize className="w-3 h-3" />}
-                <span className="hidden lg:inline">
-                  {isFullscreen
-                    ? language === "kh" ? "បង្រួម" : "Exit"
-                    : language === "kh" ? "ពេញ" : "Full"}
-                </span>
-              </button>
-
-              {/* Floating Window for Video Calls (Zoom / Google Meet) */}
-              <button
-                type="button"
-                onClick={togglePiP}
-                className={`h-7 px-2 rounded-lg text-[10px] font-bold border transition-colors flex items-center gap-1 backdrop-blur-md cursor-pointer ${
-                  isPiP
-                    ? "bg-purple-500/25 border-purple-500/50 text-purple-200"
-                    : "bg-black/60 border-white/10 text-slate-300 hover:text-white hover:bg-slate-800"
-                }`}
-                title={
-                  isPiP
-                    ? language === "kh"
-                      ? "បិទផ្ទាំងអណ្តែតលើកិច្ចប្រជុំ (PiP)"
-                      : "Exit Floating Meeting Window (PiP)"
-                    : language === "kh"
-                    ? "បើកផ្ទាំងអណ្តែតលើកិច្ចប្រជុំ Zoom/Meet (PiP)"
-                    : "Floating Video Call Overlay for Zoom / Meet (PiP)"
-                }
-              >
-                <PictureInPicture2 className="w-3 h-3" />
-                <span className="hidden sm:inline">PiP</span>
-              </button>
-
-              {/* Shortcuts Cheatsheet Toggle */}
-              <button
-                type="button"
-                onClick={() => setShowShortcutsModal(true)}
-                className="h-7 px-2 rounded-lg text-[10px] font-bold border transition-colors flex items-center gap-1 backdrop-blur-md cursor-pointer bg-slate-900/80 border-slate-700/80 text-emerald-300 hover:bg-slate-800 hover:border-emerald-500/40"
-                title={language === "kh" ? "ផ្លូវកាត់ក្តារចុច (?)" : "Presenter Keyboard Shortcuts (?)"}
-              >
-                <Keyboard className="w-3 h-3" />
-                <span>?</span>
-              </button>
-
-              {/* Presenter Demo Walkthrough */}
-              <button
-                type="button"
-                onClick={() => setIsDemoModalOpen(true)}
-                className="h-7 px-2 rounded-lg text-[10px] font-bold border transition-colors flex items-center gap-1 backdrop-blur-md cursor-pointer bg-cyan-500/20 border-cyan-500/40 text-cyan-300 hover:bg-cyan-500/35"
-                title={language === "kh" ? "មគ្គុទ្ទេសក៍បទបង្ហាញ (Demo Mode)" : "Presenter Demo Walkthrough"}
-              >
-                <Sparkles className="w-3 h-3 text-cyan-300 animate-pulse" />
-                <span className="hidden sm:inline">Demo</span>
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* ── Interactive Sign Practice Mastery Target HUD ── */}
-        {running && targetPracticeSign && (
-          <div className="absolute top-12 left-3 z-20 pointer-events-auto animate-in fade-in slide-in-from-top-1 duration-200">
-            <div
-              className={`rounded-2xl border backdrop-blur-md shadow-2xl p-3 max-w-[280px] sm:max-w-xs transition-all ${
-                isMasteredCelebration || hasMatchedTarget
-                  ? "bg-emerald-950/90 border-emerald-400/60 shadow-emerald-500/20"
-                  : "bg-slate-950/85 border-amber-500/30 shadow-black/80"
-              }`}
-            >
-              <div className="flex items-center justify-between gap-2 mb-1.5">
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-[10px] font-bold uppercase tracking-wider text-amber-300">
-                  <Trophy className="w-3 h-3 text-amber-400" />
-                  <span>{language === "kh" ? "គោលដៅអនុវត្ត" : "Practice Goal"}</span>
-                </span>
-
-                {practiceStreak > 0 && (
-                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-orange-500/15 border border-orange-500/30 text-[10px] font-bold text-orange-400">
-                    <Flame className="w-3 h-3 fill-orange-400" />
-                    <span>{practiceStreak}</span>
-                  </span>
-                )}
+            {/* Hand count pill indicator */}
+            {handsCount > 0 && (
+              <div className="flex items-center gap-1.5 rounded-full bg-emerald-950/80 border border-emerald-500/40 px-2.5 py-1 text-xs font-semibold text-emerald-400 backdrop-blur-md shadow-lg">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-ping" />
+                <span>{language === "kh" ? `ដៃ (${handsCount})` : `Hand (${handsCount})`}</span>
               </div>
-
-              <div className="flex items-center justify-between gap-2">
-                <div>
-                  <p className="text-base sm:text-lg font-black text-white leading-tight">
-                    {targetPracticeSign}
-                  </p>
-                  <p className="text-[11px] text-slate-300 font-medium">
-                    {isMasteredCelebration || hasMatchedTarget
-                      ? language === "kh" ? "✨ បានស្ទាត់ជំនាញ!" : "✨ Mastered!"
-                      : language === "kh" ? "កាន់កាយវិការ 1.2s ដើម្បីស្ទាត់" : "Hold sign 1.2s to master"}
-                  </p>
-                </div>
-
-                {onNextPracticeSign && (
-                  <button
-                    type="button"
-                    onClick={onNextPracticeSign}
-                    className="h-7 px-2 text-[10px] rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-slate-200 flex items-center gap-1 font-semibold transition-colors cursor-pointer"
-                    title={language === "kh" ? "កាយវិការបន្ទាប់" : "Next practice target"}
-                  >
-                    <span>{language === "kh" ? "បន្ទាប់" : "Next"}</span>
-                    <SkipForward className="w-3 h-3" />
-                  </button>
-                )}
-              </div>
-
-              {/* Stability Hold Progress Bar */}
-              <div className="mt-2 space-y-1">
-                <div className="flex justify-between text-[10px] font-mono font-bold text-slate-400">
-                  <span>{language === "kh" ? "ភាពស្ថិតស្ថេរ" : "Stability Hold"}</span>
-                  <span className={practiceHoldProgress >= 100 || hasMatchedTarget ? "text-emerald-400" : "text-amber-400"}>
-                    {hasMatchedTarget || practiceHoldProgress >= 100 ? "100%" : `${practiceHoldProgress}%`}
-                  </span>
-                </div>
-                <div className="w-full h-2 rounded-full bg-slate-800/80 overflow-hidden border border-white/10">
-                  <div
-                    className={`h-full rounded-full transition-all duration-150 ${
-                      hasMatchedTarget || practiceHoldProgress >= 100
-                        ? "bg-gradient-to-r from-emerald-500 via-teal-400 to-cyan-400 shadow-[0_0_10px_rgba(52,211,153,0.8)]"
-                        : "bg-gradient-to-r from-amber-500 to-yellow-400"
-                    }`}
-                    style={{ width: `${hasMatchedTarget ? 100 : practiceHoldProgress}%` }}
-                  />
-                </div>
-              </div>
-            </div>
+            )}
           </div>
         )}
 
@@ -1282,6 +1049,61 @@ export function CameraPredictor({
                 </>
               )}
             </Button>
+            {/* Camera Switch / Flip */}
+            <Button
+              type="button"
+              variant="outline"
+              disabled={!running || isSwitchingCamera}
+              onClick={() => switchCameraSource()}
+              className="h-12 px-3.5 rounded-xl border-slate-300 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:text-emerald-500 hover:border-emerald-500/40 cursor-pointer shrink-0"
+              title={
+                language === "kh"
+                  ? facingMode === "user"
+                    ? "ប្តូរទៅកាមេរ៉ាក្រោយ (Back Camera)"
+                    : "ប្តូរទៅកាមេរ៉ាមុខ (Front Camera)"
+                  : facingMode === "user"
+                  ? "Switch to Back Camera"
+                  : "Switch to Front Camera"
+              }
+            >
+              <SwitchCamera className={`w-5 h-5 ${isSwitchingCamera ? "animate-spin" : ""}`} />
+              <span className="sr-only">Switch Camera</span>
+            </Button>
+
+            {/* Fullscreen Toggle */}
+            <Button
+              type="button"
+              variant="outline"
+              onClick={toggleFullscreen}
+              className="h-12 px-3.5 rounded-xl border-slate-300 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:text-sky-500 hover:border-sky-500/40 cursor-pointer shrink-0"
+              title={
+                isFullscreen
+                  ? language === "kh" ? "ចាកចេញពីពេញអេក្រង់ (F)" : "Exit Fullscreen (F)"
+                  : language === "kh" ? "ពង្រីកពេញអេក្រង់ (F)" : "Fullscreen Mode (F)"
+              }
+            >
+              {isFullscreen ? <Minimize className="w-5 h-5 text-sky-400" /> : <Maximize className="w-5 h-5" />}
+              <span className="sr-only">Fullscreen</span>
+            </Button>
+
+            {/* Floating Video Call Window (PiP) */}
+            <Button
+              type="button"
+              variant="outline"
+              disabled={!running}
+              onClick={togglePiP}
+              className="h-12 px-3.5 rounded-xl border-slate-300 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:text-purple-500 hover:border-purple-500/40 cursor-pointer shrink-0"
+              title={
+                isPiP
+                  ? language === "kh" ? "បិទផ្ទាំងអណ្តែតលើកិច្ចប្រជុំ (PiP)" : "Exit Floating Window (PiP)"
+                  : language === "kh" ? "បើកផ្ទាំងអណ្តែតលើ Zoom/Meet (PiP)" : "Floating Video Call Overlay for Zoom / Meet (PiP)"
+              }
+            >
+              <PictureInPicture2 className={`w-5 h-5 ${isPiP ? "text-purple-400" : ""}`} />
+              <span className="sr-only">PiP</span>
+            </Button>
+
+            {/* Presenter Demo Walkthrough */}
             <Button
               type="button"
               variant="outline"
@@ -1292,6 +1114,8 @@ export function CameraPredictor({
               <Sparkles className="w-5 h-5 text-cyan-400" />
               <span className="sr-only">Demo</span>
             </Button>
+
+            {/* Keyboard Shortcuts Cheatsheet */}
             <Button
               type="button"
               variant="outline"
