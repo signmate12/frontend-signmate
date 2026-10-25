@@ -219,7 +219,7 @@ export function Navbar() {
                   sign<span className="text-primary">mate</span>
                 </span>
                 <span className="hidden sm:inline-block text-[9px] font-semibold text-muted-foreground uppercase tracking-widest mt-0.5">
-                  Khmer Sign AI
+                  {language === "kh" ? "កាយវិការដៃខ្មែរ AI" : "Khmer Hand Sign AI"}
                 </span>
               </div>
             </Link>

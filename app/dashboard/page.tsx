@@ -1524,7 +1524,7 @@ export default function DashboardPage() {
       {/* Group 1: Signer Studio */}
       <div className="space-y-1">
         <p className="text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 px-3.5 pb-1.5">
-          {language === "kh" ? "ស្ទូឌីយោបកប្រែ" : "Signer Studio"}
+          {language === "kh" ? "ស្ទូឌីយោកាយវិការដៃ SignMate" : "SignMate Gesture Studio"}
         </p>
 
         {/* Tab 1: Overview */}
@@ -1563,8 +1563,8 @@ export default function DashboardPage() {
           }`}
         >
           <div className="flex items-center gap-3">
-            <Camera className="w-4.5 h-4.5 text-emerald-500 dark:text-emerald-400" />
-            <span>{language === "kh" ? "កាមេរ៉ា" : "Camera"}</span>
+            <Hand className="w-4.5 h-4.5 text-emerald-500 dark:text-emerald-400" />
+            <span>{language === "kh" ? "ចាប់កាយវិការដៃ (Live)" : "Live Hand Detection"}</span>
           </div>
           <span className="flex h-2 w-2 relative">
             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
@@ -1586,7 +1586,7 @@ export default function DashboardPage() {
           }`}
         >
           <Video className="w-4.5 h-4.5 text-cyan-500 dark:text-cyan-400" />
-          <span>{language === "kh" ? "បកប្រែរូបភាព & វីដេអូ" : "Media Translate"}</span>
+          <span>{language === "kh" ? "វិភាគរូបថត & វីដេអូកាយវិការ" : "Sign Photo & Video"}</span>
         </button>
 
         {/* Tab 3.5: Text to Sign */}
@@ -1604,7 +1604,7 @@ export default function DashboardPage() {
         >
           <div className="flex items-center gap-3">
             <Languages className="w-4.5 h-4.5 text-indigo-500 dark:text-indigo-400" />
-            <span>{language === "kh" ? "អត្ថបទទៅជាកាយវិការ" : "Text to Sign"}</span>
+            <span>{language === "kh" ? "កាយវិការដៃ 3D (Text-to-Sign)" : "3D Hand Signer"}</span>
           </div>
           <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-indigo-500/30 text-indigo-500 dark:text-indigo-400">
             {language === "kh" ? "ទ្វេទិស" : "Dual"}
@@ -1615,7 +1615,7 @@ export default function DashboardPage() {
       {/* Group 2: Learning & Reference */}
       <div className="space-y-1">
         <p className="text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 px-3.5 pb-1.5">
-          {language === "kh" ? "ការរៀនសូត្រ & វាក្យសព្ទ" : "Learning & Library"}
+          {language === "kh" ? "បណ្ណាល័យកាយវិការដៃខ្មែរ" : "KSL Hand Sign Library"}
         </p>
 
         {/* Tab 4: Sign Vocabulary */}
@@ -1632,7 +1632,7 @@ export default function DashboardPage() {
           }`}
         >
           <BookOpen className="w-4.5 h-4.5 text-amber-500 dark:text-amber-400" />
-          <span>{language === "kh" ? "វាក្យសព្ទកាយវិការខ្មែរ" : "Sign Vocabulary"}</span>
+          <span>{language === "kh" ? "វចនានុក្រមកាយវិការដៃ" : "KSL Sign Dictionary"}</span>
         </button>
       </div>
 
@@ -1926,7 +1926,7 @@ export default function DashboardPage() {
                 </div>
                 <div>
                   <span className="font-extrabold text-sm text-slate-900 dark:text-white">SignMate</span>
-                  <p className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold">Khmer AI Studio</p>
+                  <p className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold">{language === "kh" ? "ស្ទូឌីយោគណនាកាយវិការដៃ" : "AI Hand Sign Studio"}</p>
                 </div>
               </Link>
               <Button
@@ -1999,7 +1999,7 @@ export default function DashboardPage() {
                   AI
                 </span>
               </span>
-              <p className="text-xs text-slate-500 dark:text-slate-400 truncate">Khmer Sign Studio</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{language === "kh" ? "ស្ទូឌីយោគណនាកាយវិការដៃ" : "AI Hand Sign Studio"}</p>
             </div>
           </Link>
         </div>
@@ -2066,13 +2066,13 @@ export default function DashboardPage() {
               {activeNavTab === "dashboard"
                 ? language === "kh" ? "ទិដ្ឋភាពទូទៅ" : "Overview"
                 : activeNavTab === "detection"
-                ? language === "kh" ? "កាមេរ៉ា" : "Camera"
+                ? language === "kh" ? "ចាប់កាយវិការដៃ (Live Detection)" : "Live Hand Sign Detection"
                 : activeNavTab === "media"
-                ? language === "kh" ? "បកប្រែរូបភាព & វីដេអូ" : "Media Translate"
+                ? language === "kh" ? "វិភាគរូបថត & វីដេអូកាយវិការ" : "Sign Photo & Video"
                 : activeNavTab === "text-to-sign"
-                ? language === "kh" ? "អត្ថបទទៅជាកាយវិការ" : "Text to Sign"
+                ? language === "kh" ? "កាយវិការដៃ 3D" : "3D Hand Signer"
                 : activeNavTab === "vocabulary"
-                ? language === "kh" ? "វាក្យសព្ទកាយវិការខ្មែរ" : "Sign Vocabulary"
+                ? language === "kh" ? "វចនានុក្រមកាយវិការដៃ" : "KSL Sign Dictionary"
                 : activeNavTab === "researcher"
                 ? "Researcher Lab"
                 : language === "kh" ? "ផ្ទាំងគ្រប់គ្រងប្រព័ន្ធ" : "Admin Console"}
@@ -2147,7 +2147,7 @@ export default function DashboardPage() {
               className="h-8 rounded-full text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white gap-1.5 shadow-md shadow-emerald-600/20 cursor-pointer"
             >
               <Sparkles className="w-3.5 h-3.5" />
-              <span>{language === "kh" ? "បើកស្ទូឌីយោពេញ" : "Launch Studio"}</span>
+              <span>{language === "kh" ? "បើកស្ទូឌីយោចាប់កាយវិការដៃ" : "Launch Hand Studio"}</span>
               <ArrowRight className="w-3 h-3" />
             </Button>
           </div>
@@ -2169,15 +2169,15 @@ export default function DashboardPage() {
                     <span>
                       {isAdmin
                         ? language === "kh"
-                          ? "ស្ទូឌីយោកាយវិការខ្មែរ AI · ផ្ទាំងគ្រប់គ្រងអ្នកគ្រប់គ្រង"
-                          : "Khmer Sign AI Studio · Administrator Workspace"
+                          ? "SignMate AI · ផ្ទាំងគ្រប់គ្រងអ្នកគ្រប់គ្រង"
+                          : "SignMate AI · Administrator Workspace"
                         : hasResearcherRole
                         ? language === "kh"
-                          ? "ស្ទូឌីយោកាយវិការខ្មែរ AI · បន្ទប់ស្រាវជ្រាវ AI"
-                          : "Khmer Sign AI Studio · Researcher Workspace"
+                          ? "SignMate AI · បន្ទប់ស្រាវជ្រាវកាយវិការដៃ"
+                          : "SignMate AI · Hand Sign Researcher Workspace"
                         : language === "kh"
-                        ? "ស្ទូឌីយោកាយវិការខ្មែរ AI · កន្លែងអនុវត្តផ្ទាល់"
-                        : "Khmer Sign AI Studio · Citizen Signer Workspace"}
+                        ? "SignMate AI · ស្ទូឌីយោគណនាកាយវិការដៃ"
+                        : "SignMate AI · Hand Sign Detection Workspace"}
                     </span>
                   </div>
                   <h2 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
@@ -2223,7 +2223,7 @@ export default function DashboardPage() {
                           className="rounded-xl text-xs border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 gap-1.5 cursor-pointer"
                         >
                           <Crosshair className="w-3.5 h-3.5" />
-                          <span>{language === "kh" ? "កាមេរ៉ាផ្ទាល់" : "Live Camera"}</span>
+                          <span>{language === "kh" ? "ចាប់កាយវិការដៃ (Live)" : "Live Hand Detection"}</span>
                         </Button>
                       </>
                     ) : hasResearcherRole ? (
@@ -2256,7 +2256,7 @@ export default function DashboardPage() {
                           className="rounded-xl text-xs border-emerald-300 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-500/10 gap-1.5 cursor-pointer"
                         >
                           <Crosshair className="w-3.5 h-3.5" />
-                          <span>{language === "kh" ? "កាមេរ៉ាផ្ទាល់" : "Live Camera"}</span>
+                          <span>{language === "kh" ? "ចាប់កាយវិការដៃ (Live)" : "Live Hand Detection"}</span>
                         </Button>
                       </>
                     ) : (
@@ -2267,7 +2267,7 @@ export default function DashboardPage() {
                           className="rounded-xl text-xs bg-emerald-600 hover:bg-emerald-500 text-white gap-1.5 cursor-pointer font-semibold shadow-xs"
                         >
                           <Crosshair className="w-3.5 h-3.5" />
-                          <span>{language === "kh" ? "ចាប់ផ្តើមអនុវត្តកាមេរ៉ា" : "Start Live Detection"}</span>
+                          <span>{language === "kh" ? "ចាប់ផ្តើមចាប់កាយវិការដៃ" : "Start Hand Detection"}</span>
                         </Button>
                         <Button
                           size="sm"
@@ -2276,7 +2276,7 @@ export default function DashboardPage() {
                           className="rounded-xl text-xs border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 gap-1.5 cursor-pointer"
                         >
                           <Upload className="w-3.5 h-3.5" />
-                          <span>{language === "kh" ? "បញ្ចូលឯកសារមេឌៀ" : "Upload Media"}</span>
+                          <span>{language === "kh" ? "វិភាគរូបថត & វីដេអូ" : "Sign Photo & Video"}</span>
                         </Button>
                         <Button
                           size="sm"
@@ -2285,7 +2285,7 @@ export default function DashboardPage() {
                           className="rounded-xl text-xs border-amber-300 dark:border-amber-500/30 text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-500/10 gap-1.5 cursor-pointer"
                         >
                           <BookOpen className="w-3.5 h-3.5" />
-                          <span>{language === "kh" ? "វាក្យសព្ទកាយវិការ" : "Sign Vocabulary"}</span>
+                          <span>{language === "kh" ? "វចនានុក្រមកាយវិការដៃ" : "KSL Sign Dictionary"}</span>
                         </Button>
                       </>
                     )}
@@ -2410,14 +2410,14 @@ export default function DashboardPage() {
                 className="p-4 rounded-2xl bg-white dark:bg-[#0e1526] border border-slate-200 dark:border-slate-800 hover:border-emerald-500/40 hover:bg-slate-50 dark:hover:bg-slate-900/60 transition-all cursor-pointer group space-y-2.5 shadow-xs"
               >
                 <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-500 dark:text-emerald-400 border border-emerald-500/20 flex items-center justify-center group-hover:scale-105 transition-transform">
-                  <Camera className="w-5 h-5" />
+                  <Hand className="w-5 h-5" />
                 </div>
                 <div>
                   <h4 className="text-sm font-bold text-slate-900 dark:text-white group-hover:text-emerald-500 dark:group-hover:text-emerald-400 transition-colors">
-                    {language === "kh" ? "កាមេរ៉ាស្វែងរកផ្ទាល់" : "Live Camera Lab"}
+                    {language === "kh" ? "ចាប់កាយវិការដៃ (Live)" : "Live Hand Detection"}
                   </h4>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
-                    {language === "kh" ? "បកប្រែកាយវិការតាមពេលវេលាជាក់ស្តែង" : "Real-time gesture recognition from webcam"}
+                    {language === "kh" ? "ចាប់សន្លាក់ដៃ 21 ចំណុច និងបកប្រែកាយវិការផ្ទាល់" : "Real-time 21 hand landmarks detection & inference"}
                   </p>
                 </div>
               </div>
@@ -2431,10 +2431,10 @@ export default function DashboardPage() {
                 </div>
                 <div>
                   <h4 className="text-sm font-bold text-slate-900 dark:text-white group-hover:text-cyan-500 dark:group-hover:text-cyan-400 transition-colors">
-                    {language === "kh" ? "បកប្រែរូបភាព & វីដេអូ" : "Media Translate"}
+                    {language === "kh" ? "វិភាគរូបថត & វីដេអូកាយវិការ" : "Sign Photo & Video"}
                   </h4>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
-                    {language === "kh" ? "បញ្ចូលរូបថត ឬឃ្លីបវីដេអូកាយវិការ" : "Upload photos or video clips for inference"}
+                    {language === "kh" ? "បញ្ចូលរូបថត ឬវីដេអូដើម្បីវិភាគកាយវិការដៃ" : "Upload photos or video clips for hand gesture analysis"}
                   </p>
                 </div>
               </div>
@@ -2448,10 +2448,10 @@ export default function DashboardPage() {
                 </div>
                 <div>
                   <h4 className="text-sm font-bold text-slate-900 dark:text-white group-hover:text-amber-500 dark:group-hover:text-amber-400 transition-colors">
-                    {language === "kh" ? "វាក្យសព្ទកាយវិការ" : "Sign Vocabulary"}
+                    {language === "kh" ? "វចនានុក្រមកាយវិការដៃ" : "KSL Hand Sign Library"}
                   </h4>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
-                    {language === "kh" ? "រៀនពាក្យខ្មែរសំខាន់ៗ និងស្តាប់សំឡេង" : "Learn core KSL signs with native audio"}
+                    {language === "kh" ? "រៀនពាក្យកាយវិការខ្មែរ និងមើលគំរូដៃស្តង់ដារ" : "Learn core KSL signs with native audio & hand guides"}
                   </p>
                 </div>
               </div>
@@ -2465,10 +2465,10 @@ export default function DashboardPage() {
                 </div>
                 <div>
                   <h4 className="text-sm font-bold text-slate-900 dark:text-white group-hover:text-indigo-500 dark:group-hover:text-indigo-400 transition-colors">
-                    {language === "kh" ? "បកប្រែជាកាយវិការ" : "Text to Sign"}
+                    {language === "kh" ? "កាយវិការដៃ 3D (Text to Sign)" : "3D Hand Signer"}
                   </h4>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
-                    {language === "kh" ? "វាយអត្ថបទដើម្បីទស្សនាវីដេអូកាយវិការ" : "Type words to watch verified sign clips"}
+                    {language === "kh" ? "បម្លែងអត្ថបទទៅជាកាយវិការដៃចលនា 3D" : "Convert text into expressive 3D hand signing motions"}
                   </p>
                 </div>
               </div>
@@ -2483,12 +2483,12 @@ export default function DashboardPage() {
                   </div>
                   <div>
                     <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                      {language === "kh" ? "កន្លែងហ្វឹកហាត់គំរូកាយវិការ 3D" : "3D Gesture Sample Playground"}
+                      {language === "kh" ? "អនុវត្តកាយវិការដៃ 3D ជាមួយ SignMate" : "SignMate Interactive 3D Hand Studio"}
                     </h3>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400">
                       {language === "kh"
-                        ? "ជ្រើសរើសគំរូកាយវិការខាងក្រោម ដើម្បីមើលចលនាដៃ 3D Hologram និងចាក់សំឡេង"
-                        : "Select any sample sign below to animate the 3D hologram hand and hear native audio"}
+                        ? "ស្វែងយល់ពីកាយវិការដៃ KSL ជាមួយនឹងគំរូដៃ 3D និងសំឡេងស្តង់ដារ"
+                        : "Explore standard KSL signs with real-time 3D hand landmarks animation and native audio"}
                     </p>
                   </div>
                 </div>
@@ -2504,7 +2504,7 @@ export default function DashboardPage() {
                   className="rounded-xl text-xs border-emerald-500/30 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 gap-1.5 self-start sm:self-auto cursor-pointer"
                 >
                   <Target className="w-3.5 h-3.5" />
-                  <span>{language === "kh" ? "អនុវត្តកាយវិការនេះក្នុង Lab" : "Practice This in Detection Lab"}</span>
+                  <span>{language === "kh" ? "អនុវត្តកាយវិការដៃនេះក្នុង Studio" : "Practice Hand Sign in Studio"}</span>
                   <ArrowRight className="w-3 h-3" />
                 </Button>
               </div>
@@ -2932,13 +2932,13 @@ export default function DashboardPage() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
-                  <Camera className="w-6 h-6 text-emerald-500 dark:text-emerald-400" />
-                  <span>{language === "kh" ? "កាមេរ៉ាបកប្រែផ្ទាល់" : "Real-Time Camera Studio"}</span>
+                  <Hand className="w-6 h-6 text-emerald-500 dark:text-emerald-400" />
+                  <span>{language === "kh" ? "ស្ទូឌីយោគណនាកាយវិការដៃ SignMate AI" : "SignMate AI Hand Detection Studio"}</span>
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
                   {language === "kh"
-                    ? "អនុវត្តការបកប្រែកាយវិការតាមកាមេរ៉ាផ្ទាល់ក្នុងផ្ទាំងគ្រប់គ្រងរបស់អ្នក"
-                    : "Perform live camera gesture inference and practice targeted signs directly inside your dashboard"}
+                    ? "តាមដានសន្លាក់ដៃ 21 ចំណុច និងបកប្រែកាយវិការដៃខ្មែរ (KSL) ក្នុងពេលជាក់ស្តែង"
+                    : "Real-time 21-point hand landmark tracking and Khmer Sign Language inference"}
                 </p>
               </div>
               <div className="flex items-center gap-2 self-start sm:self-auto flex-wrap">
@@ -3004,13 +3004,13 @@ export default function DashboardPage() {
                     <div className="flex items-center justify-between gap-2 mb-3">
                       <TabsList className="grid flex-1 grid-cols-3 h-11 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-1">
                         <TabsTrigger value="camera" className="h-full data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:text-emerald-600 dark:data-[state=active]:text-emerald-400 font-semibold text-xs sm:text-sm">
-                          <Camera className="mr-2 h-4 w-4" /> {language === "kh" ? "កាមេរ៉ាផ្ទាល់" : "Live Camera"}
+                          <Hand className="mr-2 h-4 w-4" /> {language === "kh" ? "កាមេរ៉ាចាប់ដៃ" : "Live Hand Camera"}
                         </TabsTrigger>
                         <TabsTrigger value="image" className="h-full data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:text-emerald-600 dark:data-[state=active]:text-emerald-400 font-semibold text-xs sm:text-sm">
-                          <ImageIcon className="mr-2 h-4 w-4" /> {language === "kh" ? "រូបភាព" : "Image"}
+                          <ImageIcon className="mr-2 h-4 w-4" /> {language === "kh" ? "រូបថតកាយវិការ" : "Hand Sign Photo"}
                         </TabsTrigger>
                         <TabsTrigger value="video" className="h-full data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:text-emerald-600 dark:data-[state=active]:text-emerald-400 font-semibold text-xs sm:text-sm">
-                          <Video className="mr-2 h-4 w-4" /> {language === "kh" ? "វីដេអូ" : "Video"}
+                          <Video className="mr-2 h-4 w-4" /> {language === "kh" ? "វីដេអូកាយវិការ" : "Hand Sign Video"}
                         </TabsTrigger>
                       </TabsList>
 
@@ -3249,9 +3249,9 @@ export default function DashboardPage() {
                     <CardHeader className="pb-3 border-b border-slate-100 dark:border-slate-800/80 bg-slate-50/50 dark:bg-slate-900/30">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
-                          <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
+                          <Hand className="w-4 h-4 text-emerald-500 animate-pulse" />
                           <CardTitle className="text-base font-bold text-slate-900 dark:text-white">
-                            {language === "kh" ? "លទ្ធផលបកប្រែផ្ទាល់" : "Live Translation"}
+                            {language === "kh" ? "លទ្ធផលស្គាល់កាយវិការដៃ" : "Hand Sign Recognition"}
                           </CardTitle>
                         </div>
                         <Badge
@@ -3271,12 +3271,12 @@ export default function DashboardPage() {
                           {detectionInputTab === "camera"
                             ? cameraHasHand
                               ? labPrediction
-                                ? (language === "kh" ? "បានរកឃើញ" : "Active Recognition")
-                                : (language === "kh" ? "កំពុងតាមដានដៃ" : "Tracking Hand")
-                              : (language === "kh" ? "រង់ចាំដៃ" : "Waiting for Hand")
+                                ? (language === "kh" ? "បានរកឃើញកាយវិការ" : "Hand Sign Recognized")
+                                : (language === "kh" ? "កំពុងតាមដានដៃ (21 សន្លាក់)" : "Tracking Hand (21 Pts)")
+                              : (language === "kh" ? "រង់ចាំដៃចូលក្នុងកាមេរ៉ា" : "Waiting for Hand")
                             : Boolean(labPrediction)
-                              ? (language === "kh" ? "បានបកប្រែ" : "Translated")
-                              : (language === "kh" ? "រង់ចាំឯកសារ" : "Waiting for File")}
+                              ? (language === "kh" ? "បានបកប្រែកាយវិការ" : "Sign Recognized")
+                              : (language === "kh" ? "រង់ចាំរូបថត/វីដេអូដៃ" : "Waiting for Hand Media")}
                         </Badge>
                       </div>
                     </CardHeader>
@@ -3620,12 +3620,12 @@ export default function DashboardPage() {
               <div>
                 <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
                   <Video className="w-6 h-6 text-cyan-600 dark:text-cyan-400" />
-                  <span>{language === "kh" ? "ការបកប្រែឯកសារមេឌៀ (រូបថត & វីដេអូ)" : "Media Upload & Translation"}</span>
+                  <span>{language === "kh" ? "វិភាគរូបថត & វីដេអូកាយវិការដៃ" : "Sign Photo & Video Studio"}</span>
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
                   {language === "kh"
-                    ? "បញ្ចូលរូបថត ឬវីដេអូកាយវិការ ដើម្បីដំណើរការការបកប្រែដោយប្រព័ន្ធ Neural Network"
-                    : "Upload sign photo or video files for neural gesture extraction and classification"}
+                    ? "បញ្ចូលរូបថត ឬវីដេអូកាយវិការដៃ ដើម្បីដំណើរការស្គាល់កាយវិការដោយប្រព័ន្ធ AI SignMate"
+                    : "Upload hand sign photos or videos for AI gesture recognition and Khmer Sign Language translation"}
                 </p>
               </div>
               <Button
