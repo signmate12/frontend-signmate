@@ -1043,23 +1043,29 @@ export default function DashboardPage() {
     }
     const now = Date.now();
     const sentenceVotes = liveSentenceVotesRef.current;
-    const validWord = pred.confidence >= 0.5 && Boolean(pred.text) && pred.text !== "waiting";
+    const validWord = pred.confidence >= 0.45 && Boolean(pred.text) && pred.text !== "waiting";
 
     if (!validWord) {
-      sentenceVotes.recent = [];
+      if (sentenceVotes.lastPredictionAt && now - sentenceVotes.lastPredictionAt > 3500) {
+        sentenceVotes.recent = [];
+      }
     } else {
-      if (sentenceVotes.lastPredictionAt && now - sentenceVotes.lastPredictionAt > 1000) {
+      if (sentenceVotes.lastPredictionAt && now - sentenceVotes.lastPredictionAt > 3500) {
         sentenceVotes.recent = [];
         sentenceVotes.lastEmittedText = null;
       }
       sentenceVotes.lastPredictionAt = now;
-      sentenceVotes.recent = [...sentenceVotes.recent, pred].slice(-3);
+      sentenceVotes.recent = [...sentenceVotes.recent, pred].slice(-4);
 
+      // Confirm word: manual clicks, high-confidence (>= 0.65), or >= 2 matching smoothed frames
       const confirmedWord = isManual
+        ? pred
+        : pred.confidence >= 0.65
         ? pred
         : [...sentenceVotes.recent].reverse().find((candidate) =>
             sentenceVotes.recent.filter((item) => item.text === candidate.text).length >= 2
           );
+
       if (confirmedWord && confirmedWord.text !== sentenceVotes.lastEmittedText) {
         sentenceVotes.lastEmittedText = confirmedWord.text;
         setLabSentence((prev) => {
@@ -3294,10 +3300,24 @@ export default function DashboardPage() {
 
                         {(detectionInputTab === "camera" ? cameraHasHand && Boolean(labPrediction) : Boolean(labPrediction)) && labPrediction ? (
                           <div className="space-y-3">
-                            <div className="space-y-1">
+                            <div className="flex items-center justify-between gap-2">
                               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                                {language === "kh" ? "ភាសាខ្មែរ" : "Khmer"}
+                                {labSentence.length > 1
+                                  ? (language === "kh" ? "ប្រយោគពេញលេញ (Full Sentence)" : "Full Sentence")
+                                  : (language === "kh" ? "កាយវិការដែលរកឃើញ (Detected Sign)" : "Detected Sign")}
                               </span>
+                              {labSentence.length > 1 ? (
+                                <Badge variant="outline" className="text-[9px] px-1.5 py-0 border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold">
+                                  {language === "kh" ? `${labSentence.length} ពាក្យផ្គុំគ្នា` : `${labSentence.length} signs combined`}
+                                </Badge>
+                              ) : (
+                                <span className="text-[10px] text-slate-400 italic">
+                                  {language === "kh" ? "ធ្វើកាយវិការបន្តដើម្បីបង្កើតប្រយោគ" : "Sign next to build sentence"}
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="space-y-1">
                               <p className="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight leading-tight">
                                 {labSentence.length > 1
                                   ? (buildKhmerSentence(labSentence) || labPrediction.khmer_text || labPrediction.text)
@@ -3315,6 +3335,16 @@ export default function DashboardPage() {
                                   : labPrediction.text}
                               </p>
                             </div>
+
+                            {labSentence.length > 1 && (
+                              <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-900/60 px-2.5 py-1 rounded-lg">
+                                <span className="font-semibold text-slate-700 dark:text-slate-300">
+                                  {language === "kh" ? "ពាក្យបច្ចុប្បន្ន:" : "Latest sign:"}
+                                </span>
+                                <span className="font-bold text-emerald-600 dark:text-emerald-400">{labPrediction.khmer_text || labPrediction.text}</span>
+                                <span className="text-[10px] opacity-75">({Math.round(labPrediction.confidence * 100)}%)</span>
+                              </div>
+                            )}
                           </div>
                         ) : (
                           <div className="flex flex-col items-center justify-center py-6 text-center text-slate-400 my-auto">
@@ -3344,7 +3374,10 @@ export default function DashboardPage() {
                                 size="sm"
                                 className="h-7 px-2.5 text-xs gap-1.5 rounded-lg border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 cursor-pointer"
                                 onClick={() => {
-                                  void handleSpeak(labPrediction.khmer_text || labPrediction.text, labPrediction.text, "khmer");
+                                  const textToSpeak = labSentence.length > 1
+                                    ? (buildKhmerSentence(labSentence) || labPrediction.khmer_text || labPrediction.text)
+                                    : (labPrediction.khmer_text || labPrediction.text);
+                                  void handleSpeak(textToSpeak, labPrediction.text, "khmer");
                                 }}
                                 title="Play Khmer audio"
                               >
@@ -3357,13 +3390,29 @@ export default function DashboardPage() {
                                 size="sm"
                                 className="h-7 px-2.5 text-xs gap-1.5 rounded-lg border-cyan-500/30 bg-cyan-500/10 text-cyan-700 dark:text-cyan-300 hover:bg-cyan-500/20 cursor-pointer"
                                 onClick={() => {
-                                  void handleSpeak(labPrediction.khmer_text || labPrediction.text, labPrediction.text, "english");
+                                  const textToSpeak = labSentence.length > 1
+                                    ? (buildEnglishSentence(labSentence) || labPrediction.text)
+                                    : labPrediction.text;
+                                  void handleSpeak(labPrediction.khmer_text || labPrediction.text, textToSpeak, "english");
                                 }}
                                 title="Play English audio"
                               >
                                 <Volume2 className="h-3.5 w-3.5 text-cyan-500" />
                                 <span className="font-bold text-[11px]">EN</span>
                               </Button>
+
+                              {labSentence.length > 0 && (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={clearLabSentence}
+                                  className="h-7 px-2 text-[10px] text-slate-500 hover:text-rose-500 hover:bg-rose-500/10 rounded-lg cursor-pointer gap-1"
+                                  title={language === "kh" ? "សម្អាតប្រយោគ" : "Clear sentence"}
+                                >
+                                  <X className="w-3 h-3" />
+                                  <span>{language === "kh" ? "សម្អាត" : "Clear"}</span>
+                                </Button>
+                              )}
                             </div>
 
                             {/* Action Icons */}

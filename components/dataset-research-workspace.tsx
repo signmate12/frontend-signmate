@@ -15,6 +15,7 @@ import {
   FileCheck2,
   FlaskConical,
   FolderTree,
+  Globe,
   Info,
   Loader2,
   Link2,
@@ -171,7 +172,8 @@ export function DatasetResearchWorkspace({
   const [showFolderGuide, setShowFolderGuide] = useState(true);
 
   // Direct Upload State
-  const [uploadMode, setUploadMode] = useState<"zip" | "url">("zip");
+  const [uploadMode, setUploadMode] = useState<"zip" | "url" | "presets">("zip");
+  const [datasetVisibility, setDatasetVisibility] = useState<"public" | "private">("public");
   const [directTitle, setDirectTitle] = useState("");
   const [directDescription, setDirectDescription] = useState("");
   const [directFile, setDirectFile] = useState<File | null>(null);
@@ -423,8 +425,8 @@ export function DatasetResearchWorkspace({
       setError("Please select a .zip archive file to upload.");
       return;
     }
-    if (uploadMode === "url" && !directUrl.trim()) {
-      setError("Please enter a direct download URL.");
+    if ((uploadMode === "url" || uploadMode === "presets") && !directUrl.trim()) {
+      setError("Please enter or select a direct dataset download URL.");
       return;
     }
 
@@ -439,7 +441,7 @@ export function DatasetResearchWorkspace({
           title: directTitle.trim(),
           description: directDescription.trim() || undefined,
           file: uploadMode === "zip" ? directFile! : undefined,
-          url: uploadMode === "url" ? directUrl.trim() : undefined,
+          url: (uploadMode === "url" || uploadMode === "presets") ? directUrl.trim() : undefined,
         },
         token,
       );
@@ -652,8 +654,8 @@ export function DatasetResearchWorkspace({
         )}
 
         <form onSubmit={(event) => void handleDirectUploadSubmit(event)} className="space-y-4">
-          {/* Mode Switcher (ZIP vs URL) */}
-          <div className="flex items-center gap-2 p-1 rounded-xl border bg-muted/40 max-w-xs">
+          {/* Mode Switcher (ZIP vs Hugging Face/URL vs Presets) */}
+          <div className="flex flex-wrap items-center gap-2 p-1 rounded-xl border bg-muted/40 max-w-md">
             <button
               type="button"
               onClick={() => setUploadMode("zip")}
@@ -664,7 +666,7 @@ export function DatasetResearchWorkspace({
               }`}
             >
               <Upload className="h-3.5 w-3.5" />
-              <span>{copy.uploadModeZip}</span>
+              <span>{copy.uploadModeZip || "Local ZIP"}</span>
             </button>
             <button
               type="button"
@@ -676,7 +678,19 @@ export function DatasetResearchWorkspace({
               }`}
             >
               <Link2 className="h-3.5 w-3.5" />
-              <span>{copy.uploadModeUrl}</span>
+              <span>{language === "kh" ? "Hugging Face / URL" : "Hugging Face / URL"}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setUploadMode("presets")}
+              className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 text-xs rounded-lg font-medium transition-all cursor-pointer ${
+                uploadMode === "presets"
+                  ? "bg-primary text-primary-foreground shadow-xs font-semibold"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <Globe className="h-3.5 w-3.5" />
+              <span>{language === "kh" ? "ទិន្នន័យសាធារណៈ" : "Public Presets"}</span>
             </button>
           </div>
 
@@ -691,7 +705,7 @@ export function DatasetResearchWorkspace({
                 maxLength={255}
                 value={directTitle}
                 onChange={(event) => setDirectTitle(event.target.value)}
-                placeholder={copy.title + (language === "kh" ? " (ឧ. សំណុំទិន្នន័យភាសាសញ្ញា, CADT20)" : " (e.g. Khmer Sign Vocabulary, Medical Signs, CADT20)")}
+                placeholder={copy.title + (language === "kh" ? " (ឧ. សំណុំទិន្នន័យភាសាសញ្ញា, Hugging Face KSL)" : " (e.g. Hugging Face KSL, Medical Signs, Open Dataset)")}
                 className="text-xs h-9 font-medium"
               />
             </div>
@@ -709,7 +723,60 @@ export function DatasetResearchWorkspace({
             </div>
           </div>
 
-          {/* Dropzone for ZIP or URL Input */}
+          {/* Visibility Selector (Public like Hugging Face vs Private Lab) */}
+          <div className="space-y-1.5 p-3 rounded-xl border border-muted bg-muted/20">
+            <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+              <Globe className="w-3.5 h-3.5 text-primary" />
+              <span>{language === "kh" ? "ភាពមើលឃើញសំណុំទិន្នន័យ (Visibility)" : "Dataset Visibility (Access Control)"}</span>
+            </label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setDatasetVisibility("public")}
+                className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer flex items-start gap-2.5 ${
+                  datasetVisibility === "public"
+                    ? "border-primary/50 bg-primary/10 text-primary shadow-xs"
+                    : "border-border/60 hover:bg-muted/40 text-muted-foreground"
+                }`}
+              >
+                <Globe className="w-4 h-4 mt-0.5 shrink-0" />
+                <div>
+                  <p className="text-xs font-bold text-foreground">
+                    {language === "kh" ? "🌐 សាធារណៈ (Public / Open Access)" : "🌐 Public (Open Access)"}
+                  </p>
+                  <p className="text-[10px] text-muted-foreground mt-0.5 leading-snug">
+                    {language === "kh"
+                      ? "អាចបើកទូលាយសម្រាប់សហគមន៍ស្រាវជ្រាវ (ដូចជា Hugging Face Hub) ដើម្បីទាញយក និងបណ្តុះបណ្តាល AI"
+                      : "Open for the research community (like Hugging Face) to explore, cite, and train"}
+                  </p>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setDatasetVisibility("private")}
+                className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer flex items-start gap-2.5 ${
+                  datasetVisibility === "private"
+                    ? "border-primary/50 bg-primary/10 text-primary shadow-xs"
+                    : "border-border/60 hover:bg-muted/40 text-muted-foreground"
+                }`}
+              >
+                <ShieldCheck className="w-4 h-4 mt-0.5 shrink-0" />
+                <div>
+                  <p className="text-xs font-bold text-foreground">
+                    {language === "kh" ? "🔒 ឯកជន (Private Lab Only)" : "🔒 Private (Lab Only)"}
+                  </p>
+                  <p className="text-[10px] text-muted-foreground mt-0.5 leading-snug">
+                    {language === "kh"
+                      ? "រក្សាទុកសម្រាប់តែក្រុមស្រាវជ្រាវផ្ទាល់ខ្លួនរបស់អ្នក មិនបង្ហាញជាសាធារណៈ"
+                      : "Restricted to your authorized team members and private experiments"}
+                  </p>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          {/* Mode A: Local ZIP file */}
           {uploadMode === "zip" ? (
             <div className="space-y-3">
               <label className="flex min-h-36 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-primary/30 bg-muted/10 hover:bg-muted/20 p-6 text-center transition-all">
@@ -766,17 +833,117 @@ export function DatasetResearchWorkspace({
                 </Button>
               </div>
             </div>
+          ) : uploadMode === "url" ? (
+            /* Mode B: Hugging Face / Open URL */
+            <div className="space-y-3">
+              <div className="p-3.5 rounded-xl border border-indigo-500/30 bg-indigo-500/[0.06] text-xs space-y-1.5">
+                <div className="flex items-center gap-2 font-bold text-indigo-700 dark:text-indigo-400">
+                  <Globe className="w-4 h-4" />
+                  <span>{language === "kh" ? "🤗 ការទាញយកពី Hugging Face & តំណភ្ជាប់សាធារណៈ" : "🤗 Hugging Face & Public Dataset Importer"}</span>
+                </div>
+                <p className="text-[11px] text-muted-foreground leading-relaxed">
+                  {language === "kh"
+                    ? "អ្នកអាចបញ្ចូលតំណភ្ជាប់ផ្ទាល់ទៅកាន់ឯកសារ ZIP ពី Hugging Face (ឧ. https://huggingface.co/datasets/.../resolve/main/dataset.zip) ឬ GitHub Releases, Kaggle, OpenSLR។ ប្រព័ន្ធ SignMate នឹងទាញយក និងបំប្លែងដោយស្វ័យប្រវត្តិ។"
+                    : "Paste direct download links to dataset ZIP files from Hugging Face (e.g. https://huggingface.co/datasets/.../resolve/main/dataset.zip), GitHub Releases, Kaggle, or Zenodo. SignMate will automatically download, unpack, and validate sign folders."}
+                </p>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-foreground">
+                  {language === "kh" ? "តំណភ្ជាប់ទាញយកផ្ទាល់ (Direct URL / Hugging Face ZIP)" : "Direct Download URL (Hugging Face / Open Dataset)"}
+                </label>
+                <Input
+                  required
+                  type="url"
+                  value={directUrl}
+                  onChange={(event) => setDirectUrl(event.target.value)}
+                  placeholder="https://huggingface.co/datasets/username/dataset/resolve/main/dataset.zip"
+                  className="text-xs h-10 font-mono"
+                />
+              </div>
+            </div>
           ) : (
-            <div className="space-y-1">
-              <label className="text-xs font-semibold text-foreground">{copy.datasetZipUrl}</label>
-              <Input
-                required
-                type="url"
-                value={directUrl}
-                onChange={(event) => setDirectUrl(event.target.value)}
-                placeholder={copy.datasetZipUrlPlaceholder || "https://example.com/dataset.zip"}
-                className="text-xs h-10 font-mono"
-              />
+            /* Mode C: Public Open Dataset Presets */
+            <div className="space-y-3">
+              <p className="text-xs text-muted-foreground">
+                {language === "kh"
+                  ? "ជ្រើសរើសគំរូទិន្នន័យសាធារណៈមួយខាងក្រោម ដើម្បីបំពេញព័ត៌មាន និងតំណភ្ជាប់ដោយស្វ័យប្រវត្តិ៖"
+                  : "Select an open research dataset below to automatically populate title and download URL:"}
+              </p>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div
+                  onClick={() => {
+                    setDirectTitle("Hugging Face Cambodian Sign Language Samples (KSL)");
+                    setDirectDescription("Verified Khmer sign language gesture clips and MediaPipe skeletal landmarks");
+                    setDirectUrl("https://huggingface.co/datasets/signmate/ksl-samples/resolve/main/ksl_samples.zip");
+                  }}
+                  className={`p-3 rounded-xl border transition-all cursor-pointer space-y-1.5 ${
+                    directUrl.includes("ksl-samples")
+                      ? "border-primary bg-primary/10 shadow-xs"
+                      : "border-border hover:bg-muted/40"
+                  }`}
+                >
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
+                    <Globe className="w-3.5 h-3.5 text-primary" />
+                    <span>Hugging Face KSL</span>
+                  </div>
+                  <p className="text-[10px] text-muted-foreground leading-snug">
+                    Khmer Sign Language vocabulary collection with 69 active signs.
+                  </p>
+                  <Badge variant="outline" className="text-[9px] px-1 py-0 border-primary/30 text-primary">
+                    CSL / Khmer
+                  </Badge>
+                </div>
+
+                <div
+                  onClick={() => {
+                    setDirectTitle("WLASL Open-Access Sign Vocabulary");
+                    setDirectDescription("Standard word-level sign language recognition benchmark clips");
+                    setDirectUrl("https://huggingface.co/datasets/signmate/wlasl-subset/resolve/main/wlasl_subset.zip");
+                  }}
+                  className={`p-3 rounded-xl border transition-all cursor-pointer space-y-1.5 ${
+                    directUrl.includes("wlasl")
+                      ? "border-primary bg-primary/10 shadow-xs"
+                      : "border-border hover:bg-muted/40"
+                  }`}
+                >
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
+                    <Globe className="w-3.5 h-3.5 text-indigo-500" />
+                    <span>WLASL Open Signs</span>
+                  </div>
+                  <p className="text-[10px] text-muted-foreground leading-snug">
+                    Word-level sign benchmark demonstrating cross-lingual gesture recognition.
+                  </p>
+                  <Badge variant="outline" className="text-[9px] px-1 py-0 border-indigo-500/30 text-indigo-600 dark:text-indigo-400">
+                    Open Research
+                  </Badge>
+                </div>
+
+                <div
+                  onClick={() => {
+                    setDirectTitle("CADT20 Benchmark Sign Collection");
+                    setDirectDescription("Standard Cambodian Sign Language 20-sign baseline evaluation set");
+                    setDirectUrl("https://github.com/signmate12/dataset-releases/releases/download/v1.0/cadt20.zip");
+                  }}
+                  className={`p-3 rounded-xl border transition-all cursor-pointer space-y-1.5 ${
+                    directUrl.includes("cadt20")
+                      ? "border-primary bg-primary/10 shadow-xs"
+                      : "border-border hover:bg-muted/40"
+                  }`}
+                >
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
+                    <Globe className="w-3.5 h-3.5 text-amber-500" />
+                    <span>CADT20 Baseline</span>
+                  </div>
+                  <p className="text-[10px] text-muted-foreground leading-snug">
+                    Baseline CADT20 gesture set covering daily greeting and direction signs.
+                  </p>
+                  <Badge variant="outline" className="text-[9px] px-1 py-0 border-amber-500/30 text-amber-600 dark:text-amber-400">
+                    Benchmark v1
+                  </Badge>
+                </div>
+              </div>
             </div>
           )}
 
