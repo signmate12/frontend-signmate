@@ -358,6 +358,7 @@ export type DirectUploadDatasetInput = {
   label_set?: string;
   file?: File | Blob;
   url?: string;
+  is_public?: boolean;
 };
 
 export type DirectUploadResult = {
@@ -403,6 +404,9 @@ export async function directUploadDataset(
   }
   if (input.url) {
     form.set("url", input.url.trim());
+  }
+  if (input.is_public !== undefined) {
+    form.set("is_public", String(input.is_public));
   }
   return datasetRequest<DirectUploadResult>(
     baseUrl,

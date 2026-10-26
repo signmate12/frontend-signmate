@@ -180,6 +180,8 @@ export function DatasetResearchWorkspace({
   const [directUrl, setDirectUrl] = useState("");
   const [uploadingDirect, setUploadingDirect] = useState(false);
   const [directUploadPercent, setDirectUploadPercent] = useState(0);
+  const [isDraggingDirect, setIsDraggingDirect] = useState(false);
+  const [isDraggingSidebar, setIsDraggingSidebar] = useState(false);
 
   const handleCopySlug = useCallback((slug: string) => {
     if (typeof navigator !== "undefined" && navigator.clipboard) {
@@ -416,17 +418,36 @@ export function DatasetResearchWorkspace({
 
   const handleDirectUploadSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!token) return;
+    if (!token) {
+      setError(
+        language === "kh"
+          ? "សូមចូលប្រើគណនីរបស់អ្នកស្រាវជ្រាវជាមុនសិន ដើម្បីផ្ទុកឡើងសំណុំទិន្នន័យ។"
+          : "Please sign in with researcher or admin privileges to upload datasets."
+      );
+      return;
+    }
     if (!directTitle.trim()) {
-      setError((copy.title || "Title") + " is required.");
+      setError(
+        language === "kh"
+          ? "សូមបញ្ចូលចំណងជើងសំណុំទិន្នន័យ (Title) ជាមុនសិន។"
+          : (copy.title || "Title") + " is required. Please enter a dataset title."
+      );
       return;
     }
     if (uploadMode === "zip" && !directFile) {
-      setError("Please select a .zip archive file to upload.");
+      setError(
+        language === "kh"
+          ? "សូមជ្រើសរើស ឬទម្លាក់ឯកសារ .zip សំណុំទិន្នន័យដើម្បីផ្ទុកឡើង។"
+          : "Please select or drop a .zip archive file to upload."
+      );
       return;
     }
     if ((uploadMode === "url" || uploadMode === "presets") && !directUrl.trim()) {
-      setError("Please enter or select a direct dataset download URL.");
+      setError(
+        language === "kh"
+          ? "សូមបញ្ចូល ឬជ្រើសរើសតំណភ្ជាប់ទាញយកសំណុំទិន្នន័យ (.zip)។"
+          : "Please enter or select a direct dataset download URL."
+      );
       return;
     }
 
@@ -442,6 +463,7 @@ export function DatasetResearchWorkspace({
           description: directDescription.trim() || undefined,
           file: uploadMode === "zip" ? directFile! : undefined,
           url: (uploadMode === "url" || uploadMode === "presets") ? directUrl.trim() : undefined,
+          is_public: datasetVisibility === "public",
         },
         token,
       );
@@ -604,9 +626,11 @@ export function DatasetResearchWorkspace({
           </div>
           <Badge
             variant="outline"
-            className="text-[11px] border-emerald-500/40 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 font-medium"
+            className="text-[11px] border-primary/30 text-primary bg-primary/10 font-medium"
           >
-            1-Click Auto-Ingest · Ready for Training
+            {datasetVisibility === "public"
+              ? (language === "kh" ? "🌐 សំណុំទិន្នន័យស្រាវជ្រាវសាធារណៈ" : "🌐 Public Research Dataset")
+              : (language === "kh" ? "🔒 សំណុំទិន្នន័យស្រាវជ្រាវផ្ទាល់ខ្លួន" : "🔒 Private Researcher Dataset")}
           </Badge>
         </div>
         <CardDescription className="text-xs text-muted-foreground leading-relaxed">
@@ -779,18 +803,69 @@ export function DatasetResearchWorkspace({
           {/* Mode A: Local ZIP file */}
           {uploadMode === "zip" ? (
             <div className="space-y-3">
-              <label className="flex min-h-36 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-primary/30 bg-muted/10 hover:bg-muted/20 p-6 text-center transition-all">
+              <label
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setIsDraggingDirect(true);
+                }}
+                onDragEnter={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setIsDraggingDirect(true);
+                }}
+                onDragLeave={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setIsDraggingDirect(false);
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setIsDraggingDirect(false);
+                  const file = e.dataTransfer.files?.[0];
+                  if (file) {
+                    if (!file.name.toLowerCase().endsWith(".zip")) {
+                      setError(language === "kh" ? "ឯកសារត្រូវតែជាទម្រង់ .zip" : "Only .zip archive files are supported.");
+                      return;
+                    }
+                    setDirectFile(file);
+                    if (!directTitle.trim()) {
+                      const clean = file.name.replace(/\.zip$/i, "").replace(/[-_]/g, " ");
+                      setDirectTitle(clean.charAt(0).toUpperCase() + clean.slice(1));
+                    }
+                  }
+                }}
+                className={`flex min-h-36 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed p-6 text-center transition-all ${
+                  isDraggingDirect
+                    ? "border-primary bg-primary/10 ring-2 ring-primary/40 scale-[1.01]"
+                    : "border-primary/30 bg-muted/10 hover:bg-muted/20"
+                }`}
+              >
                 <UploadCloud className="h-8 w-8 text-primary mb-2" />
                 <span className="font-semibold text-sm text-foreground">
                   {directFile ? directFile.name : copy.dragAndDropZip}
                 </span>
                 {directFile ? (
-                  <Badge variant="secondary" className="mt-2 text-xs font-mono">
-                    {(directFile.size / (1024 * 1024)).toFixed(2)} MB · Ready to upload
-                  </Badge>
+                  <div className="flex items-center gap-2 mt-2">
+                    <Badge variant="secondary" className="text-xs font-mono">
+                      {(directFile.size / (1024 * 1024)).toFixed(2)} MB · {language === "kh" ? "បានជ្រើសរើស" : "Ready"}
+                    </Badge>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        e.preventDefault();
+                        setDirectFile(null);
+                      }}
+                      className="text-xs text-destructive hover:underline cursor-pointer font-medium"
+                    >
+                      ✕ {language === "kh" ? "លុប" : "Remove"}
+                    </button>
+                  </div>
                 ) : (
                   <span className="text-xs text-muted-foreground mt-1">
-                    Supports .zip archives containing sign folders (up to 2 GiB)
+                    {language === "kh" ? "គាំទ្រឯកសារ .zip ដែលមានថតសញ្ញា (រហូតដល់ 2 GiB)" : "Supports .zip archives containing sign folders (up to 2 GiB)"}
                   </span>
                 )}
                 <input
@@ -799,7 +874,13 @@ export function DatasetResearchWorkspace({
                   className="hidden"
                   onChange={(e) => {
                     const file = e.target.files?.[0];
-                    if (file) setDirectFile(file);
+                    if (file) {
+                      setDirectFile(file);
+                      if (!directTitle.trim()) {
+                        const clean = file.name.replace(/\.zip$/i, "").replace(/[-_]/g, " ");
+                        setDirectTitle(clean.charAt(0).toUpperCase() + clean.slice(1));
+                      }
+                    }
                   }}
                 />
               </label>
@@ -961,6 +1042,18 @@ export function DatasetResearchWorkspace({
             </div>
           )}
 
+          {/* Authentication notice if session is missing */}
+          {!token && (
+            <div className="flex items-center gap-2 p-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400 text-xs">
+              <CircleAlert className="w-4 h-4 shrink-0" />
+              <span>
+                {language === "kh"
+                  ? "សូមចូលប្រើគណនីរបស់អ្នកស្រាវជ្រាវជាមុនសិន ដើម្បីផ្ទុកឡើង ឬបោះពុម្ពផ្សាយសំណុំទិន្នន័យ។"
+                  : "Sign-in required: Please sign in with researcher or admin privileges to upload or publish datasets."}
+              </span>
+            </div>
+          )}
+
           {/* Submit Action */}
           <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-1">
             <p className="text-[11px] text-muted-foreground">
@@ -968,20 +1061,23 @@ export function DatasetResearchWorkspace({
             </p>
             <Button
               type="submit"
-              disabled={
-                uploadingDirect ||
-                !token ||
-                !directTitle.trim() ||
-                (uploadMode === "zip" ? !directFile : !directUrl.trim())
-              }
+              disabled={uploadingDirect}
               className="text-xs font-semibold h-9 px-5 cursor-pointer ml-auto gap-2 shadow-xs"
             >
               {uploadingDirect ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
+              ) : datasetVisibility === "public" ? (
+                <Globe className="h-4 w-4" />
               ) : (
-                <Sparkles className="h-4 w-4" />
+                <UploadCloud className="h-4 w-4" />
               )}
-              <span>{uploadingDirect ? copy.directUploading : copy.directUploadButton}</span>
+              <span>
+                {uploadingDirect
+                  ? copy.directUploading
+                  : datasetVisibility === "public"
+                    ? (language === "kh" ? "បោះពុម្ពផ្សាយសំណុំទិន្នន័យ" : "Publish Dataset")
+                    : copy.directUploadButton}
+              </span>
             </Button>
           </div>
         </form>
@@ -1359,15 +1455,66 @@ export function DatasetResearchWorkspace({
 
                         {uploadMode === "zip" ? (
                           <div className="space-y-2">
-                            <label className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-primary/30 bg-background/80 hover:bg-background p-3 text-center cursor-pointer transition-colors">
+                            <label
+                              onDragOver={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                setIsDraggingSidebar(true);
+                              }}
+                              onDragEnter={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                setIsDraggingSidebar(true);
+                              }}
+                              onDragLeave={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                setIsDraggingSidebar(false);
+                              }}
+                              onDrop={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                setIsDraggingSidebar(false);
+                                const file = e.dataTransfer.files?.[0];
+                                if (file) {
+                                  if (!file.name.toLowerCase().endsWith(".zip")) {
+                                    setError(language === "kh" ? "ឯកសារត្រូវតែជាទម្រង់ .zip" : "Only .zip archive files are supported.");
+                                    return;
+                                  }
+                                  setDirectFile(file);
+                                  if (!directTitle.trim()) {
+                                    const clean = file.name.replace(/\.zip$/i, "").replace(/[-_]/g, " ");
+                                    setDirectTitle(clean.charAt(0).toUpperCase() + clean.slice(1));
+                                  }
+                                }
+                              }}
+                              className={`flex flex-col items-center justify-center rounded-xl border-2 border-dashed p-3 text-center cursor-pointer transition-colors ${
+                                isDraggingSidebar
+                                  ? "border-primary bg-primary/10 ring-2 ring-primary/40"
+                                  : "border-primary/30 bg-background/80 hover:bg-background"
+                              }`}
+                            >
                               <UploadCloud className="h-5 w-5 text-primary mb-1" />
                               <span className="text-xs font-medium text-foreground">
                                 {directFile ? directFile.name : copy.dragAndDropZip}
                               </span>
                               {directFile ? (
-                                <span className="text-[10px] text-muted-foreground mt-0.5">
-                                  {(directFile.size / (1024 * 1024)).toFixed(2)} MB
-                                </span>
+                                <div className="flex items-center gap-1.5 mt-1">
+                                  <span className="text-[10px] text-muted-foreground font-mono">
+                                    {(directFile.size / (1024 * 1024)).toFixed(2)} MB
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      e.preventDefault();
+                                      setDirectFile(null);
+                                    }}
+                                    className="text-[10px] text-destructive hover:underline cursor-pointer"
+                                  >
+                                    ✕ {language === "kh" ? "លុប" : "Remove"}
+                                  </button>
+                                </div>
                               ) : (
                                 <span className="text-[10px] text-muted-foreground mt-0.5">
                                   .zip files up to 2 GB
@@ -1379,7 +1526,13 @@ export function DatasetResearchWorkspace({
                                 className="hidden"
                                 onChange={(e) => {
                                   const file = e.target.files?.[0];
-                                  if (file) setDirectFile(file);
+                                  if (file) {
+                                    setDirectFile(file);
+                                    if (!directTitle.trim()) {
+                                      const clean = file.name.replace(/\.zip$/i, "").replace(/[-_]/g, " ");
+                                      setDirectTitle(clean.charAt(0).toUpperCase() + clean.slice(1));
+                                    }
+                                  }
                                 }}
                               />
                             </label>
@@ -1431,18 +1584,13 @@ export function DatasetResearchWorkspace({
                           <Button
                             type="submit"
                             size="sm"
-                            disabled={
-                              uploadingDirect ||
-                              !token ||
-                              !directTitle.trim() ||
-                              (uploadMode === "zip" ? !directFile : !directUrl.trim())
-                            }
+                            disabled={uploadingDirect}
                             className="text-xs flex-1 cursor-pointer"
                           >
                             {uploadingDirect ? (
                               <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
                             ) : (
-                              <Sparkles className="mr-1.5 h-3.5 w-3.5" />
+                              <UploadCloud className="mr-1.5 h-3.5 w-3.5" />
                             )}
                             {uploadingDirect ? copy.directUploading : copy.directUploadButton}
                           </Button>
