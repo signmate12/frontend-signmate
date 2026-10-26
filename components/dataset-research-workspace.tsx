@@ -601,17 +601,12 @@ export function DatasetResearchWorkspace({
       ? 1
       : stage === "samples"
         ? 2
-        : stage === "analytics"
-          ? 3
-          : stage === "train"
-            ? 4
-            : 2;
+        : 3;
 
   const uploadSteps = [
     copy.newDataset || "Upload Dataset",
     copy.samplesExplorer || "Samples Explorer",
     copy.datasetHealthAnalytics || "Dataset Health",
-    copy.trainModel || "Train Model",
   ];
 
   const renderDirectUploadCard = (isMainEmptyState = false) => (
@@ -646,7 +641,7 @@ export function DatasetResearchWorkspace({
                 <span>{selectedVersion.sample_count.toLocaleString()} {copy.samples} ready</span>
               </div>
               <p className="text-xs text-muted-foreground">
-                This version contains processed sign gesture samples ready for training and exploration. You can upload another ZIP to append or update your collection.
+                This version contains processed sign gesture samples ready for exploration and validation. You can upload another ZIP to append or update your collection.
               </p>
             </div>
             <div className="flex items-center gap-2 shrink-0">
@@ -664,14 +659,11 @@ export function DatasetResearchWorkspace({
               </Button>
               <Button
                 size="sm"
-                onClick={() => {
-                  setStage("train");
-                  void loadTrainingJobs();
-                }}
+                onClick={() => setStage("analytics")}
                 className="cursor-pointer text-xs"
               >
-                <Cpu className="h-3.5 w-3.5 mr-1" />
-                {copy.trainModel} →
+                <BarChart3 className="h-3.5 w-3.5 mr-1 text-emerald-500" />
+                {copy.datasetHealthAnalytics} →
               </Button>
             </div>
           </div>
@@ -1320,7 +1312,7 @@ export function DatasetResearchWorkspace({
               </div>
               <span className="text-xs font-medium text-muted-foreground">Step {activeUploadStep} of {uploadSteps.length}</span>
             </div>
-            <ol className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <ol className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               {uploadSteps.map((label, index) => {
                 const step = index + 1;
                 const isComplete = step < activeUploadStep;
@@ -1339,9 +1331,6 @@ export function DatasetResearchWorkspace({
                           void loadSamples(selectedVersion.id, 1);
                         } else if (step === 3 && selectedVersion) {
                           setStage("analytics");
-                        } else if (step === 4 && selectedVersion) {
-                          setStage("train");
-                          void loadTrainingJobs();
                         }
                       }}
                       className={`flex w-full items-center gap-2 rounded-xl p-2 text-left text-xs sm:text-sm transition-all ${
@@ -1826,26 +1815,6 @@ export function DatasetResearchWorkspace({
                             </button>
                           )}
 
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setStage("train");
-                              void loadTrainingJobs();
-                            }}
-                            className={`px-3 py-1.5 rounded-xl text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5 ${
-                              stage === "train"
-                                ? "bg-primary/15 text-primary border border-primary/30 font-semibold"
-                                : "text-muted-foreground hover:bg-muted/60"
-                            }`}
-                          >
-                            <Cpu className="h-3.5 w-3.5" />
-                            <span>{copy.trainModel}</span>
-                            {selectedVersion.sample_count > 0 ? (
-                              <span className="rounded-full bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 px-1.5 py-0.2 text-[10px] font-bold">
-                                {copy.readyForTraining}
-                              </span>
-                            ) : null}
-                          </button>
 
                           <button
                             type="button"
@@ -1904,18 +1873,15 @@ export function DatasetResearchWorkspace({
                           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3.5">
                             <div className="flex items-center gap-2 text-sm font-semibold text-emerald-800 dark:text-emerald-300">
                               <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                              <span>{copy.readyForTraining}: {selectedVersion.sample_count.toLocaleString()} samples processed. Ready for model training.</span>
+                              <span>{selectedVersion.sample_count.toLocaleString()} {copy.samples} processed and validated.</span>
                             </div>
                             <Button
                               size="sm"
-                              onClick={() => {
-                                setStage("train");
-                                void loadTrainingJobs();
-                              }}
+                              onClick={() => setStage("analytics")}
                               className="text-xs h-8 cursor-pointer shrink-0"
                             >
-                              <Cpu className="h-3.5 w-3.5 mr-1" />
-                              {copy.trainModel} →
+                              <BarChart3 className="h-3.5 w-3.5 mr-1 text-emerald-500" />
+                              {copy.datasetHealthAnalytics} →
                             </Button>
                           </div>
                         )}
@@ -2152,20 +2118,7 @@ export function DatasetResearchWorkspace({
                                 <span>→</span>
                               </Button>
                             )}
-                            {selectedVersion.sample_count > 0 && (
-                              <Button
-                                size="sm"
-                                onClick={() => {
-                                  setStage("train");
-                                  void loadTrainingJobs();
-                                }}
-                                className="cursor-pointer text-xs flex items-center gap-1.5"
-                              >
-                                <Cpu className="h-3.5 w-3.5" />
-                                <span>{copy.trainModel}</span>
-                                <span>→</span>
-                              </Button>
-                            )}
+
                           </div>
                         </div>
                       </CardContent>
@@ -2420,20 +2373,7 @@ export function DatasetResearchWorkspace({
                               <span>{copy.datasetHealthAnalytics}</span>
                               <span>→</span>
                             </Button>
-                            {selectedVersion.sample_count > 0 && (
-                              <Button
-                                size="sm"
-                                onClick={() => {
-                                  setStage("train");
-                                  void loadTrainingJobs();
-                                }}
-                                className="cursor-pointer text-xs flex items-center gap-1.5"
-                              >
-                                <Cpu className="h-3.5 w-3.5" />
-                                <span>{copy.trainModel}</span>
-                                <span>→</span>
-                              </Button>
-                            )}
+
                           </div>
                         </div>
                       </CardContent>
@@ -2449,252 +2389,107 @@ export function DatasetResearchWorkspace({
                         token={token}
                         versionTitle={selectedCollection?.title ? `${selectedCollection.title} (v${selectedVersion.id.slice(0, 8)})` : `Version ${selectedVersion.id.slice(0, 8)}`}
                         onBack={() => setStage("samples")}
-                        onProceedToTrain={
-                          selectedVersion.sample_count > 0
-                            ? () => {
-                                setStage("train");
-                                void loadTrainingJobs();
-                              }
-                            : undefined
-                        }
                       />
                       <PredictionFeedbackTriageCard apiUrl={apiUrl} token={token} />
                     </div>
                   )}
 
-                  {/* ── STAGE 7: Researcher Self-Service Training ── */}
+                  {/* ── STAGE 7: Continuous Training Studio (Admin Governance Guidance) ── */}
                   {selectedVersion && stage === "train" && (
-                    <Card className="rounded-2xl shadow-xs">
+                    <Card className="rounded-2xl shadow-xs border">
                       <CardHeader>
-                        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                          <div>
-                            <CardTitle className="flex items-center gap-2 text-base">
-                              <Cpu className="h-4 w-4 text-primary" />
-                              {copy.trainModel}
-                            </CardTitle>
-                            <p className="mt-1 text-xs text-muted-foreground">
-                              {copy.trainModelDesc}
-                            </p>
-                          </div>
+                        <div className="flex items-center justify-between gap-3 flex-wrap">
                           <div className="flex items-center gap-2">
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              disabled={trainingJobsLoading}
-                              onClick={() => void loadTrainingJobs()}
-                              className="h-8 text-xs cursor-pointer flex items-center gap-1"
-                            >
-                              <RefreshCw className={`h-3.5 w-3.5 ${trainingJobsLoading ? "animate-spin" : ""}`} />
-                              <span>Refresh</span>
-                            </Button>
+                            <Cpu className="h-5 w-5 text-primary" />
+                            <CardTitle className="text-base sm:text-lg font-bold">
+                              Continuous Training Studio (Admin Governance)
+                            </CardTitle>
                           </div>
+                          <Badge
+                            variant="outline"
+                            className="text-[11px] border-primary/30 text-primary bg-primary/10 font-medium"
+                          >
+                            Admin Only
+                          </Badge>
                         </div>
+                        <CardDescription className="text-xs text-muted-foreground leading-relaxed">
+                          {language === "kh"
+                            ? "ការបង្វឹកម៉ូដែលត្រូវបានគ្រប់គ្រងដោយអ្នកគ្រប់គ្រងប្រព័ន្ធ (Admin) នៅក្នុងផ្ទាំង Continuous Training Studio។ សំណុំទិន្នន័យដែលបានផ្ទៀងផ្ទាត់ទាំងអស់ត្រូវបានបញ្ចូលគ្នាក្នុងការបង្វឹកតែមួយ។"
+                            : "Model training is governed centrally by Platform Administrators in the Continuous Training Studio. All verified public and authorized datasets are unified and trained into a single production model."}
+                        </CardDescription>
                       </CardHeader>
                       <CardContent className="space-y-4">
-                        {/* Submission Form or No Samples Callout */}
-                        {selectedVersion.sample_count === 0 ? (
-                          <div className="rounded-xl border border-amber-500/20 bg-amber-500/10 p-4 space-y-3">
-                            <div className="flex items-center gap-2 text-sm font-semibold text-amber-700 dark:text-amber-300">
-                              <AlertTriangle className="h-4 w-4 shrink-0" />
-                              <span>No Samples Available for Training</span>
-                            </div>
-                            <p className="text-xs text-amber-700/80 dark:text-amber-300/80">
-                              Please upload a dataset ZIP archive first to begin training sign language recognition models.
-                            </p>
+                        <div className="rounded-xl border border-blue-500/20 bg-blue-500/10 p-4 space-y-2">
+                          <div className="flex items-center gap-2 text-sm font-semibold text-blue-800 dark:text-blue-300">
+                            <Info className="h-4 w-4 shrink-0" />
+                            <span>Dataset Ready for Unified Training</span>
+                          </div>
+                          <p className="text-xs text-muted-foreground leading-relaxed">
+                            {language === "kh"
+                              ? `សំណុំទិន្នន័យរបស់អ្នកមានគំរូចំនួន ${selectedVersion.sample_count.toLocaleString()} ដែលបានរៀបចំរួចរាល់។ អ្នកអាចពិនិត្យមើលតុល្យភាពថ្នាក់សញ្ញា និងសុខភាពសំណុំទិន្នន័យបាន។`
+                              : `Your dataset contains ${selectedVersion.sample_count.toLocaleString()} processed gesture samples. It is automatically available for the centralized admin continuous training pipeline.`}
+                          </p>
+                          <div className="pt-2 flex items-center gap-2">
                             <Button
                               size="sm"
-                              onClick={() => setStage("upload")}
+                              onClick={() => setStage("analytics")}
                               className="text-xs cursor-pointer"
                             >
-                              <UploadCloud className="h-3.5 w-3.5 mr-1" />
-                              {copy.uploadArchive || "Upload Archive"}
+                              <BarChart3 className="h-3.5 w-3.5 mr-1 text-emerald-500" />
+                              {copy.datasetHealthAnalytics} →
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => {
+                                setStage("samples");
+                                void loadSamples(selectedVersion.id, 1);
+                              }}
+                              className="text-xs cursor-pointer"
+                            >
+                              <Database className="h-3.5 w-3.5 mr-1 text-primary" />
+                              {copy.samplesExplorer}
                             </Button>
                           </div>
-                        ) : (
-                          <form onSubmit={(e) => void handleTrainSubmit(e)} className="rounded-xl border p-4 space-y-3 bg-muted/20">
-                            <div className="flex flex-col gap-1.5">
-                              <label className="text-xs font-medium text-foreground">
-                                {copy.modelVersion}
-                              </label>
-                              <div className="flex flex-col sm:flex-row gap-2">
-                                <Input
-                                  value={modelVersionInput}
-                                  onChange={(e) => setModelVersionInput(e.target.value)}
-                                  placeholder={copy.modelVersionPlaceholder}
-                                  className="text-xs font-mono"
-                                  disabled={submittingTraining}
-                                />
-                                <Button
-                                  type="submit"
-                                  disabled={submittingTraining}
-                                  className="cursor-pointer text-xs shrink-0 flex items-center gap-1.5"
-                                >
-                                  {submittingTraining ? (
-                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                  ) : (
-                                    <Cpu className="h-3.5 w-3.5" />
-                                  )}
-                                  <span>{submittingTraining ? copy.submittingTraining : copy.submitTrainingJob}</span>
-                                </Button>
-                              </div>
-                              <p className="text-[11px] text-muted-foreground">
-                                {copy.modelVersionHelp}
-                              </p>
-                              <div className="flex items-center gap-1.5 text-[11px] text-blue-600 dark:text-blue-400 font-medium pt-0.5">
-                                <Mail className="h-3.5 w-3.5 shrink-0" />
-                                <span>{copy.trainingEmailNotice}</span>
-                              </div>
-                            </div>
-                          </form>
-                        )}
+                        </div>
 
-                        {/* Success alert if job just queued */}
-                        {lastSubmittedJobId && (
-                          <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-3 flex items-center justify-between text-xs text-emerald-800 dark:text-emerald-300">
-                            <div className="flex items-center gap-2">
-                              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                              <span>{copy.trainingJobQueued} <code className="font-mono font-bold">{lastSubmittedJobId}</code></span>
-                            </div>
-                            <Badge variant="outline" className="text-[10px] bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
-                              queued
-                            </Badge>
-                          </div>
-                        )}
-
-                        {/* Recent Training Jobs Section */}
-                        <div className="space-y-3 pt-2">
-                          <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                            <Cpu className="h-3.5 w-3.5" />
-                            <span>{copy.recentJobs}</span>
-                          </h4>
-
-                          {trainingJobsLoading ? (
-                            <div className="py-6 text-center text-xs text-muted-foreground flex items-center justify-center gap-2">
-                              <Loader2 className="h-4 w-4 animate-spin text-primary" />
-                              <span>Loading jobs…</span>
-                            </div>
-                          ) : trainingJobs.length === 0 ? (
-                            <div className="rounded-xl border border-dashed p-6 text-center text-xs text-muted-foreground">
-                              {copy.noTrainingJobs}
-                            </div>
-                          ) : (
+                        {/* Recent unified training models if any exist for live testing */}
+                        {trainingJobs.filter((j) => j.state === "succeeded" && j.model_version).length > 0 && (
+                          <div className="space-y-3 pt-2">
+                            <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                              <Cpu className="h-3.5 w-3.5" />
+                              <span>Available Production Models (Live Test)</span>
+                            </h4>
                             <div className="divide-y rounded-xl border">
-                              {trainingJobs.map((job) => {
-                                const isCurrentVersion = job.dataset_version_id === selectedVersion.id;
-                                const stateColor =
-                                  job.state === "succeeded"
-                                    ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
-                                    : job.state === "failed"
-                                    ? "bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30"
-                                    : job.state === "running"
-                                    ? "bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-500/30"
-                                    : "bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30";
-
-                                return (
-                                  <div
-                                    key={job.id}
-                                    className={`p-3 space-y-1.5 transition-colors ${
-                                      isCurrentVersion ? "bg-primary/5" : "hover:bg-muted/30"
-                                    }`}
-                                  >
-                                    <div className="flex flex-wrap items-center justify-between gap-2">
-                                      <div className="flex items-center gap-2">
-                                        <span className="font-mono text-xs font-semibold">{job.model_version || "Untitled Model"}</span>
-                                        {isCurrentVersion && (
-                                          <Badge variant="outline" className="text-[10px] py-0 px-1.5">
-                                            Current Version
-                                          </Badge>
-                                        )}
-                                      </div>
-                                      <Badge variant="outline" className={`text-[10px] font-medium uppercase ${stateColor}`}>
-                                        {job.state}
-                                      </Badge>
-                                    </div>
-                                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
-                                      <span className="font-mono truncate max-w-[200px]" title={job.id}>ID: {job.id}</span>
-                                      {job.created_at && (
-                                        <span>Created: {new Date(job.created_at).toLocaleString()}</span>
+                              {trainingJobs
+                                .filter((j) => j.state === "succeeded" && j.model_version)
+                                .map((job) => (
+                                  <div key={job.id} className="p-3 flex items-center justify-between gap-2">
+                                    <div>
+                                      <span className="font-mono text-xs font-semibold">{job.model_version}</span>
+                                      {Boolean(job.metrics?.test_accuracy) && (
+                                        <span className="ml-2 text-[11px] text-emerald-600 dark:text-emerald-400 font-mono">
+                                          {(Number(job.metrics?.test_accuracy) * 100).toFixed(1)}% accuracy
+                                        </span>
                                       )}
                                     </div>
-                                    {(job.state === "running" || job.state === "queued" || job.progress_percent !== undefined) && (
-                                      <div className="space-y-1 pt-1">
-                                        <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-                                          <span className="truncate max-w-[280px]" title={job.current_message || job.current_stage || ""}>
-                                            {job.current_message || job.current_stage || (job.state === "queued" ? "Queued in pipeline" : "Training model")}
-                                          </span>
-                                          <span className="font-mono font-medium">
-                                            {job.progress_percent ?? (job.state === "queued" ? 5 : job.state === "running" ? 20 : 100)}%
-                                          </span>
-                                        </div>
-                                        <div className="w-full bg-muted rounded-full h-1.5 overflow-hidden">
-                                          <div
-                                            className={`h-1.5 transition-all duration-500 rounded-full ${
-                                              job.state === "succeeded"
-                                                ? "bg-emerald-500"
-                                                : job.state === "failed"
-                                                ? "bg-rose-500"
-                                                : job.state === "running"
-                                                ? "bg-blue-500 animate-pulse"
-                                                : "bg-amber-500"
-                                            }`}
-                                            style={{
-                                              width: `${job.progress_percent ?? (job.state === "queued" ? 5 : job.state === "running" ? 20 : 100)}%`,
-                                            }}
-                                          />
-                                        </div>
-                                      </div>
-                                    )}
-                                    {Boolean(job.metrics?.test_accuracy) && (
-                                      <div className="flex items-center gap-2 text-[11px] text-emerald-600 dark:text-emerald-400 font-mono pt-0.5">
-                                        <span>Test Accuracy: {(Number(job.metrics?.test_accuracy) * 100).toFixed(1)}%</span>
-                                        {Boolean(job.metrics?.num_classes) && (
-                                          <span>• {String(job.metrics?.num_classes)} classes</span>
-                                        )}
-                                      </div>
-                                    )}
-                                    {job.error_summary && (
-                                      <p className="text-[11px] text-rose-600 dark:text-rose-400 font-mono">
-                                        Error: {job.error_summary}
-                                      </p>
-                                    )}
-                                    {job.state === "succeeded" && job.model_version && (
-                                      <div className="pt-1.5 flex items-center justify-end">
-                                        <Button
-                                          size="sm"
-                                          variant="outline"
-                                          onClick={() => {
-                                            setLiveTesterModelVersion(job.model_version || "");
-                                            setIsLiveTesterOpen(true);
-                                          }}
-                                          className="h-7 text-xs rounded-xl border-blue-500/40 text-blue-600 dark:text-blue-400 hover:bg-blue-500/10 font-semibold gap-1.5 cursor-pointer"
-                                        >
-                                          <Camera className="w-3.5 h-3.5" />
-                                          <span>{language === "kh" ? "សាកល្បងម៉ូដែលផ្ទាល់" : "Live Test Model"}</span>
-                                        </Button>
-                                      </div>
-                                    )}
-
+                                    <Button
+                                      size="sm"
+                                      variant="outline"
+                                      onClick={() => {
+                                        setLiveTesterModelVersion(job.model_version || "");
+                                        setIsLiveTesterOpen(true);
+                                      }}
+                                      className="h-7 text-xs rounded-xl border-blue-500/40 text-blue-600 dark:text-blue-400 hover:bg-blue-500/10 font-semibold gap-1.5 cursor-pointer"
+                                    >
+                                      <Camera className="w-3.5 h-3.5" />
+                                      <span>{language === "kh" ? "សាកល្បងផ្ទាល់" : "Live Test"}</span>
+                                    </Button>
                                   </div>
-                                );
-                              })}
+                                ))}
                             </div>
-                          )}
-                        </div>
-
-                        <div className="pt-2 border-t flex justify-between">
-                          <Button variant="outline" size="sm" onClick={() => setStage("samples")} className="cursor-pointer text-xs">
-                            ← {copy.samplesExplorer || "Back to Samples"}
-                          </Button>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => setStage("analytics")}
-                            className="cursor-pointer text-xs flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/10"
-                          >
-                            <BarChart3 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                            <span>{copy.datasetHealthAnalytics}</span>
-                          </Button>
-                        </div>
+                          </div>
+                        )}
                       </CardContent>
                     </Card>
                   )}
