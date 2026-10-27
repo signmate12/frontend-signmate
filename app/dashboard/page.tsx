@@ -1021,8 +1021,10 @@ export default function DashboardPage() {
   const handleCameraHandPresence = (hasHand: boolean) => {
     cameraHasHandRef.current = hasHand;
     setCameraHasHand(hasHand);
+    eventGateRef.current.observeHandPresence(hasHand, Date.now());
     if (!hasHand) {
       setLabPrediction(null);
+      eventGateRef.current.reset();
       liveSentenceVotesRef.current.recent = [];
       liveSentenceVotesRef.current.lastEmittedText = null;
     }
@@ -1038,14 +1040,21 @@ export default function DashboardPage() {
     if (!isManual && mode === "camera" && !cameraHasHandRef.current) {
       return;
     }
-    if (pred && pred.text && pred.text !== "waiting") {
+    const isRecognizedSign =
+      Boolean(pred?.text) &&
+      pred.text !== "waiting" &&
+      pred.text !== "model_unavailable" &&
+      pred.text !== "invalid_features" &&
+      pred.confidence >= 0.2;
+
+    if (isRecognizedSign) {
       setLabPrediction(pred);
     }
     const now = Date.now();
     const sentenceVotes = liveSentenceVotesRef.current;
-    const validWord = pred.confidence >= 0.45 && Boolean(pred.text) && pred.text !== "waiting";
+    let newlyConfirmedWord: Prediction | undefined;
 
-    if (!validWord) {
+    if (!isRecognizedSign) {
       if (sentenceVotes.lastPredictionAt && now - sentenceVotes.lastPredictionAt > 3500) {
         sentenceVotes.recent = [];
       }
@@ -1057,10 +1066,10 @@ export default function DashboardPage() {
       sentenceVotes.lastPredictionAt = now;
       sentenceVotes.recent = [...sentenceVotes.recent, pred].slice(-4);
 
-      // Confirm word: manual clicks, high-confidence (>= 0.65), or >= 2 matching smoothed frames
+      // Confirm word: manual clicks, high-confidence (>= 0.55), or >= 2 matching smoothed frames
       const confirmedWord = isManual
         ? pred
-        : pred.confidence >= 0.65
+        : pred.confidence >= 0.55
         ? pred
         : [...sentenceVotes.recent].reverse().find((candidate) =>
             sentenceVotes.recent.filter((item) => item.text === candidate.text).length >= 2
@@ -1068,6 +1077,7 @@ export default function DashboardPage() {
 
       if (confirmedWord && confirmedWord.text !== sentenceVotes.lastEmittedText) {
         sentenceVotes.lastEmittedText = confirmedWord.text;
+        newlyConfirmedWord = confirmedWord;
         setLabSentence((prev) => {
           if (prev.length > 0 && prev[prev.length - 1].text === confirmedWord.text) return prev;
           return [...prev, confirmedWord].slice(-40);
@@ -1075,30 +1085,32 @@ export default function DashboardPage() {
       }
     }
 
-    if (!isManual && !eventGateRef.current.accept(pred, now)) return;
+    const acceptedByGate = isManual || eventGateRef.current.accept(pred, now);
+    if (!acceptedByGate && !newlyConfirmedWord) return;
 
-    const detectedText = pred.khmer_text || pred.text;
+    const activePred = newlyConfirmedWord ?? pred;
+    const detectedText = activePred.khmer_text || activePred.text;
     if (
       targetPracticeSign &&
       (detectedText.includes(targetPracticeSign) || targetPracticeSign.includes(detectedText)) &&
-      pred.confidence >= 0.6
+      activePred.confidence >= 0.55
     ) {
       if (!hasMatchedTarget) {
         setHasMatchedTarget(true);
         playAudioChime();
         toast.success(
           language === "kh"
-            ? `អបអរសាទរ! អ្នកបានធ្វើកាយវិការ "${targetPracticeSign}" បានត្រឹមត្រូវ (${Math.round(pred.confidence * 100)}%)!`
-            : `Target match! Correctly signed "${targetPracticeSign}" (${Math.round(pred.confidence * 100)}%)!`
+            ? `អបអរសាទរ! អ្នកបានធ្វើកាយវិការ "${targetPracticeSign}" បានត្រឹមត្រូវ (${Math.round(activePred.confidence * 100)}%)!`
+            : `Target match! Correctly signed "${targetPracticeSign}" (${Math.round(activePred.confidence * 100)}%)!`
         );
       }
     }
 
-    if (validWord) {
+    if (isRecognizedSign) {
       recordHistoryItem({
-        khmer: pred.khmer_text || pred.text,
-        english: pred.text,
-        confidence: pred.confidence,
+        khmer: activePred.khmer_text || activePred.text,
+        english: activePred.text,
+        confidence: activePred.confidence,
         mode: mode,
       });
     }
