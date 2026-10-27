@@ -231,7 +231,9 @@ export function DatasetAnalyticsDashboard({
             <h3 className="text-base font-bold text-foreground flex items-center gap-2">
               <span>{language === "kh" ? "ការវិភាគសុខភាព និងតុល្យភាពទិន្នន័យ" : "Dataset Health & Class Balance Analytics"}</span>
               <Badge variant="outline" className="text-[10px] font-mono px-2 py-0">
-                CADT-20
+                {analytics.class_distribution?.some((c) => c.category === "research_dataset")
+                  ? "Research Dataset"
+                  : "CADT-20"}
               </Badge>
             </h3>
             {versionTitle && (
@@ -243,49 +245,6 @@ export function DatasetAnalyticsDashboard({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {onTogglePublish && (
-            <Button
-              variant={isPublished ? "outline" : "default"}
-              size="sm"
-              disabled={publishing}
-              onClick={onTogglePublish}
-              className={`h-8 rounded-xl text-xs gap-1.5 cursor-pointer font-semibold ${
-                isPublished
-                  ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20"
-                  : "bg-sky-600 hover:bg-sky-500 text-white shadow-xs"
-              }`}
-            >
-              {publishing ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              ) : isPublished ? (
-                <Globe className="w-3.5 h-3.5 text-emerald-500" />
-              ) : (
-                <Globe className="w-3.5 h-3.5" />
-              )}
-              <span>
-                {isPublished
-                  ? language === "kh"
-                    ? "សាធារណៈ (ចុចដើម្បីដាក់ឯកជន)"
-                    : "Public to Researchers (Click to Make Private)"
-                  : language === "kh"
-                  ? "ដាក់ជាសាធារណៈសម្រាប់អ្នកស្រាវជ្រាវ"
-                  : "Publish to Researchers (Make Public)"}
-              </span>
-            </Button>
-          )}
-
-          {isPublished && onOpenCommunity && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={onOpenCommunity}
-              className="h-8 rounded-xl text-xs gap-1.5 cursor-pointer border-sky-500/30 text-sky-600 dark:text-sky-400 hover:bg-sky-500/10"
-            >
-              <Globe className="w-3.5 h-3.5" />
-              <span>{language === "kh" ? "មើលក្នុងបណ្ណាល័យសហគមន៍" : "View in Community Hub"}</span>
-            </Button>
-          )}
-
           <Button
             variant="outline"
             size="sm"
