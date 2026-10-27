@@ -56,6 +56,7 @@ import {
   directUploadDataset,
   getDatasetVersion,
   getDatasetDownloads,
+  getPublicDatasets,
   getPeerReviewMaterials,
   getPeerReviewQueue,
   listAccessRequests,
@@ -71,6 +72,7 @@ import {
   type DatasetSampleItem,
   type DatasetSamplesPage,
   type DatasetVersion,
+  type PublicDataset,
 } from "@/lib/datasets";
 
 const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
@@ -102,8 +104,21 @@ function statusLabel(status: string, copy: DatasetLanguageCopy) {
 
 interface DatasetResearchWorkspaceProps {
   token: string | undefined;
-  initialView?: "mine" | "reviews";
+  initialView?: "mine" | "community" | "reviews";
   initialStage?: "list" | "source" | "upload" | "samples" | "analytics" | "train";
+}
+
+const SUPPORTED_DATASET_EXTENSIONS = [
+  ".zip", ".csv", ".tsv", ".json", ".jsonl", ".parquet", ".npy", ".npz",
+  ".txt", ".yaml", ".yml", ".xml", ".arff", ".feather", ".h5", ".hdf5",
+  ".pkl", ".pt", ".pth", ".onnx", ".pdf", ".xlsx",
+  ".mp4", ".mov", ".webm", ".avi", ".mkv", ".jpg", ".jpeg", ".png", ".webp",
+  ".gif", ".bmp", ".wav", ".mp3", ".ogg", ".flac",
+];
+
+function isSupportedDatasetFile(filename: string): boolean {
+  const lower = filename.toLowerCase();
+  return SUPPORTED_DATASET_EXTENSIONS.some((ext) => lower.endsWith(ext));
 }
 
 export function DatasetResearchWorkspace({
@@ -113,7 +128,10 @@ export function DatasetResearchWorkspace({
 }: DatasetResearchWorkspaceProps) {
   const { language } = useLanguage();
   const copy = datasetCopy[language];
-  const [view, setView] = useState<"mine" | "reviews">(initialView);
+  const [view, setView] = useState<"mine" | "community" | "reviews">(initialView);
+  const [publicDatasets, setPublicDatasets] = useState<PublicDataset[]>([]);
+  const [publicSearch, setPublicSearch] = useState("");
+  const [publicLoading, setPublicLoading] = useState(false);
   const [collections, setCollections] = useState<DatasetCollection[]>([]);
   const [selectedCollection, setSelectedCollection] = useState<DatasetCollection | null>(null);
   const [versions, setVersions] = useState<VersionSummary[]>([]);
@@ -408,13 +426,23 @@ export function DatasetResearchWorkspace({
     setLoading(false);
   }, [run, token]);
 
+  const loadPublicCatalog = useCallback(async (queryText = publicSearch) => {
+    setPublicLoading(true);
+    const response = await run(() => getPublicDatasets(apiUrl, { query: queryText, page: 1, limit: 50 }));
+    if (response) {
+      setPublicDatasets(response.items);
+    }
+    setPublicLoading(false);
+  }, [run, publicSearch]);
+
   useEffect(() => {
     void loadCollections();
     void loadOwnerRequests();
+    void loadPublicCatalog("");
     if (initialView === "reviews") {
       void loadAssignments();
     }
-  }, [loadCollections, loadOwnerRequests, loadAssignments, initialView]);
+  }, [loadCollections, loadOwnerRequests, loadPublicCatalog, loadAssignments, initialView]);
 
   const handleDirectUploadSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -437,8 +465,8 @@ export function DatasetResearchWorkspace({
     if (uploadMode === "zip" && !directFile) {
       setError(
         language === "kh"
-          ? "សូមជ្រើសរើស ឬទម្លាក់ឯកសារ .zip សំណុំទិន្នន័យដើម្បីផ្ទុកឡើង។"
-          : "Please select or drop a .zip archive file to upload."
+          ? "សូមជ្រើសរើស ឬទម្លាក់ឯកសារសំណុំទិន្នន័យ (.zip, .csv, .json, .parquet, .npy, ឬមេឌៀ) ដើម្បីផ្ទុកឡើង។"
+          : "Please select or drop a dataset file (.zip, .csv, .json, .parquet, .npy, or media) to upload."
       );
       return;
     }
@@ -478,6 +506,7 @@ export function DatasetResearchWorkspace({
       setShowNewDatasetForm(false);
 
       // Refresh collections and select newly created dataset version
+      void loadPublicCatalog("");
       const refreshed = await run(() => listCollections(apiUrl, token));
       if (refreshed && refreshed.items.length > 0) {
         setCollections(refreshed.items);
@@ -582,13 +611,14 @@ export function DatasetResearchWorkspace({
     setSaving(false);
   };
 
-  const navButton = (key: "mine" | "reviews", label: string) => (
+  const navButton = (key: "mine" | "community" | "reviews", label: string) => (
     <button
       type="button"
       onClick={() => {
         setView(key);
         setError("");
         if (key === "reviews") void loadAssignments();
+        if (key === "community") void loadPublicCatalog(publicSearch);
       }}
       className={"rounded-xl px-4 py-2 text-sm font-medium transition-colors cursor-pointer " + (view === key ? "bg-primary text-primary-foreground shadow-xs" : "bg-muted text-muted-foreground hover:text-foreground")}
     >
@@ -817,13 +847,17 @@ export function DatasetResearchWorkspace({
                   setIsDraggingDirect(false);
                   const file = e.dataTransfer.files?.[0];
                   if (file) {
-                    if (!file.name.toLowerCase().endsWith(".zip")) {
-                      setError(language === "kh" ? "ឯកសារត្រូវតែជាទម្រង់ .zip" : "Only .zip archive files are supported.");
+                    if (!isSupportedDatasetFile(file.name)) {
+                      setError(
+                        language === "kh"
+                          ? "សូមផ្ទុកឡើងឯកសារ .zip, .csv, .json, .parquet, .npy, .npz ឬមេឌៀ។"
+                          : "Supported formats: .zip, .csv, .tsv, .json, .jsonl, .parquet, .npy, .npz, .txt, .pdf, or media files."
+                      );
                       return;
                     }
                     setDirectFile(file);
                     if (!directTitle.trim()) {
-                      const clean = file.name.replace(/\.zip$/i, "").replace(/[-_]/g, " ");
+                      const clean = file.name.replace(/\.[^/.]+$/, "").replace(/[-_]/g, " ");
                       setDirectTitle(clean.charAt(0).toUpperCase() + clean.slice(1));
                     }
                   }
@@ -836,7 +870,11 @@ export function DatasetResearchWorkspace({
               >
                 <UploadCloud className="h-8 w-8 text-primary mb-2" />
                 <span className="font-semibold text-sm text-foreground">
-                  {directFile ? directFile.name : copy.dragAndDropZip}
+                  {directFile
+                    ? directFile.name
+                    : language === "kh"
+                      ? "ទម្លាក់ឯកសារសំណុំទិន្នន័យ (.zip, .csv, .json, .parquet, .npy, មេឌៀ) ឬចុចដើម្បីជ្រើសរើស"
+                      : "Drag and drop any dataset file (.zip, .csv, .json, .parquet, .npy, media), or click to browse"}
                 </span>
                 {directFile ? (
                   <div className="flex items-center gap-2 mt-2">
@@ -857,19 +895,21 @@ export function DatasetResearchWorkspace({
                   </div>
                 ) : (
                   <span className="text-xs text-muted-foreground mt-1">
-                    {language === "kh" ? "គាំទ្រឯកសារ .zip ដែលមានថតសញ្ញា (រហូតដល់ 2 GiB)" : "Supports .zip archives containing sign folders (up to 2 GiB)"}
+                    {language === "kh"
+                      ? "គាំទ្រសំណុំទិន្នន័យគ្រប់ប្រភេទ (.zip, .csv, .json, .parquet, .npy, .npz, វីដេអូ, រូបភាព រហូតដល់ 2 GiB)"
+                      : "Supports any research dataset (.zip, .csv, .tsv, .json, .parquet, .npy, .npz, video, image, audio up to 2 GiB)"}
                   </span>
                 )}
                 <input
                   type="file"
-                  accept=".zip,application/zip,application/x-zip-compressed"
+                  accept={SUPPORTED_DATASET_EXTENSIONS.join(",")}
                   className="hidden"
                   onChange={(e) => {
                     const file = e.target.files?.[0];
                     if (file) {
                       setDirectFile(file);
                       if (!directTitle.trim()) {
-                        const clean = file.name.replace(/\.zip$/i, "").replace(/[-_]/g, " ");
+                        const clean = file.name.replace(/\.[^/.]+$/, "").replace(/[-_]/g, " ");
                         setDirectTitle(clean.charAt(0).toUpperCase() + clean.slice(1));
                       }
                     }
@@ -1141,23 +1181,23 @@ export function DatasetResearchWorkspace({
                   </div>
                 </div>
 
-                <div className="rounded-lg border border-red-500/30 bg-red-500/5 p-3 space-y-2">
-                  <div className="flex items-center gap-1.5 font-semibold text-red-600 dark:text-red-400">
-                    <AlertTriangle className="h-3.5 w-3.5" />
-                    <span>Common Mistakes to Avoid</span>
+                <div className="rounded-lg border border-indigo-500/30 bg-indigo-500/5 p-3 space-y-2">
+                  <div className="flex items-center gap-1.5 font-semibold text-indigo-600 dark:text-indigo-400">
+                    <Check className="h-3.5 w-3.5" />
+                    <span>Open Multi-Domain Research Datasets (Supported)</span>
                   </div>
                   <pre className="p-2.5 rounded bg-background/80 font-mono text-[11px] overflow-x-auto text-muted-foreground border leading-tight">
-{`❌ dataset.zip
-    └── sample01.mp4       <-- Placed directly at root without a sign folder!
-
-❌ dataset.zip
-    └── DataSet/           <-- Generic wrapper with no sign folders
-        └── img01.jpg`}
+{`research_bundle.zip (or standalone file)
+├── benchmarks.csv
+├── annotations.json
+├── landmarks.npy / features.parquet
+└── media_samples/
+    └── clip01.mp4`}
                   </pre>
                   <p className="text-[11px] text-muted-foreground">
                     {language === "kh"
-                      ? "សូមកុំដាក់ឯកសារនៅ root ផ្ទាល់ដោយគ្មានថតសញ្ញា ឬដាក់ក្នុងថតទូទៅតែមួយ។"
-                      : "Do not place media directly at the ZIP root without a sign folder or wrap them in an ambiguous generic folder."}
+                      ? "អ្នកស្រាវជ្រាវក៏អាចផ្ទុកឡើងសំណុំទិន្នន័យទូទៅណាមួយ (.csv, .json, .parquet, .npy, .npz, ឬ .zip) ដើម្បីចែករំលែកជាមួយអ្នកស្រាវជ្រាវផ្សេងទៀតផងដែរ។"
+                      : "Researchers can also upload any general dataset (.csv, .json, .parquet, .npy, .npz, or flat .zip bundles) to share with other researchers."}
                   </p>
                 </div>
               </div>
@@ -1283,8 +1323,9 @@ export function DatasetResearchWorkspace({
           <h2 className="text-2xl font-bold">{copy.labTitle}</h2>
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{copy.labIntro}</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {navButton("mine", copy.myDatasets)}
+          {navButton("community", language === "kh" ? "សំណុំទិន្នន័យសហគមន៍" : "Community Datasets")}
           {navButton("reviews", copy.reviewAssignments)}
         </div>
       </div>
@@ -1466,13 +1507,17 @@ export function DatasetResearchWorkspace({
                                 setIsDraggingSidebar(false);
                                 const file = e.dataTransfer.files?.[0];
                                 if (file) {
-                                  if (!file.name.toLowerCase().endsWith(".zip")) {
-                                    setError(language === "kh" ? "ឯកសារត្រូវតែជាទម្រង់ .zip" : "Only .zip archive files are supported.");
+                                  if (!isSupportedDatasetFile(file.name)) {
+                                    setError(
+                                      language === "kh"
+                                        ? "ទម្រង់ឯកសារមិនត្រូវបានគាំទ្រ (.zip, .csv, .json, .parquet, .npy ។ល។)"
+                                        : "Unsupported dataset file format (.zip, .csv, .json, .parquet, .npy, media, etc.)."
+                                    );
                                     return;
                                   }
                                   setDirectFile(file);
                                   if (!directTitle.trim()) {
-                                    const clean = file.name.replace(/\.zip$/i, "").replace(/[-_]/g, " ");
+                                    const clean = file.name.replace(/\.[^/.]+$/, "").replace(/[-_]/g, " ");
                                     setDirectTitle(clean.charAt(0).toUpperCase() + clean.slice(1));
                                   }
                                 }
@@ -1506,19 +1551,19 @@ export function DatasetResearchWorkspace({
                                 </div>
                               ) : (
                                 <span className="text-[10px] text-muted-foreground mt-0.5">
-                                  .zip files up to 2 GB
+                                  .zip, .csv, .json, .parquet, .npy & media up to 2 GB
                                 </span>
                               )}
                               <input
                                 type="file"
-                                accept=".zip,application/zip,application/x-zip-compressed"
+                                accept={SUPPORTED_DATASET_EXTENSIONS.join(",")}
                                 className="hidden"
                                 onChange={(e) => {
                                   const file = e.target.files?.[0];
                                   if (file) {
                                     setDirectFile(file);
                                     if (!directTitle.trim()) {
-                                      const clean = file.name.replace(/\.zip$/i, "").replace(/[-_]/g, " ");
+                                      const clean = file.name.replace(/\.[^/.]+$/, "").replace(/[-_]/g, " ");
                                       setDirectTitle(clean.charAt(0).toUpperCase() + clean.slice(1));
                                     }
                                   }
@@ -1690,7 +1735,7 @@ export function DatasetResearchWorkspace({
                         <div>
                           <div className="flex items-center gap-2">
                             <CardTitle className="text-lg font-bold">{selectedCollection.title}</CardTitle>
-                            <Badge variant="outline" className="text-[11px] font-mono">Sign Dataset</Badge>
+                            <Badge variant="outline" className="text-[11px] font-mono">Research Dataset</Badge>
                           </div>
                           {selectedCollection.description && (
                             <p className="mt-1 text-xs text-muted-foreground">{selectedCollection.description}</p>
@@ -2498,6 +2543,137 @@ export function DatasetResearchWorkspace({
             </div>
           </div>
         </>
+      )}
+
+      {/* Community Research Datasets Hub */}
+      {view === "community" && (
+        <Card className="rounded-2xl shadow-xs">
+          <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <CardTitle className="flex items-center gap-2 text-lg">
+                <Globe className="h-5 w-5 text-primary" />
+                <span>
+                  {language === "kh"
+                    ? "បណ្ណាល័យសំណុំទិន្នន័យស្រាវជ្រាវសហគមន៍"
+                    : "Community Research Datasets Hub"}
+                </span>
+              </CardTitle>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {language === "kh"
+                  ? "ស្វែងរក និងទាញយកសំណុំទិន្នន័យគ្រប់ប្រភេទ (ZIP, CSV, JSON, Parquet, NPY, វីដេអូ/រូបភាព ។ល។) ដែលបានចែករំលែកដោយអ្នកស្រាវជ្រាវផ្សេងទៀត។"
+                  : "Browse, search, and download any dataset shared by fellow researchers (CSV, JSON, Parquet, NPY, archives, or media corpora)."}
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <Input
+                value={publicSearch}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setPublicSearch(val);
+                  void loadPublicCatalog(val);
+                }}
+                placeholder={
+                  language === "kh"
+                    ? "ស្វែងរកសំណុំទិន្នន័យ..."
+                    : "Search datasets by title or topic..."
+                }
+                className="h-9 w-full sm:w-64 text-xs"
+              />
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void loadPublicCatalog(publicSearch)}
+                className="h-9 cursor-pointer"
+              >
+                <RefreshCw className={`h-4 w-4 ${publicLoading ? "animate-spin" : ""}`} />
+              </Button>
+            </div>
+          </CardHeader>
+          <CardContent>
+            {publicDatasets.length === 0 && !publicLoading ? (
+              <div className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
+                {language === "kh"
+                  ? "មិនទាន់មានសំណុំទិន្នន័យសាធារណៈត្រូវបានចែករំលែកនៅឡើយទេ។"
+                  : "No shared community datasets found yet. Upload a dataset with Public visibility to share it with other researchers."}
+              </div>
+            ) : (
+              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                {publicDatasets.map((ds) => {
+                  const dlItems = downloads[ds.id];
+                  return (
+                    <div
+                      key={ds.id}
+                      className="flex flex-col justify-between rounded-xl border bg-background/60 p-4 space-y-3 hover:border-primary/40 transition-colors"
+                    >
+                      <div className="space-y-2">
+                        <div className="flex items-start justify-between gap-2">
+                          <h4 className="font-semibold text-sm text-foreground line-clamp-1">
+                            {ds.title}
+                          </h4>
+                          <Badge variant="outline" className="text-[10px] font-mono shrink-0">
+                            v{ds.version_number}
+                          </Badge>
+                        </div>
+                        {ds.description && (
+                          <p className="text-xs text-muted-foreground line-clamp-2">
+                            {ds.description}
+                          </p>
+                        )}
+                        <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground pt-1">
+                          <span className="rounded-md bg-muted px-2 py-0.5 font-medium text-foreground">
+                            {ds.sample_count} {copy.samples}
+                          </span>
+                          <span className="rounded-md bg-muted px-2 py-0.5 font-medium text-foreground">
+                            {ds.label_count} {copy.labelCount}
+                          </span>
+                          <span>{(ds.total_bytes / (1024 * 1024)).toFixed(2)} MB</span>
+                          {ds.license && <span>· {ds.license}</span>}
+                        </div>
+                      </div>
+
+                      <div className="pt-2 border-t flex flex-col gap-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[10px] text-muted-foreground font-mono truncate">
+                            DOI: {ds.doi}
+                          </span>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => void loadDownloads(ds.id)}
+                            className="h-7 text-xs gap-1.5 cursor-pointer shrink-0"
+                          >
+                            <Download className="h-3.5 w-3.5 text-primary" />
+                            <span>
+                              {language === "kh" ? "ទាញយក" : "Get Download"}
+                            </span>
+                          </Button>
+                        </div>
+                        {dlItems && dlItems.length > 0 && (
+                          <div className="space-y-1 rounded-lg bg-primary/5 border border-primary/20 p-2">
+                            {dlItems.map((item) => (
+                              <a
+                                key={item.id}
+                                href={item.download_url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="flex items-center justify-between text-xs font-medium text-primary hover:underline"
+                              >
+                                <span className="truncate">{item.filename}</span>
+                                <span className="text-[10px] font-mono shrink-0 ml-2">
+                                  {(item.size_bytes / (1024 * 1024)).toFixed(2)} MB ↗
+                                </span>
+                              </a>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </CardContent>
+        </Card>
       )}
 
       {/* Peer Review View */}
