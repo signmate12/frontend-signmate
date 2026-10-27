@@ -7,9 +7,14 @@ export type PublicDataset = {
   published_at: string;
   contributor: string;
   sample_count: number;
+  label_count?: number;
+  total_bytes?: number;
+  version_number?: number;
+  doi?: string;
+  license?: string | null;
   licenses: string | null;
   allowed_uses: string | null;
-  download_access: "request_required";
+  download_access: "request_required" | "direct";
 };
 
 export type PublicDatasetPage = {
@@ -240,9 +245,43 @@ export function decideAccessRequest(baseUrl: string, requestId: string, input: {
   );
 }
 
+export function publishDataset(baseUrl: string, versionId: string, token: string, fetcher: DatasetFetch = fetch) {
+  return datasetRequest<{ id: string; publication_status: string; message: string }>(
+    baseUrl, `/public/${encodeURIComponent(versionId)}/publication`, { token, method: "POST" }, fetcher,
+  );
+}
+
 export function withdrawDataset(baseUrl: string, versionId: string, token: string, fetcher: DatasetFetch = fetch) {
   return datasetRequest<{ publication_status: string; message: string }>(
     baseUrl, `/public/${encodeURIComponent(versionId)}/publication`, { token, method: "DELETE" }, fetcher,
+  );
+}
+
+export function deleteDatasetVersion(baseUrl: string, versionId: string, token: string, fetcher: DatasetFetch = fetch) {
+  return datasetRequest<{ id: string; collection_id: string | null; deleted: boolean; message: string }>(
+    baseUrl, `/versions/${encodeURIComponent(versionId)}`, { token, method: "DELETE" }, fetcher,
+  );
+}
+
+export type AdminDatasetItem = {
+  id: string;
+  collection_id: string;
+  title: string;
+  description: string | null;
+  owner_user_id: string;
+  owner_name: string;
+  state: string;
+  validation_status: string;
+  review_status: string;
+  is_published: boolean;
+  sample_count: number;
+  label_count: number;
+  created_at: string;
+};
+
+export function getAdminDatasets(baseUrl: string, token: string, fetcher: DatasetFetch = fetch) {
+  return datasetRequest<{ items: AdminDatasetItem[] }>(
+    baseUrl, "/admin/datasets", { token }, fetcher,
   );
 }
 

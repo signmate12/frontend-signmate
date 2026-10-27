@@ -31,6 +31,8 @@ import {
   Camera,
   BarChart3,
   Mail,
+  Trash2,
+  Lock,
 } from "lucide-react";
 import { LiveModelTestingModal } from "./live-model-testing-modal";
 import { DatasetAnalyticsDashboard } from "./dataset-analytics-dashboard";
@@ -53,6 +55,7 @@ import {
   createCollection,
   createVersion,
   decideAccessRequest,
+  deleteDatasetVersion,
   directUploadDataset,
   getDatasetVersion,
   getDatasetDownloads,
@@ -64,9 +67,11 @@ import {
   listMyAccessRequests,
   listVersionSources,
   listVersions,
+  publishDataset,
   resolveDatasetFinding,
   submitDatasetForReview,
   submitPeerReview,
+  withdrawDataset,
   getDatasetVersionSamples,
   type DatasetCollection,
   type DatasetSampleItem,
@@ -348,6 +353,38 @@ export function DatasetResearchWorkspace({
     () => trainingJobs.some((j) => j.state === "queued" || j.state === "running"),
     [trainingJobs]
   );
+
+  const handleTogglePublication = useCallback(async () => {
+    if (!token || !selectedVersion) return;
+    setSaving(true);
+    setError("");
+    const isCurrentlyPublished = selectedVersion.publication_status === "published";
+    const result = await run(() =>
+      isCurrentlyPublished
+        ? withdrawDataset(apiUrl, selectedVersion.id, token)
+        : publishDataset(apiUrl, selectedVersion.id, token)
+    );
+    if (result) {
+      setNotice(result.message);
+      await openVersion(selectedVersion.id, stage);
+      void loadPublicCatalog(publicSearch);
+    }
+    setSaving(false);
+  }, [token, selectedVersion, run, openVersion, stage, publicSearch]);
+
+  const handleDeleteSelectedVersion = useCallback(async () => {
+    if (!token || !selectedVersion) return;
+    setSaving(true);
+    setError("");
+    const result = await run(() => deleteDatasetVersion(apiUrl, selectedVersion.id, token));
+    if (result) {
+      setNotice(result.message);
+      setSelectedVersion(null);
+      await loadCollections();
+      void loadPublicCatalog(publicSearch);
+    }
+    setSaving(false);
+  }, [token, selectedVersion, run, publicSearch]);
 
   useEffect(() => {
     if (!token || !hasActiveResearcherJobs) return;
@@ -1483,6 +1520,34 @@ export function DatasetResearchWorkspace({
                           className="w-full rounded-xl border bg-background p-2.5 text-xs focus:ring-1 focus:ring-primary focus:outline-hidden"
                         />
 
+                        {/* Public vs Private Visibility Toggle in Sidebar */}
+                        <div className="grid grid-cols-2 gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setDatasetVisibility("public")}
+                            className={`flex items-center justify-center gap-1.5 rounded-lg border py-1.5 px-2 text-[11px] font-medium transition-all cursor-pointer ${
+                              datasetVisibility === "public"
+                                ? "border-primary bg-primary/15 text-primary font-semibold"
+                                : "border-border bg-background/60 text-muted-foreground hover:text-foreground"
+                            }`}
+                          >
+                            <Globe className="h-3 w-3" />
+                            <span>{language === "kh" ? "សាធារណៈ (ចែករំលែក)" : "Public (Share)"}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDatasetVisibility("private")}
+                            className={`flex items-center justify-center gap-1.5 rounded-lg border py-1.5 px-2 text-[11px] font-medium transition-all cursor-pointer ${
+                              datasetVisibility === "private"
+                                ? "border-primary bg-primary/15 text-primary font-semibold"
+                                : "border-border bg-background/60 text-muted-foreground hover:text-foreground"
+                            }`}
+                          >
+                            <Lock className="h-3 w-3" />
+                            <span>{language === "kh" ? "ឯកជន (តែខ្ញុំ)" : "Private (Only Me)"}</span>
+                          </button>
+                        </div>
+
                         {uploadMode === "zip" ? (
                           <div className="space-y-2">
                             <label
@@ -1805,74 +1870,134 @@ export function DatasetResearchWorkspace({
 
                       {/* Workflow Stage Tabs */}
                       {selectedVersion && (
-                        <div className="pt-3 border-t flex flex-wrap gap-2">
-                          <button
-                            type="button"
-                            onClick={() => setStage("upload")}
-                            className={`px-3 py-1.5 rounded-xl text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5 ${
-                              stage === "upload"
-                                ? "bg-primary/15 text-primary border border-primary/30 font-semibold"
-                                : "text-muted-foreground hover:bg-muted/60"
-                            }`}
-                          >
-                            <UploadCloud className="h-3.5 w-3.5" />
-                            <span>{copy.uploadArchive || "Upload Archive"}</span>
-                            {selectedVersion.sample_count > 0 && (
-                              <span className="rounded-full bg-primary/20 px-1.5 py-0.2 text-[10px] font-bold">
-                                {selectedVersion.sample_count}
-                              </span>
-                            )}
-                          </button>
-
-                          {selectedVersion.sample_count > 0 && (
+                        <div className="pt-3 border-t flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
                             <button
                               type="button"
-                              onClick={() => {
-                                setStage("samples");
-                                void loadSamples(selectedVersion.id, 1);
-                              }}
+                              onClick={() => setStage("upload")}
                               className={`px-3 py-1.5 rounded-xl text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5 ${
-                                stage === "samples"
+                                stage === "upload"
                                   ? "bg-primary/15 text-primary border border-primary/30 font-semibold"
                                   : "text-muted-foreground hover:bg-muted/60"
                               }`}
                             >
-                              <Database className="h-3.5 w-3.5" />
-                              <span>{copy.samplesExplorer}</span>
-                              <span className="rounded-full bg-primary/20 px-1.5 py-0.2 text-[10px] font-bold">
-                                {selectedVersion.sample_count}
-                              </span>
+                              <UploadCloud className="h-3.5 w-3.5" />
+                              <span>{copy.uploadArchive || "Upload Archive"}</span>
+                              {selectedVersion.sample_count > 0 && (
+                                <span className="rounded-full bg-primary/20 px-1.5 py-0.2 text-[10px] font-bold">
+                                  {selectedVersion.sample_count}
+                                </span>
+                              )}
                             </button>
-                          )}
 
-                          {selectedVersion.sample_count > 0 && (
+                            {selectedVersion.sample_count > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setStage("samples");
+                                  void loadSamples(selectedVersion.id, 1);
+                                }}
+                                className={`px-3 py-1.5 rounded-xl text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5 ${
+                                  stage === "samples"
+                                    ? "bg-primary/15 text-primary border border-primary/30 font-semibold"
+                                    : "text-muted-foreground hover:bg-muted/60"
+                                }`}
+                              >
+                                <Database className="h-3.5 w-3.5" />
+                                <span>{copy.samplesExplorer}</span>
+                                <span className="rounded-full bg-primary/20 px-1.5 py-0.2 text-[10px] font-bold">
+                                  {selectedVersion.sample_count}
+                                </span>
+                              </button>
+                            )}
+
+                            {selectedVersion.sample_count > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => setStage("analytics")}
+                                className={`px-3 py-1.5 rounded-xl text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5 ${
+                                  stage === "analytics"
+                                    ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 font-semibold"
+                                    : "text-muted-foreground hover:bg-muted/60"
+                                }`}
+                              >
+                                <BarChart3 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                                <span>{copy.datasetHealthAnalytics}</span>
+                              </button>
+                            )}
+
                             <button
                               type="button"
-                              onClick={() => setStage("analytics")}
+                              onClick={() => setStage("list")}
                               className={`px-3 py-1.5 rounded-xl text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5 ${
-                                stage === "analytics"
-                                  ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 font-semibold"
+                                stage === "list"
+                                  ? "bg-primary/15 text-primary border border-primary/30 font-semibold"
                                   : "text-muted-foreground hover:bg-muted/60"
                               }`}
                             >
-                              <BarChart3 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                              <span>{copy.datasetHealthAnalytics}</span>
+                              <Info className="h-3.5 w-3.5" />
+                              <span>{copy.overviewTab || "Overview"}</span>
                             </button>
-                          )}
+                          </div>
 
+                          {/* Direct One-Click Publish / Public Sharing Controls (No Admin Approval Needed) */}
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              disabled={saving}
+                              onClick={() => void handleTogglePublication()}
+                              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 border ${
+                                selectedVersion.publication_status === "published"
+                                  ? "bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/40 hover:bg-sky-500/25"
+                                  : "bg-sky-600 text-white border-sky-500 hover:bg-sky-500 shadow-xs"
+                              }`}
+                              title={
+                                selectedVersion.publication_status === "published"
+                                  ? "Currently Public to all researchers. Click to switch to Private."
+                                  : "Click to publish immediately for all researchers (no admin approval required)."
+                              }
+                            >
+                              {saving ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              ) : (
+                                <Globe className="h-3.5 w-3.5" />
+                              )}
+                              <span>
+                                {selectedVersion.publication_status === "published"
+                                  ? language === "kh"
+                                    ? "សាធារណៈសម្រាប់អ្នកស្រាវជ្រាវ (ចុចដាក់ឯកជន)"
+                                    : "Public to Researchers (Make Private)"
+                                  : language === "kh"
+                                  ? "ដាក់ជាសាធារណៈសម្រាប់អ្នកស្រាវជ្រាវ (Make Public)"
+                                  : "Publish to Researchers (Make Public)"}
+                              </span>
+                            </button>
 
-                          <button
-                            type="button"
-                            onClick={() => setStage("list")}
-                            className={`px-3 py-1.5 rounded-xl text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5 ${
-                              stage === "list"
-                                ? "bg-primary/15 text-primary border border-primary/30 font-semibold"
-                                : "text-muted-foreground hover:bg-muted/60"
-                            }`}
-                          >
-                            <Info className="h-3.5 w-3.5" />
-                            <span>{copy.overviewTab || "Overview"}</span>
-                          </button>
+                            {selectedVersion.publication_status === "published" && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setView("community");
+                                  void loadPublicCatalog("");
+                                }}
+                                className="px-2.5 py-1.5 rounded-xl text-xs font-medium border border-sky-500/30 text-sky-600 dark:text-sky-400 hover:bg-sky-500/10 transition-all cursor-pointer flex items-center gap-1"
+                              >
+                                <Globe className="h-3.5 w-3.5" />
+                                <span>{language === "kh" ? "មើលក្នុងសហគមន៍" : "Community Hub ↗"}</span>
+                              </button>
+                            )}
+
+                            <button
+                              type="button"
+                              disabled={saving}
+                              onClick={() => void handleDeleteSelectedVersion()}
+                              className="px-2.5 py-1.5 rounded-xl text-xs font-medium border border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition-all cursor-pointer flex items-center gap-1"
+                              title={language === "kh" ? "លុបសំណុំទិន្នន័យនេះ" : "Delete this dataset"}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                              <span>{language === "kh" ? "លុប" : "Delete"}</span>
+                            </button>
+                          </div>
                         </div>
                       )}
                     </CardHeader>
@@ -2433,6 +2558,13 @@ export function DatasetResearchWorkspace({
                         apiUrl={apiUrl}
                         token={token}
                         versionTitle={selectedCollection?.title ? `${selectedCollection.title} (v${selectedVersion.id.slice(0, 8)})` : `Version ${selectedVersion.id.slice(0, 8)}`}
+                        isPublished={selectedVersion.publication_status === "published"}
+                        publishing={saving}
+                        onTogglePublish={() => void handleTogglePublication()}
+                        onOpenCommunity={() => {
+                          setView("community");
+                          void loadPublicCatalog("");
+                        }}
                         onBack={() => setStage("samples")}
                       />
                       <PredictionFeedbackTriageCard apiUrl={apiUrl} token={token} />
@@ -2611,7 +2743,7 @@ export function DatasetResearchWorkspace({
                             {ds.title}
                           </h4>
                           <Badge variant="outline" className="text-[10px] font-mono shrink-0">
-                            v{ds.version_number}
+                            v{ds.version_number ?? 1}
                           </Badge>
                         </div>
                         {ds.description && (
@@ -2623,18 +2755,22 @@ export function DatasetResearchWorkspace({
                           <span className="rounded-md bg-muted px-2 py-0.5 font-medium text-foreground">
                             {ds.sample_count} {copy.samples}
                           </span>
-                          <span className="rounded-md bg-muted px-2 py-0.5 font-medium text-foreground">
-                            {ds.label_count} {copy.labelCount}
-                          </span>
-                          <span>{(ds.total_bytes / (1024 * 1024)).toFixed(2)} MB</span>
-                          {ds.license && <span>· {ds.license}</span>}
+                          {ds.label_count !== undefined && (
+                            <span className="rounded-md bg-muted px-2 py-0.5 font-medium text-foreground">
+                              {ds.label_count} {copy.labelCount}
+                            </span>
+                          )}
+                          {ds.total_bytes ? (
+                            <span>{(ds.total_bytes / (1024 * 1024)).toFixed(2)} MB</span>
+                          ) : null}
+                          {(ds.license || ds.licenses) && <span>· {ds.license || ds.licenses}</span>}
                         </div>
                       </div>
 
                       <div className="pt-2 border-t flex flex-col gap-2">
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-[10px] text-muted-foreground font-mono truncate">
-                            DOI: {ds.doi}
+                            {ds.contributor || `ID: ${ds.id.slice(0, 8)}`}
                           </span>
                           <Button
                             size="sm"

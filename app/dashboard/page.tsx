@@ -487,8 +487,8 @@ export default function DashboardPage() {
 
   // Role Capabilities Reference Modal state
   const [isRoleCapabilitiesModalOpen, setIsRoleCapabilitiesModalOpen] = useState(false);
-  // Researcher workspace focused sub-view (datasets or peer reviews)
-  const [researcherSubView, setResearcherSubView] = useState<"mine" | "reviews">("mine");
+  // Researcher workspace focused sub-view (datasets, community hub, or peer reviews)
+  const [researcherSubView, setResearcherSubView] = useState<"mine" | "community" | "reviews">("mine");
   const [researcherStage, setResearcherStage] = useState<"list" | "source" | "upload">("list");
 
   const formattedDate = new Date().toLocaleDateString(language === "kh" ? "km-KH" : "en-US", {
@@ -5014,6 +5014,21 @@ export default function DashboardPage() {
                   >
                     <Database className="w-4 h-4" />
                     <span>{language === "kh" ? "កម្រងសំណុំទិន្នន័យ" : "Dataset Collections"}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setResearcherSubView("community");
+                      setResearcherStage("list");
+                    }}
+                    className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+                      researcherSubView === "community"
+                        ? "bg-teal-600 text-white shadow-sm"
+                        : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-white/60 dark:hover:bg-slate-800/60"
+                    }`}
+                  >
+                    <Globe className="w-4 h-4" />
+                    <span>{language === "kh" ? "សំណុំទិន្នន័យសហគមន៍" : "Community Datasets"}</span>
                   </button>
                   <button
                     type="button"
