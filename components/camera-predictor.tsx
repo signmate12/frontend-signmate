@@ -1033,95 +1033,23 @@ export function CameraPredictor({
           </div>
         )}
 
-        {/* ── Live Closed-Caption (CC) Word-to-Sentence Subtitle Bar ── */}
-        {running && showSubtitles && (sentenceTokens.length > 0 || activePrediction) && (
-          <div className="absolute bottom-3 left-3 right-3 z-20 flex justify-center pointer-events-auto animate-in slide-in-from-bottom-2 fade-in duration-200">
-            <div className="w-full max-w-2xl rounded-2xl bg-slate-950/90 border border-white/15 backdrop-blur-md shadow-2xl shadow-black/90 px-4 py-3 space-y-2">
-              {/* Top Row: Word-by-Word Token Strip & Controls */}
-              <div className="flex items-center justify-between gap-2 flex-wrap">
-                <div className="flex items-center gap-1.5 flex-wrap min-w-0">
-                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-indigo-500/20 border border-indigo-500/40 text-[9px] font-bold uppercase tracking-wider text-indigo-300">
-                    <Subtitles className="w-2.5 h-2.5" />
-                    <span>{sentenceTokens.length > 1 ? (language === "kh" ? "ប្រយោគផ្ទាល់ (CC)" : "Live Sentence CC") : "CC"}</span>
-                  </span>
-
-                  {sentenceTokens.length > 0 ? (
-                    sentenceTokens.slice(-6).map((tok, i) => {
-                      const isLatest = i === Math.min(sentenceTokens.length, 6) - 1;
-                      return (
-                        <span
-                          key={`${tok.text}-${i}`}
-                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold transition-all ${
-                            isLatest
-                              ? "bg-emerald-500/25 border border-emerald-400/50 text-emerald-200 shadow-xs"
-                              : "bg-white/10 border border-white/10 text-slate-300"
-                          }`}
-                        >
-                          <span>{tok.khmer_text || tok.text}</span>
-                          {tok.khmer_text && tok.khmer_text !== tok.text && (
-                            <span className="opacity-70 text-[9px]">({tok.text})</span>
-                          )}
-                        </span>
-                      );
-                    })
-                  ) : activePrediction ? (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/25 border border-emerald-400/50 text-[10px] font-semibold text-emerald-200">
-                      <span>{activePrediction.khmer_text || activePrediction.text}</span>
-                      <span className="opacity-75 font-mono">
-                        {Math.round(activePrediction.confidence * 100)}%
-                      </span>
-                    </span>
-                  ) : null}
-                </div>
-
-                {/* Subtitle Quick Actions (Speak & Clear) */}
-                <div className="flex items-center gap-1 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (sentenceTokens.length > 0 && onSpeakSentence) {
-                        onSpeakSentence(language === "kh" ? "khmer" : "english");
-                      } else if (activePrediction) {
-                        playAudioChime();
-                        void speakTranslation({
-                          text: activePrediction.khmer_text || activePrediction.text,
-                          english: activePrediction.text,
-                          preferKhmer: language === "kh",
-                        });
-                      }
-                    }}
-                    className="h-6 px-2 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-500/40 text-emerald-300 text-[10px] font-bold flex items-center gap-1 transition-colors cursor-pointer"
-                    title={language === "kh" ? "ស្តាប់ប្រយោគ" : "Speak subtitle sentence"}
-                  >
-                    <Volume2 className="w-3 h-3" />
-                    <span>{language === "kh" ? "ស្តាប់" : "Speak"}</span>
-                  </button>
-
-                  {sentenceTokens.length > 0 && onClearSentence && (
-                    <button
-                      type="button"
-                      onClick={onClearSentence}
-                      className="h-6 w-6 rounded-lg bg-white/10 hover:bg-rose-500/25 border border-white/10 hover:border-rose-500/40 text-slate-300 hover:text-rose-300 flex items-center justify-center transition-colors cursor-pointer"
-                      title={language === "kh" ? "សម្អាតអក្សររត់" : "Clear sentence subtitle"}
-                    >
-                      <X className="w-3 h-3" />
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {/* Main Broadcast Subtitle Text (Combined Sentence) */}
-              <div className="text-center pt-0.5">
-                <p className="text-base sm:text-xl font-extrabold text-white tracking-tight drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)] leading-snug">
+        {/* ── Compact Fullscreen-Only CC Overlay ── */}
+        {isFullscreen && running && showSubtitles && (sentenceTokens.length > 0 || activePrediction) && (
+          <div className="absolute bottom-3 left-3 right-3 z-20 flex justify-center pointer-events-auto">
+            <div className="w-full max-w-xl rounded-xl bg-slate-950/85 border border-white/15 backdrop-blur-md shadow-lg px-3 py-1.5 flex items-center justify-between gap-3">
+              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-indigo-500/20 border border-indigo-500/40 text-[9px] font-bold uppercase tracking-wider text-indigo-300 shrink-0">
+                <Subtitles className="w-2.5 h-2.5" />
+                <span>CC</span>
+              </span>
+              <div className="flex items-baseline gap-2 min-w-0 truncate">
+                <span className="text-sm font-bold text-white truncate">
                   {sentenceTokens.length > 0
                     ? sentenceKhmer || sentenceEnglish
                     : activePrediction?.khmer_text || activePrediction?.text}
-                </p>
-                <p className="text-xs sm:text-sm font-semibold text-emerald-300/95 mt-0.5 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
-                  {sentenceTokens.length > 0
-                    ? sentenceEnglish
-                    : activePrediction?.text}
-                </p>
+                </span>
+                <span className="text-xs font-medium text-emerald-300 truncate">
+                  {sentenceTokens.length > 0 ? sentenceEnglish : activePrediction?.text}
+                </span>
               </div>
             </div>
           </div>
@@ -1247,6 +1175,85 @@ export function CameraPredictor({
           </>
         )}
       </div>
+
+      {/* ── Compact Live Closed-Caption (CC) Bar Under Camera ── */}
+      {running && showSubtitles && (sentenceTokens.length > 0 || activePrediction) && (
+        <div className="rounded-xl bg-slate-900/95 dark:bg-slate-950/90 border border-slate-800 px-3.5 py-2.5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2 animate-in fade-in duration-150">
+          <div className="flex items-center gap-2 flex-wrap min-w-0">
+            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-indigo-500/20 border border-indigo-500/40 text-[9px] font-bold uppercase tracking-wider text-indigo-300 shrink-0">
+              <Subtitles className="w-2.5 h-2.5" />
+              <span>CC</span>
+            </span>
+
+            <div className="flex items-baseline gap-2 min-w-0">
+              <span className="text-sm sm:text-base font-extrabold text-white tracking-tight truncate">
+                {sentenceTokens.length > 0
+                  ? sentenceKhmer || sentenceEnglish
+                  : activePrediction?.khmer_text || activePrediction?.text}
+              </span>
+              <span className="text-xs font-semibold text-emerald-400 truncate">
+                {sentenceTokens.length > 0
+                  ? sentenceEnglish
+                  : activePrediction?.text}
+              </span>
+            </div>
+
+            {sentenceTokens.length > 0 && (
+              <div className="hidden md:flex items-center gap-1 flex-wrap">
+                {sentenceTokens.slice(-4).map((tok, i) => {
+                  const isLatest = i === Math.min(sentenceTokens.length, 4) - 1;
+                  return (
+                    <span
+                      key={`${tok.text}-${i}`}
+                      className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium ${
+                        isLatest
+                          ? "bg-emerald-500/20 border border-emerald-400/40 text-emerald-200"
+                          : "bg-white/5 border border-white/10 text-slate-400"
+                      }`}
+                    >
+                      <span>{tok.khmer_text || tok.text}</span>
+                    </span>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-auto">
+            <button
+              type="button"
+              onClick={() => {
+                if (sentenceTokens.length > 0 && onSpeakSentence) {
+                  onSpeakSentence(language === "kh" ? "khmer" : "english");
+                } else if (activePrediction) {
+                  playAudioChime();
+                  void speakTranslation({
+                    text: activePrediction.khmer_text || activePrediction.text,
+                    english: activePrediction.text,
+                    preferKhmer: language === "kh",
+                  });
+                }
+              }}
+              className="h-6 px-2 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-500/40 text-emerald-300 text-[10px] font-bold flex items-center gap-1 transition-colors cursor-pointer"
+              title={language === "kh" ? "ស្តាប់ប្រយោគ" : "Speak subtitle sentence"}
+            >
+              <Volume2 className="w-3 h-3" />
+              <span>{language === "kh" ? "ស្តាប់" : "Speak"}</span>
+            </button>
+
+            {sentenceTokens.length > 0 && onClearSentence && (
+              <button
+                type="button"
+                onClick={onClearSentence}
+                className="h-6 w-6 rounded-lg bg-white/10 hover:bg-rose-500/25 border border-white/10 hover:border-rose-500/40 text-slate-300 hover:text-rose-300 flex items-center justify-center transition-colors cursor-pointer"
+                title={language === "kh" ? "សម្អាតអក្សររត់" : "Clear sentence subtitle"}
+              >
+                <X className="w-3 h-3" />
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       <PresenterShortcutsModal
         open={showShortcutsModal}
