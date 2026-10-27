@@ -699,7 +699,9 @@ export function CameraPredictor({
               }
               activePredictionTimeoutRef.current = setTimeout(() => {
                 setActivePrediction(null);
-              }, 4000);
+                smootherRef.current.reset();
+                onStatusRef.current("Ready");
+              }, 5000);
 
               onStatusRef.current(
                 language === "kh"

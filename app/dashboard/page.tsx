@@ -311,6 +311,7 @@ export default function DashboardPage() {
   const [isDetectionStudioFullscreen, setIsDetectionStudioFullscreen] = useState(false);
   const detectionStudioRef = useRef<HTMLDivElement>(null);
   const eventGateRef = useRef(new PredictionEventGate());
+  const labIdleResetTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const liveSentenceVotesRef = useRef<{
     recent: Prediction[];
     lastPredictionAt: number;
@@ -1018,10 +1019,37 @@ export default function DashboardPage() {
   };
 
   // Detection Lab handlers
+  const clearLabIdleResetTimer = () => {
+    if (labIdleResetTimeoutRef.current) {
+      clearTimeout(labIdleResetTimeoutRef.current);
+      labIdleResetTimeoutRef.current = null;
+    }
+  };
+
+  const scheduleLabIdleReset = (delayMs = 5000) => {
+    clearLabIdleResetTimer();
+    labIdleResetTimeoutRef.current = setTimeout(() => {
+      setLabPrediction(null);
+      setLabSentence([]);
+      setLabStatus("Ready");
+      eventGateRef.current.reset();
+      liveSentenceVotesRef.current = { recent: [], lastPredictionAt: 0, lastEmittedText: null };
+    }, delayMs);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (labIdleResetTimeoutRef.current) {
+        clearTimeout(labIdleResetTimeoutRef.current);
+      }
+    };
+  }, []);
+
   const handleCameraHandPresence = (hasHand: boolean) => {
     cameraHasHandRef.current = hasHand;
     setCameraHasHand(hasHand);
     eventGateRef.current.observeHandPresence(hasHand, Date.now());
+    scheduleLabIdleReset(5000);
     if (!hasHand) {
       setLabPrediction(null);
       eventGateRef.current.reset();
@@ -1049,17 +1077,19 @@ export default function DashboardPage() {
 
     if (isRecognizedSign) {
       setLabPrediction(pred);
+      scheduleLabIdleReset(5000);
     }
     const now = Date.now();
     const sentenceVotes = liveSentenceVotesRef.current;
     let newlyConfirmedWord: Prediction | undefined;
 
     if (!isRecognizedSign) {
-      if (sentenceVotes.lastPredictionAt && now - sentenceVotes.lastPredictionAt > 3500) {
+      if (sentenceVotes.lastPredictionAt && now - sentenceVotes.lastPredictionAt > 5000) {
         sentenceVotes.recent = [];
+        sentenceVotes.lastEmittedText = null;
       }
     } else {
-      if (sentenceVotes.lastPredictionAt && now - sentenceVotes.lastPredictionAt > 3500) {
+      if (sentenceVotes.lastPredictionAt && now - sentenceVotes.lastPredictionAt > 5000) {
         sentenceVotes.recent = [];
         sentenceVotes.lastEmittedText = null;
       }
@@ -1168,7 +1198,10 @@ export default function DashboardPage() {
   };
 
   const clearLabSentence = () => {
+    clearLabIdleResetTimer();
+    setLabPrediction(null);
     setLabSentence([]);
+    setLabStatus("Ready");
     eventGateRef.current.reset();
     liveSentenceVotesRef.current = { recent: [], lastPredictionAt: 0, lastEmittedText: null };
   };
