@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { buildPredictionSequence, computeHandBoundingBox, drawHandLandmarks, HAND_CONNECTIONS } from "./camera";
+import {
+  buildPredictionSequence,
+  computeHandBoundingBox,
+  drawHandLandmarks,
+  HAND_CONNECTIONS,
+  LandmarkSequenceBuffer,
+} from "./camera";
 
 describe("buildPredictionSequence", () => {
   it("pads one detected hand and repeats it for the backend model window", () => {
@@ -11,6 +17,27 @@ describe("buildPredictionSequence", () => {
     expect(sequence[0]).toHaveLength(42);
     expect(sequence[0][0]).toEqual([0, 0.5, -0.1]);
     expect(sequence[0][21]).toEqual([0, 0, 0]);
+  });
+});
+
+describe("LandmarkSequenceBuffer", () => {
+  it("accumulates temporal frames and resamples/caps to 30 frames", () => {
+    const buffer = new LandmarkSequenceBuffer(30);
+    const makeHand = (xVal: number) =>
+      Array.from({ length: 21 }, () => ({ x: xVal, y: 0.5, z: 0 }));
+
+    const seq1 = buffer.push([{ handedness: "Right", landmarks: makeHand(0.1) }]);
+    expect(seq1).toHaveLength(30);
+    expect(seq1[0][21]).toEqual([0.1, 0.5, 0]);
+    expect(seq1[29][21]).toEqual([0.1, 0.5, 0]);
+
+    const seq2 = buffer.push([{ handedness: "Right", landmarks: makeHand(0.9) }]);
+    expect(buffer.length).toBe(2);
+    expect(seq2[0][21]).toEqual([0.1, 0.5, 0]);
+    expect(seq2[29][21]).toEqual([0.9, 0.5, 0]);
+
+    buffer.reset();
+    expect(buffer.length).toBe(0);
   });
 });
 

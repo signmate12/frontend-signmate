@@ -161,10 +161,69 @@ function flattenHand(hand: DetectedHand | undefined): number[] {
   return hand.landmarks.flatMap(({ x, y, z }) => [x, y, z]);
 }
 
-export function buildPredictionSequence(hands: DetectedHand[]): number[][][] {
+export function extractFrameLandmarks(hands: DetectedHand[]): number[][] {
   const left = hands.find((hand) => hand.handedness.toLowerCase() === "left");
   const right = hands.find((hand) => hand.handedness.toLowerCase() === "right");
   const values = [...flattenHand(left), ...flattenHand(right)];
-  const frame = Array.from({ length: values.length / 3 }, (_, index) => values.slice(index * 3, index * 3 + 3));
+  return Array.from({ length: values.length / 3 }, (_, index) =>
+    values.slice(index * 3, index * 3 + 3)
+  );
+}
+
+export function buildPredictionSequence(hands: DetectedHand[]): number[][][] {
+  const frame = extractFrameLandmarks(hands);
   return Array.from({ length: FRAME_WINDOW }, () => frame.map((point) => [...point]));
+}
+
+/**
+ * Rolling 30-frame temporal landmark buffer for real-time dynamic sign gestures.
+ * Maintains up to `windowSize` frames and resamples/pads to `windowSize` frames
+ * so the backend classifier receives genuine temporal motion trajectories.
+ */
+export class LandmarkSequenceBuffer {
+  private readonly windowSize: number;
+  private frames: number[][][] = [];
+
+  constructor(windowSize: number = FRAME_WINDOW) {
+    this.windowSize = Math.max(1, windowSize);
+  }
+
+  push(hands: DetectedHand[]): number[][][] {
+    const frame = extractFrameLandmarks(hands);
+    this.frames.push(frame);
+    if (this.frames.length > this.windowSize) {
+      this.frames.shift();
+    }
+    return this.toSequence();
+  }
+
+  toSequence(): number[][][] {
+    const count = this.frames.length;
+    if (count === 0) {
+      return buildPredictionSequence([]);
+    }
+    if (count === 1) {
+      const only = this.frames[0];
+      return Array.from({ length: this.windowSize }, () => only.map((pt) => [...pt]));
+    }
+    if (count === this.windowSize) {
+      return this.frames.map((frame) => frame.map((pt) => [...pt]));
+    }
+    // Resample uniformly across captured frames up to windowSize
+    return Array.from({ length: this.windowSize }, (_, i) => {
+      const srcIdx = Math.min(
+        count - 1,
+        Math.round((i / (this.windowSize - 1)) * (count - 1))
+      );
+      return this.frames[srcIdx].map((pt) => [...pt]);
+    });
+  }
+
+  get length(): number {
+    return this.frames.length;
+  }
+
+  reset(): void {
+    this.frames = [];
+  }
 }

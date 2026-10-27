@@ -35,6 +35,7 @@ import {
   buildPredictionSequence,
   computeHandBoundingBox,
   drawHandLandmarks,
+  LandmarkSequenceBuffer,
   type DetectedHand,
   type HandBoundingBox,
 } from "@/lib/camera";
@@ -113,6 +114,7 @@ export function CameraPredictor({
   const lastTimestampRef = useRef<number>(0);
   const lastHandSeenMsRef = useRef<number>(0);
   const handPresenceEmittedRef = useRef<boolean>(false);
+  const sequenceBufferRef = useRef<LandmarkSequenceBuffer>(new LandmarkSequenceBuffer(30));
   const smootherRef = useRef<TemporalPredictionSmoother>(
     new TemporalPredictionSmoother({
       windowSize: 1,
@@ -333,6 +335,7 @@ export function CameraPredictor({
     landmarkerRef.current = null;
     eventGate.reset();
     smootherRef.current.reset();
+    sequenceBufferRef.current.reset();
     rulesRef.current = null;
     lastVideoTimeRef.current = -1;
     lastTimestampRef.current = 0;
@@ -592,6 +595,7 @@ export function CameraPredictor({
 
         if (hands.length > 0) {
           lastHandSeenMsRef.current = nowMs;
+          sequenceBufferRef.current.push(hands);
           if (!handPresenceEmittedRef.current) {
             handPresenceEmittedRef.current = true;
             onHandPresenceRef.current?.(true);
@@ -611,6 +615,7 @@ export function CameraPredictor({
           }
           if (handPresenceEmittedRef.current && nowMs - lastHandSeenMsRef.current > 350) {
             handPresenceEmittedRef.current = false;
+            sequenceBufferRef.current.reset();
             onHandPresenceRef.current?.(false);
           }
         }
@@ -643,7 +648,11 @@ export function CameraPredictor({
           requestingRef.current = true;
           lastRequestRef.current = now;
           const reqStart = performance.now();
-          predictLandmarks(apiUrl, buildPredictionSequence(hands), fetch, accessToken)
+          const sequence =
+            sequenceBufferRef.current.length > 0
+              ? sequenceBufferRef.current.toSequence()
+              : buildPredictionSequence(hands);
+          predictLandmarks(apiUrl, sequence, fetch, accessToken)
             .then((res) => {
               const latency = Math.round(performance.now() - reqStart);
               setInferenceLatencyMs(latency);
@@ -902,16 +911,123 @@ export function CameraPredictor({
                     <span className="text-emerald-400 font-semibold">{inferenceLatencyMs}ms</span>
                   </>
                 )}
+                {stabilityRatio !== null && (
+                  <>
+                    <span className="text-slate-600">·</span>
+                    <span className="text-cyan-300">{Math.round(stabilityRatio * 100)}%</span>
+                  </>
+                )}
               </div>
             </div>
 
-            {/* Hand count pill indicator */}
-            {handsCount > 0 && (
-              <div className="flex items-center gap-1.5 rounded-full bg-emerald-950/80 border border-emerald-500/40 px-2.5 py-1 text-xs font-semibold text-emerald-400 backdrop-blur-md shadow-lg">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-ping" />
-                <span>{language === "kh" ? `ដៃ (${handsCount})` : `Hand (${handsCount})`}</span>
+            {/* Interactive HUD Quick Toggles & Hand Count */}
+            <div className="flex items-center gap-1.5">
+              <div className="hidden md:flex items-center gap-1 rounded-full bg-slate-950/75 border border-white/10 p-1 backdrop-blur-md">
+                <button
+                  type="button"
+                  onClick={() => setShowSkeleton((prev) => !prev)}
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-semibold flex items-center gap-1 transition-colors cursor-pointer ${
+                    showSkeleton
+                      ? "bg-emerald-500/25 text-emerald-300 border border-emerald-500/40"
+                      : "text-slate-400 hover:text-slate-200"
+                  }`}
+                  title={language === "kh" ? "បង្ហាញ/លាក់ឆ្អឹងដៃ (K)" : "Toggle 21-Joint Skeleton (K)"}
+                >
+                  {showSkeleton ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
+                  <span>{language === "kh" ? "ឆ្អឹងដៃ" : "Joints"}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowBoundingBoxes((prev) => !prev)}
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-semibold flex items-center gap-1 transition-colors cursor-pointer ${
+                    showBoundingBoxes
+                      ? "bg-emerald-500/25 text-emerald-300 border border-emerald-500/40"
+                      : "text-slate-400 hover:text-slate-200"
+                  }`}
+                  title={language === "kh" ? "បង្ហាញ/លាក់ប្រអប់តាមដាន (B)" : "Toggle Tracking Box (B)"}
+                >
+                  <Crosshair className="w-3 h-3" />
+                  <span>{language === "kh" ? "ប្រអប់" : "Box"}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowSubtitles((prev) => !prev)}
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-semibold flex items-center gap-1 transition-colors cursor-pointer ${
+                    showSubtitles
+                      ? "bg-indigo-500/25 text-indigo-300 border border-indigo-500/40"
+                      : "text-slate-400 hover:text-slate-200"
+                  }`}
+                  title={language === "kh" ? "បង្ហាញ/លាក់អក្សររត់ (CC)" : "Toggle Live Subtitles (CC)"}
+                >
+                  <Subtitles className="w-3 h-3" />
+                  <span>CC</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAutoSpeakOnPause((prev) => !prev)}
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-semibold flex items-center gap-1 transition-colors cursor-pointer ${
+                    autoSpeakOnPause
+                      ? "bg-amber-500/25 text-amber-300 border border-amber-500/40"
+                      : "text-slate-400 hover:text-slate-200"
+                  }`}
+                  title={language === "kh" ? "អានស្វ័យប្រវត្តិពេលដាក់ដៃចុះ (M)" : "Toggle Auto-Speak on Pause (M)"}
+                >
+                  <Zap className="w-3 h-3" />
+                  <span>{language === "kh" ? "អានស្វ័យប្រវត្តិ" : "Auto-TTS"}</span>
+                </button>
               </div>
-            )}
+
+              {handsCount > 0 && (
+                <div className="flex items-center gap-1.5 rounded-full bg-emerald-950/80 border border-emerald-500/40 px-2.5 py-1 text-xs font-semibold text-emerald-400 backdrop-blur-md shadow-lg">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-ping" />
+                  <span>{language === "kh" ? `ដៃ (${handsCount})` : `Hand (${handsCount})`}</span>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* ── Sign Practice Target Hold Progress & Mastery Celebration ── */}
+        {running && targetPracticeSign && (
+          <div className="absolute top-14 left-3 right-3 z-20 flex justify-center pointer-events-auto">
+            <div className="w-full max-w-md rounded-xl bg-slate-950/85 border border-emerald-500/35 backdrop-blur-md px-3.5 py-2 shadow-lg">
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <div className="flex items-center gap-2 min-w-0">
+                  {isMasteredCelebration || hasMatchedTarget ? (
+                    <Trophy className="w-4 h-4 text-amber-400 shrink-0 animate-bounce" />
+                  ) : (
+                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                  )}
+                  <span className="font-bold text-white truncate">
+                    {language === "kh" ? `គោលដៅអនុវត្ត: ${targetPracticeSign}` : `Target Sign: ${targetPracticeSign}`}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  {practiceStreak > 0 && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-500/40 text-[10px] font-bold text-amber-300">
+                      <Flame className="w-3 h-3 text-amber-400" />
+                      <span>{practiceStreak}</span>
+                    </span>
+                  )}
+                  {onNextPracticeSign && (
+                    <button
+                      type="button"
+                      onClick={onNextPracticeSign}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/10 hover:bg-white/20 text-[10px] font-semibold text-slate-200 transition-colors cursor-pointer"
+                    >
+                      <span>{language === "kh" ? "បន្ទាប់" : "Next"}</span>
+                      <SkipForward className="w-3 h-3" />
+                    </button>
+                  )}
+                </div>
+              </div>
+              <div className="mt-1.5 h-1.5 w-full rounded-full bg-slate-800 overflow-hidden">
+                <div
+                  className="h-full bg-gradient-to-r from-emerald-500 to-cyan-400 transition-all duration-150"
+                  style={{ width: `${isMasteredCelebration ? 100 : practiceHoldProgress}%` }}
+                />
+              </div>
+            </div>
           </div>
         )}
 
