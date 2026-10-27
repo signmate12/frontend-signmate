@@ -291,6 +291,22 @@ export function getDatasetDownloads(baseUrl: string, versionId: string, token: s
   );
 }
 
+export type PublicDatasetPreview = {
+  id: string;
+  title: string;
+  description?: string | null;
+  published_at?: string | null;
+  classes: Array<{ label: string; count: number }>;
+  splits: Record<string, number>;
+  samples: Array<{ id: string; filename: string; content_type?: string | null; byte_size?: number | null; label: string; split: string; preview_url?: string | null }>;
+};
+
+export function getPublicDatasetPreview(baseUrl: string, versionId: string, token: string, fetcher: DatasetFetch = fetch) {
+  return datasetRequest<PublicDatasetPreview>(
+    baseUrl, `/public/${encodeURIComponent(versionId)}/preview`, { token }, fetcher,
+  );
+}
+
 export function getAdminDatasetReviews(baseUrl: string, token: string, fetcher: DatasetFetch = fetch) {
   return datasetRequest<{ items: Array<{ id: string; title: string; sample_count: number; owner_user_id: string }> }>(
     baseUrl, "/admin/reviews", { token }, fetcher,

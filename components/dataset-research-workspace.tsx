@@ -59,6 +59,8 @@ import {
   directUploadDataset,
   getDatasetVersion,
   getDatasetDownloads,
+  getPublicDatasetPreview,
+  type PublicDatasetPreview,
   getPublicDatasets,
   getPeerReviewMaterials,
   getPeerReviewQueue,
@@ -610,6 +612,13 @@ export function DatasetResearchWorkspace({
     if (!token) return;
     const response = await run(() => getDatasetDownloads(apiUrl, versionId, token));
     if (response) setDownloads((current) => ({ ...current, [versionId]: response.items }));
+  };
+
+  const [datasetDetail, setDatasetDetail] = useState<PublicDatasetPreview | null>(null);
+  const openDatasetDetail = async (versionId: string) => {
+    if (!token) return;
+    const response = await run(() => getPublicDatasetPreview(apiUrl, versionId, token));
+    if (response) setDatasetDetail(response);
   };
 
   const loadReview = async (versionId: string, claim: boolean) => {
@@ -2729,6 +2738,43 @@ export function DatasetResearchWorkspace({
                   : "No shared community datasets found yet. Upload a dataset with Public visibility to share it with other researchers."}
               </div>
             ) : (
+              <div className="space-y-4">
+              {datasetDetail && (
+                <div className="rounded-xl border border-primary/30 bg-primary/5 p-4 space-y-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <h3 className="text-base font-semibold">{datasetDetail.title}</h3>
+                      {datasetDetail.description && (
+                        <p className="mt-1 text-sm text-muted-foreground">{datasetDetail.description}</p>
+                      )}
+                    </div>
+                    <Button size="sm" variant="outline" onClick={() => setDatasetDetail(null)} className="h-7 text-xs shrink-0">
+                      {language === "kh" ? "បិទ" : "Close"}
+                    </Button>
+                  </div>
+                  <div className="flex flex-wrap gap-2 text-xs">
+                    {Object.entries(datasetDetail.splits).map(([name, count]) => (
+                      <span key={name} className="rounded-md bg-muted px-2 py-0.5 font-medium">{name}: {count}</span>
+                    ))}
+                    <span className="rounded-md bg-muted px-2 py-0.5 font-medium">{datasetDetail.classes.length} {copy.labelCount}</span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {datasetDetail.classes.map((cls) => (
+                      <Badge key={cls.label} variant="outline" className="text-[11px]">{cls.label} · {cls.count}</Badge>
+                    ))}
+                  </div>
+                  {datasetDetail.samples.length > 0 && (
+                    <div className="grid gap-1 text-xs">
+                      {datasetDetail.samples.map((sample) => (
+                        <div key={sample.id} className="flex items-center justify-between gap-2 rounded-md border bg-background/60 px-2 py-1">
+                          <span className="truncate font-mono">{sample.filename}</span>
+                          <span className="shrink-0 text-muted-foreground">{sample.label} · {sample.split}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
               <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                 {publicDatasets.map((ds) => {
                   const dlItems = downloads[ds.id];
@@ -2737,7 +2783,13 @@ export function DatasetResearchWorkspace({
                       key={ds.id}
                       className="flex flex-col justify-between rounded-xl border bg-background/60 p-4 space-y-3 hover:border-primary/40 transition-colors"
                     >
-                      <div className="space-y-2">
+                      <div
+                        className="space-y-2 cursor-pointer"
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => void openDatasetDetail(ds.id)}
+                        onKeyDown={(event) => { if (event.key === "Enter") void openDatasetDetail(ds.id); }}
+                      >
                         <div className="flex items-start justify-between gap-2">
                           <h4 className="font-semibold text-sm text-foreground line-clamp-1">
                             {ds.title}
@@ -2806,6 +2858,7 @@ export function DatasetResearchWorkspace({
                     </div>
                   );
                 })}
+              </div>
               </div>
             )}
           </CardContent>
