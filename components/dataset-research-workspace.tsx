@@ -144,7 +144,7 @@ export function DatasetResearchWorkspace({
   const [versionSources, setVersionSources] = useState<Array<{ id: string; title: string; license: string; allowed_use: string }>>([]);
   const [accessRequests, setAccessRequests] = useState<Array<{ id: string; dataset_version_id: string; status: string; request_reason: string; requested_at: string }>>([]);
   const [myRequests, setMyRequests] = useState<Array<{ id: string; dataset_version_id: string; dataset_title: string; status: string; request_reason: string; decision_reason: string | null }>>([]);
-  const [downloads, setDownloads] = useState<Record<string, Array<{ filename: string; download_url: string; expires_in_seconds: number }>>>({});
+  const [downloads, setDownloads] = useState<Record<string, Array<{ filename: string; size_bytes: number; download_url: string; expires_in_seconds: number }>>>({});
   const [assignments, setAssignments] = useState<ReviewAssignment[]>([]);
   const [materials, setMaterials] = useState<ReviewMaterials | null>(null);
   const [activeReviewId, setActiveReviewId] = useState("");
@@ -2786,9 +2786,9 @@ export function DatasetResearchWorkspace({
                         </div>
                         {dlItems && dlItems.length > 0 && (
                           <div className="space-y-1 rounded-lg bg-primary/5 border border-primary/20 p-2">
-                            {dlItems.map((item) => (
+                            {dlItems.map((item, itemIndex) => (
                               <a
-                                key={item.id}
+                                key={`${item.filename}-${itemIndex}`}
                                 href={item.download_url}
                                 target="_blank"
                                 rel="noreferrer"
