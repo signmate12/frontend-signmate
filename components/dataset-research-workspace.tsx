@@ -21,7 +21,6 @@ import {
   Loader2,
   Link2,
   Download,
-  FolderDown,
   Plus,
   RefreshCw,
   Search,
