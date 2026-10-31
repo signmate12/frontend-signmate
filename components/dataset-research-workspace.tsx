@@ -1,6 +1,7 @@
 "use client";
 
 import { ChangeEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import {
   AlertTriangle,
   Check,
@@ -33,6 +34,8 @@ import {
   Mail,
   Trash2,
   Lock,
+  Eye,
+  ExternalLink,
 } from "lucide-react";
 import { LiveModelTestingModal } from "./live-model-testing-modal";
 import { DatasetAnalyticsDashboard } from "./dataset-analytics-dashboard";
@@ -1983,17 +1986,31 @@ export function DatasetResearchWorkspace({
                             </button>
 
                             {selectedVersion.publication_status === "published" && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setView("community");
-                                  void loadPublicCatalog("");
-                                }}
-                                className="px-2.5 py-1.5 rounded-xl text-xs font-medium border border-sky-500/30 text-sky-600 dark:text-sky-400 hover:bg-sky-500/10 transition-all cursor-pointer flex items-center gap-1"
-                              >
-                                <Globe className="h-3.5 w-3.5" />
-                                <span>{language === "kh" ? "មើលក្នុងសហគមន៍" : "Community Hub ↗"}</span>
-                              </button>
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setView("community");
+                                    void loadPublicCatalog("");
+                                  }}
+                                  className="px-2.5 py-1.5 rounded-xl text-xs font-medium border border-sky-500/30 text-sky-600 dark:text-sky-400 hover:bg-sky-500/10 transition-all cursor-pointer flex items-center gap-1"
+                                >
+                                  <Globe className="h-3.5 w-3.5" />
+                                  <span>{language === "kh" ? "មើលក្នុងសហគមន៍" : "Community Hub ↗"}</span>
+                                </button>
+
+                                <Button
+                                  asChild
+                                  variant="outline"
+                                  size="sm"
+                                  className="h-8 px-2.5 rounded-xl text-xs font-semibold border-emerald-500/40 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 transition-all cursor-pointer gap-1.5"
+                                >
+                                  <Link href={`/datasets/${selectedVersion.id}`}>
+                                    <ExternalLink className="h-3.5 w-3.5" />
+                                    <span>{language === "kh" ? "ទំព័រលម្អិត & គំរូ" : "Visual Route Detail ↗"}</span>
+                                  </Link>
+                                </Button>
+                              </>
                             )}
 
                             <button
@@ -2739,59 +2756,20 @@ export function DatasetResearchWorkspace({
               </div>
             ) : (
               <div className="space-y-4">
-              {datasetDetail && (
-                <div className="rounded-xl border border-primary/30 bg-primary/5 p-4 space-y-3">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <h3 className="text-base font-semibold">{datasetDetail.title}</h3>
-                      {datasetDetail.description && (
-                        <p className="mt-1 text-sm text-muted-foreground">{datasetDetail.description}</p>
-                      )}
-                    </div>
-                    <Button size="sm" variant="outline" onClick={() => setDatasetDetail(null)} className="h-7 text-xs shrink-0">
-                      {language === "kh" ? "បិទ" : "Close"}
-                    </Button>
-                  </div>
-                  <div className="flex flex-wrap gap-2 text-xs">
-                    {Object.entries(datasetDetail.splits).map(([name, count]) => (
-                      <span key={name} className="rounded-md bg-muted px-2 py-0.5 font-medium">{name}: {count}</span>
-                    ))}
-                    <span className="rounded-md bg-muted px-2 py-0.5 font-medium">{datasetDetail.classes.length} {copy.labelCount}</span>
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {datasetDetail.classes.map((cls) => (
-                      <Badge key={cls.label} variant="outline" className="text-[11px]">{cls.label} · {cls.count}</Badge>
-                    ))}
-                  </div>
-                  {datasetDetail.samples.length > 0 && (
-                    <div className="grid gap-1 text-xs">
-                      {datasetDetail.samples.map((sample) => (
-                        <div key={sample.id} className="flex items-center justify-between gap-2 rounded-md border bg-background/60 px-2 py-1">
-                          <span className="truncate font-mono">{sample.filename}</span>
-                          <span className="shrink-0 text-muted-foreground">{sample.label} · {sample.split}</span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
               <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                 {publicDatasets.map((ds) => {
                   const dlItems = downloads[ds.id];
                   return (
                     <div
                       key={ds.id}
-                      className="flex flex-col justify-between rounded-xl border bg-background/60 p-4 space-y-3 hover:border-primary/40 transition-colors"
+                      className="flex flex-col justify-between rounded-2xl border bg-card p-4 space-y-3 hover:border-primary/50 hover:shadow-md transition-all group"
                     >
-                      <div
-                        className="space-y-2 cursor-pointer"
-                        role="button"
-                        tabIndex={0}
-                        onClick={() => void openDatasetDetail(ds.id)}
-                        onKeyDown={(event) => { if (event.key === "Enter") void openDatasetDetail(ds.id); }}
+                      <Link
+                        href={`/datasets/${ds.id}`}
+                        className="space-y-2 block"
                       >
                         <div className="flex items-start justify-between gap-2">
-                          <h4 className="font-semibold text-sm text-foreground line-clamp-1">
+                          <h4 className="font-bold text-sm text-foreground group-hover:text-primary transition-colors line-clamp-1">
                             {ds.title}
                           </h4>
                           <Badge variant="outline" className="text-[10px] font-mono shrink-0">
@@ -2803,7 +2781,7 @@ export function DatasetResearchWorkspace({
                             {ds.description}
                           </p>
                         )}
-                        <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground pt-1">
+                        <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground pt-1">
                           <span className="rounded-md bg-muted px-2 py-0.5 font-medium text-foreground">
                             {ds.sample_count} {copy.samples}
                           </span>
@@ -2813,37 +2791,53 @@ export function DatasetResearchWorkspace({
                             </span>
                           )}
                           {ds.total_bytes ? (
-                            <span>{(ds.total_bytes / (1024 * 1024)).toFixed(2)} MB</span>
+                            <span className="font-mono">{(ds.total_bytes / (1024 * 1024)).toFixed(2)} MB</span>
                           ) : null}
                           {(ds.license || ds.licenses) && <span>· {ds.license || ds.licenses}</span>}
                         </div>
-                      </div>
+                      </Link>
 
                       <div className="pt-2 border-t flex flex-col gap-2">
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-[10px] text-muted-foreground font-mono truncate">
                             {ds.contributor || `ID: ${ds.id.slice(0, 8)}`}
                           </span>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => void loadDownloads(ds.id)}
-                            className="h-7 text-xs gap-1.5 cursor-pointer shrink-0"
-                          >
-                            <Download className="h-3.5 w-3.5 text-primary" />
-                            <span>
-                              {language === "kh" ? "ទាញយក" : "Get Download"}
-                            </span>
-                          </Button>
+
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <Button
+                              asChild
+                              size="sm"
+                              variant="default"
+                              className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-500 text-white font-semibold cursor-pointer gap-1 shadow-xs"
+                            >
+                              <Link href={`/datasets/${ds.id}`}>
+                                <Eye className="h-3 w-3" />
+                                <span>{language === "kh" ? "មើលលម្អិត & គំរូ" : "View Samples"}</span>
+                                <span>→</span>
+                              </Link>
+                            </Button>
+
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => void loadDownloads(ds.id)}
+                              className="h-7 text-xs gap-1.5 cursor-pointer shrink-0"
+                            >
+                              <Download className="h-3.5 w-3.5 text-primary" />
+                              <span>
+                                {language === "kh" ? "ទាញយក" : "Get Download"}
+                              </span>
+                            </Button>
+                          </div>
                         </div>
+
                         {dlItems && dlItems.length > 0 && (
                           <div className="space-y-1 rounded-lg bg-primary/5 border border-primary/20 p-2">
                             {dlItems.map((item, itemIndex) => (
                               <a
                                 key={`${item.filename}-${itemIndex}`}
                                 href={item.download_url}
-                                target="_blank"
-                                rel="noreferrer"
+                                download={item.filename}
                                 className="flex items-center justify-between text-xs font-medium text-primary hover:underline"
                               >
                                 <span className="truncate">{item.filename}</span>

@@ -293,17 +293,65 @@ export function getDatasetDownloads(baseUrl: string, versionId: string, token: s
 
 export type PublicDatasetPreview = {
   id: string;
+  collection_id?: string;
   title: string;
   description?: string | null;
   published_at?: string | null;
+  created_at?: string | null;
+  is_published?: boolean;
+  contributor?: string;
+  license?: string;
+  allowed_uses?: string;
+  doi?: string;
+  version_number?: number;
+  total_samples?: number;
+  filtered_total?: number;
+  total_bytes?: number;
+  page?: number;
+  limit?: number;
   classes: Array<{ label: string; count: number }>;
   splits: Record<string, number>;
-  samples: Array<{ id: string; filename: string; content_type?: string | null; byte_size?: number | null; label: string; split: string; preview_url?: string | null }>;
+  archives?: Array<{ filename: string; size_bytes: number; download_url: string; expires_in_seconds: number }>;
+  samples: Array<{
+    id: string;
+    filename: string;
+    raw_filename?: string;
+    content_type?: string | null;
+    byte_size?: number | null;
+    sha256?: string | null;
+    label: string;
+    signer_id?: string;
+    split: string;
+    preview_url?: string | null;
+    download_url?: string | null;
+    created_at?: string;
+  }>;
 };
 
-export function getPublicDatasetPreview(baseUrl: string, versionId: string, token: string, fetcher: DatasetFetch = fetch) {
+export function getPublicDatasetPreview(
+  baseUrl: string,
+  versionId: string,
+  token: string,
+  optionsOrFetcher:
+    | { page?: number; limit?: number; split?: string; label?: string; search?: string; fetcher?: DatasetFetch }
+    | DatasetFetch = fetch,
+  fetcherArg: DatasetFetch = fetch,
+) {
+  const isFn = typeof optionsOrFetcher === "function";
+  const opts = isFn ? {} : optionsOrFetcher;
+  const fetcher = isFn ? optionsOrFetcher : (opts.fetcher ?? fetcherArg);
+  const query = new URLSearchParams();
+  if (opts.page) query.set("page", String(opts.page));
+  if (opts.limit) query.set("limit", String(opts.limit));
+  if (opts.split && opts.split !== "all") query.set("split", opts.split);
+  if (opts.label && opts.label !== "all") query.set("label", opts.label);
+  if (opts.search?.trim()) query.set("search", opts.search.trim());
+  const qs = query.toString() ? `?${query.toString()}` : "";
   return datasetRequest<PublicDatasetPreview>(
-    baseUrl, `/public/${encodeURIComponent(versionId)}/preview`, { token }, fetcher,
+    baseUrl,
+    `/public/${encodeURIComponent(versionId)}/preview${qs}`,
+    { token },
+    fetcher,
   );
 }
 
@@ -364,6 +412,8 @@ export function getLabelSetLabels(baseUrl: string, labelSetId: string, token: st
 
 export interface DatasetSampleItem {
   id: string;
+  filename?: string;
+  raw_filename?: string;
   label_key: string;
   signer_id: string;
   split: "train" | "validation" | "test" | string;
@@ -371,6 +421,7 @@ export interface DatasetSampleItem {
   byte_size: number;
   sha256: string;
   preview_url: string | null;
+  download_url?: string | null;
   created_at: string;
 }
 

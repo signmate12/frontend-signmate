@@ -127,7 +127,9 @@ export function DatasetCatalog() {
               <CardContent className="flex h-full flex-col p-5">
                 <div className="flex-1">
                   <div className="flex items-start justify-between gap-3">
-                    <h2 className="text-lg font-semibold">{dataset.title}</h2>
+                    <Link href={`/datasets/${dataset.id}`} className="hover:text-primary transition-colors">
+                      <h2 className="text-lg font-semibold">{dataset.title}</h2>
+                    </Link>
                     <span className="shrink-0 rounded-full bg-muted px-2.5 py-1 text-xs text-muted-foreground">{dataset.sample_count.toLocaleString()} {copy.samples}</span>
                   </div>
                   {dataset.description && <p className="mt-2 line-clamp-3 text-sm text-muted-foreground">{dataset.description}</p>}
@@ -137,13 +139,19 @@ export function DatasetCatalog() {
                     <div className="sm:col-span-2"><dt className="text-xs text-muted-foreground">{copy.permittedUse}</dt><dd className="mt-0.5">{dataset.allowed_uses || "—"}</dd></div>
                   </dl>
                 </div>
-                <div className="mt-5 border-t pt-4">
+                <div className="mt-5 border-t pt-4 space-y-2">
+                  <Button asChild variant="outline" className="w-full rounded-xl text-xs font-semibold border-primary/30 text-primary hover:bg-primary/10">
+                    <Link href={`/datasets/${dataset.id}`}>
+                      <span>{language === "kh" ? "មើលគំរូ និងទាញយក" : "Explore Samples & Download"}</span>
+                      <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+                    </Link>
+                  </Button>
                   {!token ? (
                     <Button asChild className="w-full rounded-xl"><Link href={loginHref(dataset.id)}>{copy.signInToRequest}<ArrowRight className="ml-2 h-4 w-4" /></Link></Button>
                   ) : !isResearcher ? (
-                    <p className="text-sm text-muted-foreground">{copy.researcherOnly}</p>
+                    <p className="text-sm text-muted-foreground text-center">{copy.researcherOnly}</p>
                   ) : (
-                    <Button variant="outline" className="w-full rounded-xl" onClick={() => { setSelected(dataset.id); setNotice(""); }}>{copy.requestAccess}</Button>
+                    <Button variant="ghost" className="w-full rounded-xl text-xs" onClick={() => { setSelected(dataset.id); setNotice(""); }}>{copy.requestAccess}</Button>
                   )}
                 </div>
               </CardContent>
