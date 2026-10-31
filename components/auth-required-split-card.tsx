@@ -85,7 +85,7 @@ export function AuthRequiredSplitCard({
               </span>
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/10 backdrop-blur-md border border-white/10 text-[11px] font-medium text-white">
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                {isKhmer ? "សុវត្ថិភាព Keycloak" : "Keycloak SSO"}
+                {isKhmer ? "សុវត្ថិភាពគណនី" : "Secure Sign-In"}
               </span>
             </div>
           </div>
@@ -160,7 +160,7 @@ export function AuthRequiredSplitCard({
               >
                 <LogIn className="w-4.5 h-4.5" />
                 <span>
-                  {isKhmer ? "ចូលគណនីជាមួយ Keycloak" : "Sign In with Keycloak"}
+                  {isKhmer ? "ចូលគណនី SignMate" : "Sign In to SignMate"}
                 </span>
               </button>
               <Link
@@ -179,8 +179,8 @@ export function AuthRequiredSplitCard({
           <div className="pt-6 mt-6 border-t border-slate-200/70 dark:border-slate-800/70 text-center">
             <p className="text-[11px] text-slate-400 dark:text-slate-500">
               {isKhmer
-                ? "ការពារដោយប្រព័ន្ធសុវត្ថិភាព Keycloak Single Sign-On • កម្រិតស្តង់ដារសហគ្រាស"
-                : "Protected by Keycloak Single Sign-On • Enterprise-grade Security"}
+                ? "ការពារដោយប្រព័ន្ធសុវត្ថិភាព SignMate • កម្រិតស្តង់ដារសហគ្រាស"
+                : "Protected by SignMate Account Security • Enterprise-grade Protection"}
             </p>
           </div>
         </div>

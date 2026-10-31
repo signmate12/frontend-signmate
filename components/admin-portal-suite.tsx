@@ -3277,7 +3277,7 @@ export function AdminPortalSuite({
               {/* User ID block */}
               <div className="rounded-2xl bg-slate-50 dark:bg-slate-900/60 p-3.5 border border-slate-200 dark:border-slate-800">
                 <div className="flex items-center justify-between mb-1">
-                  <span className="text-[11px] font-semibold text-slate-500">Keycloak Account UUID</span>
+                  <span className="text-[11px] font-semibold text-slate-500">Account UUID</span>
                   <Button
                     type="button"
                     variant="ghost"

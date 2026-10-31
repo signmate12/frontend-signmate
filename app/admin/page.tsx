@@ -54,7 +54,7 @@ export default function AdminPage() {
             onClick={() => login()}
             className="w-full h-10 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs cursor-pointer shadow-md shadow-teal-900/20"
           >
-            {language === "kh" ? "ចូលគណនីឥឡូវនេះ" : "Sign In with Keycloak"}
+            {language === "kh" ? "ចូលគណនីឥឡូវនេះ" : "Sign In Now"}
           </Button>
         </div>
       </div>

@@ -43,17 +43,17 @@ function LoginContent() {
           </div>
 
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground mb-2">
-            {language === "kh" ? "កំពុងភ្ជាប់ទៅកាន់ Keycloak" : "Connecting to Keycloak"}
+            {language === "kh" ? "កំពុងភ្ជាប់ទៅកាន់ទំព័រចូលគណនី" : "Connecting to SignMate"}
           </h1>
           <p className="text-xs sm:text-sm text-muted-foreground mb-6 max-w-xs leading-relaxed">
             {language === "kh"
-              ? "សូមរង់ចាំបន្តិច ប្រព័ន្ធកំពុងនាំលោកអ្នកទៅកាន់ទំព័រចូលគណនី Keycloak..."
-              : "Routing you securely to the Keycloak authentication portal..."}
+              ? "សូមរង់ចាំបន្តិច ប្រព័ន្ធកំពុងនាំលោកអ្នកទៅកាន់ទំព័រចូលគណនី..."
+              : "Routing you securely to the SignMate sign-in portal..."}
           </p>
 
           <div className="flex items-center gap-2.5 text-xs text-primary font-medium mb-6 px-4 py-2 rounded-full bg-primary/10 border border-primary/20">
             <Loader2 className="w-4 h-4 animate-spin text-primary" />
-            <span>{language === "kh" ? "កំពុងដំណើរការ..." : "Redirecting to Keycloak..."}</span>
+            <span>{language === "kh" ? "កំពុងដំណើរការ..." : "Redirecting to Sign In..."}</span>
           </div>
 
           <div className="w-full space-y-2.5 pt-4 border-t border-border/60">

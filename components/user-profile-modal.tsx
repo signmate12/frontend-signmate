@@ -851,10 +851,10 @@ export function UserProfileModal({
                       </div>
                       <div>
                         <p className="font-bold text-slate-900 dark:text-white">
-                          Keycloak OpenID SSO
+                          {language === "kh" ? "សុវត្ថិភាពគណនី SignMate" : "SignMate Account Security"}
                         </p>
                         <p className="text-[11px] text-slate-500 dark:text-slate-300">
-                          PKCE 256-bit token exchange · Encrypted session
+                          {language === "kh" ? "សម័យចូលប្រើប្រាស់ត្រូវបានការពារដោយប្រព័ន្ធសុវត្ថិភាព" : "Encrypted session & verified identity protection"}
                         </p>
                       </div>
                     </div>

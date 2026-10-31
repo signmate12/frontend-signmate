@@ -160,9 +160,6 @@ export function RoleCapabilitiesModal({
                 : language === "kh" ? "អ្នកប្រើប្រាស់ទូទៅ (User)" : "Citizen Signer (User)"}
             </Badge>
           </div>
-          <span className="text-[11px] text-slate-400 font-medium hidden sm:inline">
-            Keycloak OpenID SSO · PKCE
-          </span>
         </div>
 
         {normalizedRole === "admin" ? (
@@ -197,7 +194,7 @@ export function RoleCapabilitiesModal({
                 </div>
                 <div className="flex items-start gap-2 text-slate-700 dark:text-slate-300">
                   <Check className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5" />
-                  <span>{language === "kh" ? "គ្រប់គ្រងអ្នកប្រើប្រាស់ & អនុម័តសិទ្ធិ Researcher" : "Manage Keycloak users & approve Researcher applications"}</span>
+                  <span>{language === "kh" ? "គ្រប់គ្រងអ្នកប្រើប្រាស់ & អនុម័តសិទ្ធិ Researcher" : "Manage platform users & approve Researcher applications"}</span>
                 </div>
                 <div className="flex items-start gap-2 text-slate-700 dark:text-slate-300">
                   <Check className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5" />

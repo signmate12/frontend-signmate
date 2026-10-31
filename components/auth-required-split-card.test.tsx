@@ -19,9 +19,9 @@ describe("AuthRequiredSplitCard", () => {
     // Verify right authentication card and buttons
     expect(html).toContain("Sign In Required");
     expect(html).toContain("Please sign in to access your personal SignMate recognition studio");
-    expect(html).toContain("Sign In with Keycloak");
+    expect(html).toContain("Sign In to SignMate");
     expect(html).toContain("Back to Website");
-    expect(html).toContain("Protected by Keycloak Single Sign-On");
+    expect(html).toContain("Protected by SignMate Account Security");
   });
 
   it("renders Khmer localized content correctly", () => {
@@ -32,7 +32,7 @@ describe("AuthRequiredSplitCard", () => {
 
     // Verify Khmer text
     expect(html).toContain("សូមចូលគណនីដើម្បីបន្ត");
-    expect(html).toContain("ចូលគណនីជាមួយ Keycloak");
+    expect(html).toContain("ចូលគណនី SignMate");
     expect(html).toContain("ត្រឡប់ទៅទំព័រដើម");
     expect(html).toContain("ការបកប្រែកាយវិការភាសាខ្មែរតាមពេលវេលាជាក់ស្តែង");
   });
