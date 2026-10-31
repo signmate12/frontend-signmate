@@ -197,7 +197,7 @@ export function DatasetResearchWorkspace({
   const [labelSearch, setLabelSearch] = useState("");
   const [labelCategory, setLabelCategory] = useState<string>("all");
   const [showLabelReference, setShowLabelReference] = useState(false);
-  const [showFolderGuide, setShowFolderGuide] = useState(true);
+  const [showFolderGuide, setShowFolderGuide] = useState(false);
 
   // Direct Upload State
   const [uploadMode, setUploadMode] = useState<"zip" | "url" | "presets">("zip");
@@ -675,515 +675,397 @@ export function DatasetResearchWorkspace({
     </button>
   );
 
-  const activeUploadStep =
-    !selectedCollection || !selectedVersion || stage === "upload" || (selectedVersion?.sample_count ?? 0) === 0
-      ? 1
-      : stage === "samples"
-        ? 2
-        : 3;
-
-  const uploadSteps = [
-    copy.newDataset || "Upload Dataset",
-    copy.samplesExplorer || "Samples Explorer",
-    copy.datasetHealthAnalytics || "Dataset Health",
-  ];
-
   const renderDirectUploadCard = (isMainEmptyState = false) => (
     <Card className="rounded-2xl shadow-xs border">
-      <CardHeader className="space-y-1.5 pb-4">
+      <CardHeader className="p-4 sm:p-5 space-y-1 pb-3">
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div className="flex items-center gap-2">
-            <Sparkles className="h-5 w-5 text-primary" />
-            <CardTitle className="text-base sm:text-lg font-bold">
+            <Sparkles className="h-4.5 w-4.5 text-primary" />
+            <CardTitle className="text-base font-bold">
               {copy.quickUploadTitle}
             </CardTitle>
           </div>
-          <Badge
-            variant="outline"
-            className="text-[11px] border-primary/30 text-primary bg-primary/10 font-medium"
-          >
-            {datasetVisibility === "public"
-              ? (language === "kh" ? "🌐 សំណុំទិន្នន័យស្រាវជ្រាវសាធារណៈ" : "🌐 Public Research Dataset")
-              : (language === "kh" ? "🔒 សំណុំទិន្នន័យស្រាវជ្រាវផ្ទាល់ខ្លួន" : "🔒 Private Researcher Dataset")}
-          </Badge>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowFolderGuide(!showFolderGuide)}
+              className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline cursor-pointer"
+            >
+              <FolderTree className="w-3.5 h-3.5" />
+              <span>{showFolderGuide ? (language === "kh" ? "លាក់ទម្រង់ថត" : "Hide Schema") : (language === "kh" ? "ទម្រង់ថត ZIP" : "Folder Schema")}</span>
+            </button>
+            <Badge
+              variant="outline"
+              className="text-[10px] border-primary/30 text-primary bg-primary/10 font-medium"
+            >
+              {datasetVisibility === "public"
+                ? (language === "kh" ? "🌐 សាធារណៈ" : "🌐 Public Dataset")
+                : (language === "kh" ? "🔒 ឯកជន" : "🔒 Private Dataset")}
+            </Badge>
+          </div>
         </div>
-        <CardDescription className="text-xs text-muted-foreground leading-relaxed">
+        <CardDescription className="text-xs text-muted-foreground line-clamp-1">
           {copy.quickUploadSubtitle}
         </CardDescription>
       </CardHeader>
-      <CardContent className="space-y-5">
+      <CardContent className="p-4 sm:p-5 pt-0 space-y-3.5">
         {selectedVersion && (selectedVersion.sample_count ?? 0) > 0 && !isMainEmptyState && (
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4">
-            <div className="space-y-0.5">
-              <div className="flex items-center gap-2 font-semibold text-sm text-emerald-800 dark:text-emerald-300">
-                <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-                <span>{selectedVersion.sample_count.toLocaleString()} {copy.samples} ready</span>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                This version contains processed sign gesture samples ready for exploration and validation. You can upload another ZIP to append or update your collection.
-              </p>
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs">
+            <div className="flex items-center gap-2 font-medium text-emerald-800 dark:text-emerald-300 min-w-0">
+              <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <span className="truncate">
+                <strong>{selectedVersion.sample_count.toLocaleString()} {copy.samples} ready.</strong>{" "}
+                {language === "kh" ? "អ្នកអាចផ្ទុកបន្ថែម ឬពិនិត្យគំរូ។" : "Upload another archive to append, or explore."}
+              </span>
             </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => {
-                  setStage("samples");
-                  void loadSamples(selectedVersion.id, 1);
-                }}
-                className="cursor-pointer text-xs"
-              >
-                <Database className="h-3.5 w-3.5 mr-1 text-primary" />
-                {copy.viewSamples}
-              </Button>
-              <Button
-                size="sm"
-                onClick={() => setStage("analytics")}
-                className="cursor-pointer text-xs"
-              >
-                <BarChart3 className="h-3.5 w-3.5 mr-1 text-emerald-500" />
-                {copy.datasetHealthAnalytics} →
-              </Button>
-            </div>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setStage("samples");
+                void loadSamples(selectedVersion.id, 1);
+              }}
+              className="h-7 px-2.5 text-[11px] cursor-pointer shrink-0"
+            >
+              <Database className="h-3 w-3 mr-1 text-primary" />
+              {copy.viewSamples} →
+            </Button>
           </div>
         )}
 
-        <form onSubmit={(event) => void handleDirectUploadSubmit(event)} className="space-y-4">
-          {/* Mode Switcher (ZIP vs Hugging Face/URL vs Presets) */}
-          <div className="flex flex-wrap items-center gap-2 p-1 rounded-xl border bg-muted/40 max-w-md">
-            <button
-              type="button"
-              onClick={() => setUploadMode("zip")}
-              className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 text-xs rounded-lg font-medium transition-all cursor-pointer ${
-                uploadMode === "zip"
-                  ? "bg-primary text-primary-foreground shadow-xs font-semibold"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              <Upload className="h-3.5 w-3.5" />
-              <span>{copy.uploadModeZip || "Local ZIP"}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setUploadMode("url")}
-              className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 text-xs rounded-lg font-medium transition-all cursor-pointer ${
-                uploadMode === "url"
-                  ? "bg-primary text-primary-foreground shadow-xs font-semibold"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              <Link2 className="h-3.5 w-3.5" />
-              <span>{language === "kh" ? "Hugging Face / URL" : "Hugging Face / URL"}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setUploadMode("presets")}
-              className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 text-xs rounded-lg font-medium transition-all cursor-pointer ${
-                uploadMode === "presets"
-                  ? "bg-primary text-primary-foreground shadow-xs font-semibold"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              <Globe className="h-3.5 w-3.5" />
-              <span>{language === "kh" ? "ទិន្នន័យសាធារណៈ" : "Public Presets"}</span>
-            </button>
-          </div>
-
-          {/* Title & Description */}
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-1">
-              <label className="text-xs font-semibold text-foreground">
-                {copy.title} <span className="text-destructive">*</span>
-              </label>
-              <Input
-                required
-                maxLength={255}
-                value={directTitle}
-                onChange={(event) => setDirectTitle(event.target.value)}
-                placeholder={copy.title + (language === "kh" ? " (ឧ. សំណុំទិន្នន័យភាសាសញ្ញា, Hugging Face KSL)" : " (e.g. Hugging Face KSL, Medical Signs, Open Dataset)")}
-                className="text-xs h-9 font-medium"
-              />
-            </div>
-            <div className="space-y-1">
-              <label className="text-xs font-semibold text-foreground">
-                {copy.description} <span className="text-muted-foreground font-normal">({language === "kh" ? "ស្រេចចិត្ត" : "optional"})</span>
-              </label>
-              <Input
-                maxLength={4000}
-                value={directDescription}
-                onChange={(event) => setDirectDescription(event.target.value)}
-                placeholder={copy.description}
-                className="text-xs h-9"
-              />
-            </div>
-          </div>
-
-          {/* Visibility Selector (Public like Hugging Face vs Private Lab) */}
-          <div className="space-y-1.5 p-3 rounded-xl border border-muted bg-muted/20">
-            <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-              <Globe className="w-3.5 h-3.5 text-primary" />
-              <span>{language === "kh" ? "ភាពមើលឃើញសំណុំទិន្នន័យ (Visibility)" : "Dataset Visibility (Access Control)"}</span>
-            </label>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => setDatasetVisibility("public")}
-                className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer flex items-start gap-2.5 ${
-                  datasetVisibility === "public"
-                    ? "border-primary/50 bg-primary/10 text-primary shadow-xs"
-                    : "border-border/60 hover:bg-muted/40 text-muted-foreground"
-                }`}
-              >
-                <Globe className="w-4 h-4 mt-0.5 shrink-0" />
-                <div>
-                  <p className="text-xs font-bold text-foreground">
-                    {language === "kh" ? "🌐 សាធារណៈ (Public / Open Access)" : "🌐 Public (Open Access)"}
-                  </p>
-                  <p className="text-[10px] text-muted-foreground mt-0.5 leading-snug">
-                    {language === "kh"
-                      ? "អាចបើកទូលាយសម្រាប់សហគមន៍ស្រាវជ្រាវ (ដូចជា Hugging Face Hub) ដើម្បីទាញយក និងបណ្តុះបណ្តាល AI"
-                      : "Open for the research community (like Hugging Face) to explore, cite, and train"}
-                  </p>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setDatasetVisibility("private")}
-                className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer flex items-start gap-2.5 ${
-                  datasetVisibility === "private"
-                    ? "border-primary/50 bg-primary/10 text-primary shadow-xs"
-                    : "border-border/60 hover:bg-muted/40 text-muted-foreground"
-                }`}
-              >
-                <ShieldCheck className="w-4 h-4 mt-0.5 shrink-0" />
-                <div>
-                  <p className="text-xs font-bold text-foreground">
-                    {language === "kh" ? "🔒 ឯកជន (Private Lab Only)" : "🔒 Private (Lab Only)"}
-                  </p>
-                  <p className="text-[10px] text-muted-foreground mt-0.5 leading-snug">
-                    {language === "kh"
-                      ? "រក្សាទុកសម្រាប់តែក្រុមស្រាវជ្រាវផ្ទាល់ខ្លួនរបស់អ្នក មិនបង្ហាញជាសាធារណៈ"
-                      : "Restricted to your authorized team members and private experiments"}
-                  </p>
-                </div>
-              </button>
-            </div>
-          </div>
-
-          {/* Mode A: Local ZIP file */}
-          {uploadMode === "zip" ? (
-            <div className="space-y-3">
-              <label
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  setIsDraggingDirect(true);
-                }}
-                onDragEnter={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  setIsDraggingDirect(true);
-                }}
-                onDragLeave={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  setIsDraggingDirect(false);
-                }}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  setIsDraggingDirect(false);
-                  const file = e.dataTransfer.files?.[0];
-                  if (file) {
-                    if (!isSupportedDatasetFile(file.name)) {
-                      setError(
-                        language === "kh"
-                          ? "សូមផ្ទុកឡើងឯកសារ .zip, .csv, .json, .parquet, .npy, .npz ឬមេឌៀ។"
-                          : "Supported formats: .zip, .csv, .tsv, .json, .jsonl, .parquet, .npy, .npz, .txt, .pdf, or media files."
-                      );
-                      return;
-                    }
-                    setDirectFile(file);
-                    if (!directTitle.trim()) {
-                      const clean = file.name.replace(/\.[^/.]+$/, "").replace(/[-_]/g, " ");
-                      setDirectTitle(clean.charAt(0).toUpperCase() + clean.slice(1));
-                    }
-                  }
-                }}
-                className={`flex min-h-36 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed p-6 text-center transition-all ${
-                  isDraggingDirect
-                    ? "border-primary bg-primary/10 ring-2 ring-primary/40 scale-[1.01]"
-                    : "border-primary/30 bg-muted/10 hover:bg-muted/20"
-                }`}
-              >
-                <UploadCloud className="h-8 w-8 text-primary mb-2" />
-                <span className="font-semibold text-sm text-foreground">
-                  {directFile
-                    ? directFile.name
-                    : language === "kh"
-                      ? "ទម្លាក់ឯកសារសំណុំទិន្នន័យ (.zip, .csv, .json, .parquet, .npy, មេឌៀ) ឬចុចដើម្បីជ្រើសរើស"
-                      : "Drag and drop any dataset file (.zip, .csv, .json, .parquet, .npy, media), or click to browse"}
-                </span>
-                {directFile ? (
-                  <div className="flex items-center gap-2 mt-2">
-                    <Badge variant="secondary" className="text-xs font-mono">
-                      {(directFile.size / (1024 * 1024)).toFixed(2)} MB · {language === "kh" ? "បានជ្រើសរើស" : "Ready"}
-                    </Badge>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        e.preventDefault();
-                        setDirectFile(null);
-                      }}
-                      className="text-xs text-destructive hover:underline cursor-pointer font-medium"
-                    >
-                      ✕ {language === "kh" ? "លុប" : "Remove"}
-                    </button>
-                  </div>
-                ) : (
-                  <span className="text-xs text-muted-foreground mt-1">
-                    {language === "kh"
-                      ? "គាំទ្រសំណុំទិន្នន័យគ្រប់ប្រភេទ (.zip, .csv, .json, .parquet, .npy, .npz, វីដេអូ, រូបភាព រហូតដល់ 2 GiB)"
-                      : "Supports any research dataset (.zip, .csv, .tsv, .json, .parquet, .npy, .npz, video, image, audio up to 2 GiB)"}
-                  </span>
-                )}
-                <input
-                  type="file"
-                  accept={SUPPORTED_DATASET_EXTENSIONS.join(",")}
-                  className="hidden"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file) {
-                      setDirectFile(file);
-                      if (!directTitle.trim()) {
-                        const clean = file.name.replace(/\.[^/.]+$/, "").replace(/[-_]/g, " ");
-                        setDirectTitle(clean.charAt(0).toUpperCase() + clean.slice(1));
-                      }
-                    }
-                  }}
-                />
-              </label>
-
-              {/* Quick Starter ZIP Template Download Callout */}
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-3 rounded-xl border border-primary/20 bg-primary/[0.04]">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-primary/15 text-primary flex items-center justify-center shrink-0">
-                    <FolderDown className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold text-foreground">
-                      {copy.downloadStarterZip}
-                    </p>
-                    <p className="text-[11px] text-muted-foreground">
-                      {copy.downloadStarterZipDesc}
-                    </p>
-                  </div>
-                </div>
-                <Button
-                  asChild
+        <form onSubmit={(event) => void handleDirectUploadSubmit(event)} className="space-y-3">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
+            {/* Left 7 Columns: Source Selector & Dropzone */}
+            <div className="lg:col-span-7 space-y-2.5">
+              {/* Source Tabs */}
+              <div className="flex items-center gap-1 p-0.5 rounded-xl border bg-muted/40">
+                <button
                   type="button"
-                  variant="outline"
-                  size="sm"
-                  className="h-8 text-xs font-semibold gap-1.5 rounded-lg border-primary/30 text-primary hover:bg-primary/10 shrink-0 cursor-pointer w-full sm:w-auto"
+                  onClick={() => setUploadMode("zip")}
+                  className={`flex-1 flex items-center justify-center gap-1.5 py-1 text-xs rounded-lg font-medium transition-all cursor-pointer ${
+                    uploadMode === "zip"
+                      ? "bg-primary text-primary-foreground shadow-xs font-semibold"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
                 >
-                  <a href="/downloads/signmate-dataset-template.zip" download="signmate-dataset-template.zip">
-                    <Download className="w-3.5 h-3.5" />
-                    <span>{language === "kh" ? "ទាញយកគំរូ (.zip)" : "Download Starter ZIP"}</span>
-                  </a>
-                </Button>
+                  <Upload className="h-3.5 w-3.5" />
+                  <span>{copy.uploadModeZip || "Local ZIP"}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setUploadMode("url")}
+                  className={`flex-1 flex items-center justify-center gap-1.5 py-1 text-xs rounded-lg font-medium transition-all cursor-pointer ${
+                    uploadMode === "url"
+                      ? "bg-primary text-primary-foreground shadow-xs font-semibold"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  <Link2 className="h-3.5 w-3.5" />
+                  <span>Hugging Face / URL</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setUploadMode("presets")}
+                  className={`flex-1 flex items-center justify-center gap-1.5 py-1 text-xs rounded-lg font-medium transition-all cursor-pointer ${
+                    uploadMode === "presets"
+                      ? "bg-primary text-primary-foreground shadow-xs font-semibold"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  <Globe className="h-3.5 w-3.5" />
+                  <span>Public Presets</span>
+                </button>
               </div>
-            </div>
-          ) : uploadMode === "url" ? (
-            /* Mode B: Hugging Face / Open URL */
-            <div className="space-y-3">
-              <div className="p-3.5 rounded-xl border border-indigo-500/30 bg-indigo-500/[0.06] text-xs space-y-1.5">
-                <div className="flex items-center gap-2 font-bold text-indigo-700 dark:text-indigo-400">
-                  <Globe className="w-4 h-4" />
-                  <span>{language === "kh" ? "🤗 ការទាញយកពី Hugging Face & តំណភ្ជាប់សាធារណៈ" : "🤗 Hugging Face & Public Dataset Importer"}</span>
+
+              {/* Mode A: Local File Dropzone */}
+              {uploadMode === "zip" ? (
+                <div className="space-y-2">
+                  <label
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setIsDraggingDirect(true);
+                    }}
+                    onDragLeave={(e) => {
+                      e.preventDefault();
+                      setIsDraggingDirect(false);
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      setIsDraggingDirect(false);
+                      const file = e.dataTransfer.files?.[0];
+                      if (file) {
+                        if (!isSupportedDatasetFile(file.name)) {
+                          setError("Supported formats: .zip, .csv, .tsv, .json, .parquet, .npy, or media.");
+                          return;
+                        }
+                        setDirectFile(file);
+                        if (!directTitle.trim()) {
+                          const clean = file.name.replace(/\.[^/.]+$/, "").replace(/[-_]/g, " ");
+                          setDirectTitle(clean.charAt(0).toUpperCase() + clean.slice(1));
+                        }
+                      }
+                    }}
+                    className={`flex h-32 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed p-3 text-center transition-all ${
+                      isDraggingDirect
+                        ? "border-primary bg-primary/10 ring-2 ring-primary/40 scale-[1.01]"
+                        : "border-primary/30 bg-muted/10 hover:bg-muted/20"
+                    }`}
+                  >
+                    <UploadCloud className="h-6 w-6 text-primary mb-1" />
+                    <span className="font-semibold text-xs sm:text-sm text-foreground">
+                      {directFile ? directFile.name : (language === "kh" ? "ទម្លាក់ឯកសារ ឬចុចដើម្បីជ្រើសរើស" : "Drag & drop dataset file (.zip, media), or click")}
+                    </span>
+                    {directFile ? (
+                      <div className="flex items-center gap-2 mt-1">
+                        <Badge variant="secondary" className="text-[10px] font-mono">
+                          {(directFile.size / (1024 * 1024)).toFixed(2)} MB · Ready
+                        </Badge>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            e.preventDefault();
+                            setDirectFile(null);
+                          }}
+                          className="text-[10px] text-destructive hover:underline cursor-pointer font-medium"
+                        >
+                          ✕ Remove
+                        </button>
+                      </div>
+                    ) : (
+                      <span className="text-[10px] text-muted-foreground mt-0.5">
+                        Supports .zip, .csv, .json, .parquet, .npy, videos, images up to 2 GiB
+                      </span>
+                    )}
+                    <input
+                      type="file"
+                      accept={SUPPORTED_DATASET_EXTENSIONS.join(",")}
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) {
+                          setDirectFile(file);
+                          if (!directTitle.trim()) {
+                            const clean = file.name.replace(/\.[^/.]+$/, "").replace(/[-_]/g, " ");
+                            setDirectTitle(clean.charAt(0).toUpperCase() + clean.slice(1));
+                          }
+                        }
+                      }}
+                    />
+                  </label>
+
+                  {/* Inline Starter Template Link */}
+                  <div className="flex items-center justify-between px-3 py-1.5 rounded-xl border border-primary/20 bg-primary/[0.03] text-xs">
+                    <span className="text-muted-foreground text-[11px]">
+                      {language === "kh" ? "ចង់បានគំរូរៀបចំថត ZIP ស្រាប់?" : "Need structured folder starter?"}
+                    </span>
+                    <a
+                      href="/downloads/signmate-dataset-template.zip"
+                      download="signmate-dataset-template.zip"
+                      className="inline-flex items-center gap-1 font-semibold text-primary hover:underline text-[11px]"
+                    >
+                      <Download className="w-3 h-3" />
+                      <span>{language === "kh" ? "ទាញយកគំរូ (.zip)" : "Download Template (.zip)"}</span>
+                    </a>
+                  </div>
                 </div>
-                <p className="text-[11px] text-muted-foreground leading-relaxed">
-                  {language === "kh"
-                    ? "អ្នកអាចបញ្ចូលតំណភ្ជាប់ផ្ទាល់ទៅកាន់ឯកសារ ZIP ពី Hugging Face (ឧ. https://huggingface.co/datasets/.../resolve/main/dataset.zip) ឬ GitHub Releases, Kaggle, OpenSLR។ ប្រព័ន្ធ SignMate នឹងទាញយក និងបំប្លែងដោយស្វ័យប្រវត្តិ។"
-                    : "Paste direct download links to dataset ZIP files from Hugging Face (e.g. https://huggingface.co/datasets/.../resolve/main/dataset.zip), GitHub Releases, Kaggle, or Zenodo. SignMate will automatically download, unpack, and validate sign folders."}
-                </p>
+              ) : uploadMode === "url" ? (
+                /* Mode B: Hugging Face / Open URL */
+                <div className="space-y-2 p-3.5 rounded-2xl border bg-muted/20 text-xs">
+                  <div className="flex items-center gap-2 font-semibold text-indigo-600 dark:text-indigo-400 text-xs">
+                    <Globe className="w-4 h-4" />
+                    <span>Hugging Face & Public Dataset URL</span>
+                  </div>
+                  <Input
+                    required
+                    type="url"
+                    value={directUrl}
+                    onChange={(event) => setDirectUrl(event.target.value)}
+                    placeholder="https://huggingface.co/datasets/.../resolve/main/dataset.zip"
+                    className="text-xs h-9 font-mono"
+                  />
+                  <p className="text-[10px] text-muted-foreground">
+                    Direct ZIP links from Hugging Face, GitHub Releases, Zenodo, or Kaggle.
+                  </p>
+                </div>
+              ) : (
+                /* Mode C: Public Open Dataset Presets */
+                <div className="space-y-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <div
+                      onClick={() => {
+                        setDirectTitle("Hugging Face Cambodian Sign Language Samples (KSL)");
+                        setDirectDescription("Verified Khmer sign language gesture clips");
+                        setDirectUrl("https://huggingface.co/datasets/signmate/ksl-samples/resolve/main/ksl_samples.zip");
+                      }}
+                      className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer space-y-1 ${
+                        directUrl.includes("ksl-samples")
+                          ? "border-primary bg-primary/10 shadow-xs"
+                          : "border-border hover:bg-muted/40"
+                      }`}
+                    >
+                      <p className="text-xs font-bold truncate">Hugging Face KSL</p>
+                      <p className="text-[10px] text-muted-foreground line-clamp-1">69 active signs</p>
+                    </div>
+
+                    <div
+                      onClick={() => {
+                        setDirectTitle("WLASL Open-Access Sign Vocabulary");
+                        setDirectDescription("Word-level sign benchmark clips");
+                        setDirectUrl("https://huggingface.co/datasets/signmate/wlasl-subset/resolve/main/wlasl_subset.zip");
+                      }}
+                      className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer space-y-1 ${
+                        directUrl.includes("wlasl")
+                          ? "border-primary bg-primary/10 shadow-xs"
+                          : "border-border hover:bg-muted/40"
+                      }`}
+                    >
+                      <p className="text-xs font-bold truncate">WLASL Open Signs</p>
+                      <p className="text-[10px] text-muted-foreground line-clamp-1">Cross-lingual set</p>
+                    </div>
+
+                    <div
+                      onClick={() => {
+                        setDirectTitle("CADT20 Benchmark Sign Collection");
+                        setDirectDescription("Standard Cambodian Sign 20-sign set");
+                        setDirectUrl("https://github.com/signmate12/dataset-releases/releases/download/v1.0/cadt20.zip");
+                      }}
+                      className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer space-y-1 ${
+                        directUrl.includes("cadt20")
+                          ? "border-primary bg-primary/10 shadow-xs"
+                          : "border-border hover:bg-muted/40"
+                      }`}
+                    >
+                      <p className="text-xs font-bold truncate">CADT20 Baseline</p>
+                      <p className="text-[10px] text-muted-foreground line-clamp-1">20 essential signs</p>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Upload Progress Bar if active */}
+              {uploadingDirect && (
+                <div className="space-y-1 rounded-xl border p-2 bg-muted/20">
+                  <div className="flex justify-between text-xs font-medium">
+                    <span className="flex items-center gap-1.5">
+                      <Loader2 className="h-3 w-3 animate-spin text-primary" />
+                      <span>{copy.directUploading}</span>
+                    </span>
+                    <span>{directUploadPercent}%</span>
+                  </div>
+                  <progress value={directUploadPercent} max={100} className="h-1.5 w-full accent-primary rounded-full overflow-hidden" />
+                </div>
+              )}
+            </div>
+
+            {/* Right 5 Columns: Metadata Inputs & Submit CTA */}
+            <div className="lg:col-span-5 space-y-2.5 rounded-2xl border p-3.5 bg-card shadow-2xs">
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-foreground">
+                  {copy.title} <span className="text-destructive">*</span>
+                </label>
+                <Input
+                  required
+                  maxLength={255}
+                  value={directTitle}
+                  onChange={(event) => setDirectTitle(event.target.value)}
+                  placeholder="e.g. PoliceAI, Khmer Sign Vocabulary"
+                  className="text-xs h-8 font-medium"
+                />
               </div>
 
               <div className="space-y-1">
                 <label className="text-xs font-semibold text-foreground">
-                  {language === "kh" ? "តំណភ្ជាប់ទាញយកផ្ទាល់ (Direct URL / Hugging Face ZIP)" : "Direct Download URL (Hugging Face / Open Dataset)"}
+                  {copy.description} <span className="text-muted-foreground font-normal">({language === "kh" ? "ស្រេចចិត្ត" : "optional"})</span>
                 </label>
                 <Input
-                  required
-                  type="url"
-                  value={directUrl}
-                  onChange={(event) => setDirectUrl(event.target.value)}
-                  placeholder="https://huggingface.co/datasets/username/dataset/resolve/main/dataset.zip"
-                  className="text-xs h-10 font-mono"
+                  maxLength={4000}
+                  value={directDescription}
+                  onChange={(event) => setDirectDescription(event.target.value)}
+                  placeholder="Dataset description or notes"
+                  className="text-xs h-8"
                 />
               </div>
-            </div>
-          ) : (
-            /* Mode C: Public Open Dataset Presets */
-            <div className="space-y-3">
-              <p className="text-xs text-muted-foreground">
-                {language === "kh"
-                  ? "ជ្រើសរើសគំរូទិន្នន័យសាធារណៈមួយខាងក្រោម ដើម្បីបំពេញព័ត៌មាន និងតំណភ្ជាប់ដោយស្វ័យប្រវត្តិ៖"
-                  : "Select an open research dataset below to automatically populate title and download URL:"}
-              </p>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div
-                  onClick={() => {
-                    setDirectTitle("Hugging Face Cambodian Sign Language Samples (KSL)");
-                    setDirectDescription("Verified Khmer sign language gesture clips and MediaPipe skeletal landmarks");
-                    setDirectUrl("https://huggingface.co/datasets/signmate/ksl-samples/resolve/main/ksl_samples.zip");
-                  }}
-                  className={`p-3 rounded-xl border transition-all cursor-pointer space-y-1.5 ${
-                    directUrl.includes("ksl-samples")
-                      ? "border-primary bg-primary/10 shadow-xs"
-                      : "border-border hover:bg-muted/40"
-                  }`}
-                >
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
-                    <Globe className="w-3.5 h-3.5 text-primary" />
-                    <span>Hugging Face KSL</span>
-                  </div>
-                  <p className="text-[10px] text-muted-foreground leading-snug">
-                    Khmer Sign Language vocabulary collection with 69 active signs.
-                  </p>
-                  <Badge variant="outline" className="text-[9px] px-1 py-0 border-primary/30 text-primary">
-                    CSL / Khmer
-                  </Badge>
-                </div>
-
-                <div
-                  onClick={() => {
-                    setDirectTitle("WLASL Open-Access Sign Vocabulary");
-                    setDirectDescription("Standard word-level sign language recognition benchmark clips");
-                    setDirectUrl("https://huggingface.co/datasets/signmate/wlasl-subset/resolve/main/wlasl_subset.zip");
-                  }}
-                  className={`p-3 rounded-xl border transition-all cursor-pointer space-y-1.5 ${
-                    directUrl.includes("wlasl")
-                      ? "border-primary bg-primary/10 shadow-xs"
-                      : "border-border hover:bg-muted/40"
-                  }`}
-                >
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
-                    <Globe className="w-3.5 h-3.5 text-indigo-500" />
-                    <span>WLASL Open Signs</span>
-                  </div>
-                  <p className="text-[10px] text-muted-foreground leading-snug">
-                    Word-level sign benchmark demonstrating cross-lingual gesture recognition.
-                  </p>
-                  <Badge variant="outline" className="text-[9px] px-1 py-0 border-indigo-500/30 text-indigo-600 dark:text-indigo-400">
-                    Open Research
-                  </Badge>
-                </div>
-
-                <div
-                  onClick={() => {
-                    setDirectTitle("CADT20 Benchmark Sign Collection");
-                    setDirectDescription("Standard Cambodian Sign Language 20-sign baseline evaluation set");
-                    setDirectUrl("https://github.com/signmate12/dataset-releases/releases/download/v1.0/cadt20.zip");
-                  }}
-                  className={`p-3 rounded-xl border transition-all cursor-pointer space-y-1.5 ${
-                    directUrl.includes("cadt20")
-                      ? "border-primary bg-primary/10 shadow-xs"
-                      : "border-border hover:bg-muted/40"
-                  }`}
-                >
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
-                    <Globe className="w-3.5 h-3.5 text-amber-500" />
-                    <span>CADT20 Baseline</span>
-                  </div>
-                  <p className="text-[10px] text-muted-foreground leading-snug">
-                    Baseline CADT20 gesture set covering daily greeting and direction signs.
-                  </p>
-                  <Badge variant="outline" className="text-[9px] px-1 py-0 border-amber-500/30 text-amber-600 dark:text-amber-400">
-                    Benchmark v1
-                  </Badge>
+              {/* Compact Visibility Switcher */}
+              <div className="space-y-1 pt-0.5">
+                <label className="text-xs font-semibold text-foreground">
+                  {language === "kh" ? "ភាពមើលឃើញ (Visibility)" : "Visibility"}
+                </label>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setDatasetVisibility("public")}
+                    className={`py-1.5 px-2 rounded-xl border text-xs font-medium transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                      datasetVisibility === "public"
+                        ? "border-primary bg-primary/10 text-primary font-bold shadow-xs"
+                        : "border-border hover:bg-muted/40 text-muted-foreground"
+                    }`}
+                  >
+                    <Globe className="w-3.5 h-3.5" />
+                    <span>Public</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDatasetVisibility("private")}
+                    className={`py-1.5 px-2 rounded-xl border text-xs font-medium transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                      datasetVisibility === "private"
+                        ? "border-primary bg-primary/10 text-primary font-bold shadow-xs"
+                        : "border-border hover:bg-muted/40 text-muted-foreground"
+                    }`}
+                  >
+                    <ShieldCheck className="w-3.5 h-3.5" />
+                    <span>Private</span>
+                  </button>
                 </div>
               </div>
-            </div>
-          )}
 
-          {/* Upload Progress Bar */}
-          {uploadingDirect && (
-            <div className="space-y-2 rounded-xl border p-3 bg-muted/20">
-              <div className="flex justify-between text-xs font-medium text-foreground">
-                <span className="flex items-center gap-1.5">
-                  <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
-                  <span>{copy.directUploading}</span>
-                </span>
-                <span>{directUploadPercent}%</span>
+              {/* Submit Button */}
+              <div className="pt-1.5">
+                <Button
+                  type="submit"
+                  disabled={uploadingDirect}
+                  className="w-full text-xs font-semibold h-9 rounded-xl cursor-pointer gap-2 shadow-xs"
+                >
+                  {uploadingDirect ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : datasetVisibility === "public" ? (
+                    <Globe className="h-4 w-4" />
+                  ) : (
+                    <UploadCloud className="h-4 w-4" />
+                  )}
+                  <span>
+                    {uploadingDirect
+                      ? copy.directUploading
+                      : datasetVisibility === "public"
+                        ? (language === "kh" ? "បោះពុម្ពផ្សាយសំណុំទិន្នន័យ" : "Publish Dataset")
+                        : copy.directUploadButton}
+                  </span>
+                </Button>
               </div>
-              <progress value={directUploadPercent} max={100} className="h-2 w-full accent-primary rounded-full overflow-hidden" />
             </div>
-          )}
-
-          {/* Authentication notice if session is missing */}
-          {!token && (
-            <div className="flex items-center gap-2 p-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400 text-xs">
-              <CircleAlert className="w-4 h-4 shrink-0" />
-              <span>
-                {language === "kh"
-                  ? "សូមចូលប្រើគណនីរបស់អ្នកស្រាវជ្រាវជាមុនសិន ដើម្បីផ្ទុកឡើង ឬបោះពុម្ពផ្សាយសំណុំទិន្នន័យ។"
-                  : "Sign-in required: Please sign in with researcher or admin privileges to upload or publish datasets."}
-              </span>
-            </div>
-          )}
-
-          {/* Submit Action */}
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-1">
-            <p className="text-[11px] text-muted-foreground">
-              ✓ {copy.directUploadNote}
-            </p>
-            <Button
-              type="submit"
-              disabled={uploadingDirect}
-              className="text-xs font-semibold h-9 px-5 cursor-pointer ml-auto gap-2 shadow-xs"
-            >
-              {uploadingDirect ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : datasetVisibility === "public" ? (
-                <Globe className="h-4 w-4" />
-              ) : (
-                <UploadCloud className="h-4 w-4" />
-              )}
-              <span>
-                {uploadingDirect
-                  ? copy.directUploading
-                  : datasetVisibility === "public"
-                    ? (language === "kh" ? "បោះពុម្ពផ្សាយសំណុំទិន្នន័យ" : "Publish Dataset")
-                    : copy.directUploadButton}
-              </span>
-            </Button>
           </div>
         </form>
 
-        {/* Folder Structure Guide */}
-        <div className="rounded-xl border bg-muted/30 p-4 space-y-3">
-          <div className="flex items-center justify-between">
+        {/* Collapsible Folder Structure Guide (Collapsed by default so no scrolling is needed) */}
+        <div className="rounded-xl border bg-muted/20 p-2.5">
+          <button
+            type="button"
+            onClick={() => setShowFolderGuide(!showFolderGuide)}
+            className="w-full flex items-center justify-between text-xs font-semibold text-muted-foreground hover:text-foreground cursor-pointer"
+          >
             <div className="flex items-center gap-2">
-              <FolderTree className="h-4 w-4 text-primary" />
-              <span className="font-semibold text-sm">{copy.archiveStructureGuide}</span>
+              <FolderTree className="h-3.5 w-3.5 text-primary" />
+              <span>{copy.archiveStructureGuide || "ZIP Archive Folder Structure Guide"}</span>
             </div>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => setShowFolderGuide(!showFolderGuide)}
-              className="text-xs h-7 px-2 cursor-pointer"
-            >
-              {showFolderGuide ? <ChevronUp className="h-3.5 w-3.5 mr-1" /> : <ChevronDown className="h-3.5 w-3.5 mr-1" />}
-              {showFolderGuide ? (language === "kh" ? "លាក់ការណែនាំ" : "Hide Guide") : (language === "kh" ? "មើលការណែនាំ" : "Show Guide")}
-            </Button>
-          </div>
+            <span className="flex items-center gap-1 text-[11px] font-normal text-primary">
+              {showFolderGuide ? (language === "kh" ? "លាក់" : "Hide") : (language === "kh" ? "មើលទម្រង់ថតគំរូ" : "View Structure Schema")}
+              {showFolderGuide ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+            </span>
+          </button>
 
           {showFolderGuide && (
-            <div className="space-y-3 pt-1">
+            <div className="space-y-3 pt-3 mt-2 border-t text-xs">
               <p className="text-xs text-muted-foreground leading-relaxed">
                 {copy.archiveStructureDesc}
               </p>
@@ -1254,26 +1136,24 @@ export function DatasetResearchWorkspace({
           )}
         </div>
 
-        {/* CADT20 Benchmark Reference Directory */}
-        <div className="rounded-xl border bg-muted/20 p-4 space-y-3">
-          <div className="flex items-center justify-between">
+        {/* CADT20 Benchmark Reference Directory (Collapsible) */}
+        <div className="rounded-xl border bg-muted/20 p-2.5">
+          <button
+            type="button"
+            onClick={() => setShowLabelReference(!showLabelReference)}
+            className="w-full flex items-center justify-between text-xs font-semibold text-muted-foreground hover:text-foreground cursor-pointer"
+          >
             <div className="flex items-center gap-2">
-              <Badge variant="outline" className="text-[11px]">CADT20 Benchmark</Badge>
-              <span className="font-semibold text-sm">{copy.approvedLabelsRef}</span>
+              <Badge variant="outline" className="text-[10px] py-0 px-1.5">CADT20</Badge>
+              <span>{copy.approvedLabelsRef}</span>
             </div>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => setShowLabelReference(!showLabelReference)}
-              className="text-xs h-7 px-2 cursor-pointer"
-            >
-              {showLabelReference ? <ChevronUp className="h-3.5 w-3.5 mr-1" /> : <ChevronDown className="h-3.5 w-3.5 mr-1" />}
+            <span className="flex items-center gap-1 text-[11px] font-normal text-primary">
               {showLabelReference
-                ? (language === "kh" ? "លាក់បញ្ជី" : "Hide Glossary")
+                ? (language === "kh" ? "លាក់" : "Hide")
                 : (language === "kh" ? "មើលបញ្ជីសញ្ញាស្តង់ដារ" : "View CADT20 Glossary")}
-            </Button>
-          </div>
+              {showLabelReference ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+            </span>
+          </button>
 
           {showLabelReference && (
             <div className="space-y-3 pt-1">
@@ -1393,57 +1273,8 @@ export function DatasetResearchWorkspace({
 
       {view === "mine" && (
         <>
-          {/* 4-Step Interactive Stepper */}
-          <div className="rounded-2xl border bg-card p-4 sm:p-5 shadow-xs">
-            <div className="mb-4 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
-              <div>
-                <h3 className="font-semibold text-base">{copy.uploadWorkflowTitle}</h3>
-                <p className="mt-1 text-sm text-muted-foreground">{copy.uploadWorkflowHelp}</p>
-              </div>
-              <span className="text-xs font-medium text-muted-foreground">Step {activeUploadStep} of {uploadSteps.length}</span>
-            </div>
-            <ol className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              {uploadSteps.map((label, index) => {
-                const step = index + 1;
-                const isComplete = step < activeUploadStep;
-                const isCurrent = step === activeUploadStep;
-                const canNavigate = step === 1 || !!(selectedCollection && selectedVersion && (selectedVersion.sample_count ?? 0) > 0);
-                return (
-                  <li key={label} aria-current={isCurrent ? "step" : undefined}>
-                    <button
-                      type="button"
-                      disabled={!canNavigate}
-                      onClick={() => {
-                        if (step === 1) {
-                          setStage("upload");
-                        } else if (step === 2 && selectedVersion) {
-                          setStage("samples");
-                          void loadSamples(selectedVersion.id, 1);
-                        } else if (step === 3 && selectedVersion) {
-                          setStage("analytics");
-                        }
-                      }}
-                      className={`flex w-full items-center gap-2 rounded-xl p-2 text-left text-xs sm:text-sm transition-all ${
-                        canNavigate ? "cursor-pointer hover:bg-muted/60" : "opacity-50 cursor-not-allowed"
-                      }`}
-                    >
-                      <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border font-semibold ${
-                        isComplete || isCurrent
-                          ? "border-primary bg-primary text-primary-foreground shadow-xs"
-                          : "text-muted-foreground border-muted-foreground/30"
-                      }`}>
-                        {step}
-                      </span>
-                      <span className={`line-clamp-1 ${isCurrent ? "font-semibold text-foreground" : "text-muted-foreground"}`}>{label}</span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ol>
-          </div>
-
           {/* Master-Detail Layout */}
-          <div className="grid gap-6 lg:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[330px_minmax(0,1fr)] items-start">
+          <div className="grid gap-5 lg:grid-cols-[280px_minmax(0,1fr)] xl:grid-cols-[300px_minmax(0,1fr)] items-start">
             {/* Left Sidebar: My Datasets */}
             <div className="space-y-4">
               <Card className="rounded-2xl shadow-xs">
@@ -1805,227 +1636,205 @@ export function DatasetResearchWorkspace({
                 renderDirectUploadCard(true)
               ) : (
                 <>
-                  {/* Selected Collection Header Card */}
-                  <Card className="rounded-2xl shadow-xs">
-                    <CardHeader className="space-y-3 pb-4">
-                      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <CardTitle className="text-lg font-bold">{selectedCollection.title}</CardTitle>
-                            <Badge variant="outline" className="text-[11px] font-mono">Research Dataset</Badge>
+                  {/* Selected Collection Header Card (Compact & Modern) */}
+                  <Card className="rounded-2xl shadow-xs border">
+                    <CardHeader className="p-4 sm:p-5 space-y-3">
+                      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                        {/* Title & Version Pills */}
+                        <div className="space-y-1 min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <CardTitle className="text-lg sm:text-xl font-bold truncate">
+                              {selectedCollection.title}
+                            </CardTitle>
+                            <Badge variant="outline" className="text-[11px] font-mono shrink-0">
+                              Research Dataset
+                            </Badge>
+                            {selectedVersion && (
+                              <button
+                                type="button"
+                                disabled={saving}
+                                onClick={() => void handleTogglePublication()}
+                                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold transition-all cursor-pointer border ${
+                                  selectedVersion.publication_status === "published"
+                                    ? "bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-500/30 hover:bg-sky-500/20"
+                                    : "bg-muted text-muted-foreground border-border hover:bg-muted/80"
+                                }`}
+                                title={
+                                  selectedVersion.publication_status === "published"
+                                    ? "Public to all researchers. Click to switch to Private."
+                                    : "Private to lab. Click to publish for researchers."
+                                }
+                              >
+                                {selectedVersion.publication_status === "published" ? (
+                                  <>
+                                    <Globe className="w-3 h-3 text-sky-500" />
+                                    <span>{language === "kh" ? "សាធារណៈ" : "Public"}</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Lock className="w-3 h-3" />
+                                    <span>{language === "kh" ? "ឯកជន" : "Private"}</span>
+                                  </>
+                                )}
+                              </button>
+                            )}
                           </div>
                           {selectedCollection.description && (
-                            <p className="mt-1 text-xs text-muted-foreground">{selectedCollection.description}</p>
+                            <p className="text-xs text-muted-foreground line-clamp-1">
+                              {selectedCollection.description}
+                            </p>
                           )}
                         </div>
-                        <div className="flex items-center gap-2 self-start sm:self-auto">
+
+                        {/* Top Right Quick Actions */}
+                        <div className="flex flex-wrap items-center gap-2 shrink-0">
+                          {selectedVersion && (
+                            <Button
+                              asChild
+                              size="sm"
+                              className="h-8 px-3 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-xs cursor-pointer gap-1.5"
+                            >
+                              <Link href={`/datasets/${selectedVersion.id}`}>
+                                <ExternalLink className="w-3.5 h-3.5" />
+                                <span>{language === "kh" ? "ទំព័រលម្អិត & គំរូ" : "View Route Page"}</span>
+                              </Link>
+                            </Button>
+                          )}
+
                           <Button
-                            variant="default"
+                            variant="outline"
                             size="sm"
                             onClick={() => {
-                              setShowNewDatasetForm(true);
+                              setStage("upload");
                               setDirectTitle(selectedCollection.title + " (Direct Import)");
                             }}
-                            className="text-xs cursor-pointer"
+                            className={`h-8 text-xs font-medium cursor-pointer gap-1.5 ${
+                              stage === "upload" ? "border-primary text-primary bg-primary/10" : ""
+                            }`}
                           >
-                            <Sparkles className="mr-1.5 h-3.5 w-3.5" />
-                            {copy.uploadModeZip} / {copy.uploadModeUrl}
+                            <UploadCloud className="w-3.5 h-3.5 text-primary" />
+                            <span>{language === "kh" ? "ផ្ទុកឯកសារ" : "Upload ZIP/URL"}</span>
                           </Button>
+
                           <Button
                             variant="outline"
                             size="sm"
                             disabled={saving || !token}
                             onClick={() => void createNewVersion()}
-                            className="text-xs cursor-pointer"
+                            className="h-8 text-xs font-medium cursor-pointer gap-1"
                           >
-                            {saving ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
-                            + {copy.createVersion}
+                            {saving ? <Loader2 className="w-3 h-3 animate-spin" /> : <Plus className="w-3 h-3" />}
+                            <span>{copy.createVersion}</span>
                           </Button>
+
+                          {selectedVersion && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              disabled={saving}
+                              onClick={() => void handleDeleteSelectedVersion()}
+                              className="h-8 w-8 p-0 text-muted-foreground hover:text-rose-600 hover:bg-rose-500/10 cursor-pointer rounded-xl"
+                              title={language === "kh" ? "លុបកំណែនេះ" : "Delete this version"}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </Button>
+                          )}
                         </div>
                       </div>
 
-                      {/* Versions Bar */}
-                      {versions.length > 0 && (
-                        <div className="pt-3 border-t">
-                          <div className="flex items-center gap-2">
-                            <span className="text-xs font-semibold text-muted-foreground">{copy.versionsLabel || "Versions"}:</span>
-                            <div className="flex flex-wrap gap-1.5">
-                              {versions.map((ver, idx) => {
-                                const isVerSelected = selectedVersion?.id === ver.id;
-                                const isReady = ver.state === "immutable" && ver.review_status === "approved";
-                                return (
-                                  <button
-                                    key={ver.id}
-                                    type="button"
-                                    onClick={() => void openVersion(ver.id)}
-                                    className={`inline-flex items-center gap-2 rounded-xl px-2.5 py-1 text-xs transition-all cursor-pointer ${
-                                      isVerSelected
-                                        ? "bg-primary text-primary-foreground font-semibold shadow-xs"
-                                        : "bg-muted text-muted-foreground hover:text-foreground hover:bg-muted/80"
-                                    }`}
-                                  >
-                                    <span className="font-mono">v{versions.length - idx} ({ver.id.slice(0, 8)})</span>
-                                    <span className="inline-block h-1.5 w-1.5 rounded-full bg-current opacity-70" />
-                                    <span className="text-[10px] uppercase font-medium">{ver.state}</span>
-                                    {isReady && (
-                                      <span className="rounded-full bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 px-1 py-0 text-[9px] font-bold">
-                                        ✓ Ready
-                                      </span>
-                                    )}
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          </div>
+                      {/* Versions & Workflow Tabs in 1 compact bar */}
+                      <div className="pt-2.5 border-t flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                        {/* Versions Selector */}
+                        <div className="flex items-center gap-1.5 overflow-x-auto text-xs no-scrollbar">
+                          <span className="text-[11px] font-semibold text-muted-foreground shrink-0 mr-1">
+                            {copy.versionsLabel || "Ver"}:
+                          </span>
+                          {versions.map((ver, idx) => {
+                            const isVerSelected = selectedVersion?.id === ver.id;
+                            const isReady = ver.state === "immutable" && ver.review_status === "approved";
+                            return (
+                              <button
+                                key={ver.id}
+                                type="button"
+                                onClick={() => void openVersion(ver.id)}
+                                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-mono transition-all cursor-pointer whitespace-nowrap ${
+                                  isVerSelected
+                                    ? "bg-primary text-primary-foreground font-semibold shadow-xs"
+                                    : "bg-muted text-muted-foreground hover:text-foreground"
+                                }`}
+                              >
+                                <span>v{versions.length - idx}</span>
+                                {isReady && <Check className="w-3 h-3 text-emerald-400" />}
+                              </button>
+                            );
+                          })}
                         </div>
-                      )}
 
-                      {/* Workflow Stage Tabs */}
-                      {selectedVersion && (
-                        <div className="pt-3 border-t flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex flex-wrap items-center gap-2">
+                        {/* Stage Tabs */}
+                        {selectedVersion && (
+                          <div className="flex items-center gap-1 p-0.5 rounded-xl bg-muted/60 border shrink-0">
                             <button
                               type="button"
-                              onClick={() => setStage("upload")}
-                              className={`px-3 py-1.5 rounded-xl text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5 ${
-                                stage === "upload"
-                                  ? "bg-primary/15 text-primary border border-primary/30 font-semibold"
-                                  : "text-muted-foreground hover:bg-muted/60"
+                              onClick={() => {
+                                setStage("samples");
+                                void loadSamples(selectedVersion.id, 1);
+                              }}
+                              className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5 ${
+                                stage === "samples"
+                                  ? "bg-background text-foreground shadow-xs font-semibold"
+                                  : "text-muted-foreground hover:text-foreground"
                               }`}
                             >
-                              <UploadCloud className="h-3.5 w-3.5" />
-                              <span>{copy.uploadArchive || "Upload Archive"}</span>
+                              <Database className="w-3.5 h-3.5 text-primary" />
+                              <span>{copy.samplesExplorer}</span>
                               {selectedVersion.sample_count > 0 && (
-                                <span className="rounded-full bg-primary/20 px-1.5 py-0.2 text-[10px] font-bold">
+                                <Badge variant="secondary" className="text-[10px] px-1 py-0 h-4 font-mono">
                                   {selectedVersion.sample_count}
-                                </span>
+                                </Badge>
                               )}
                             </button>
 
-                            {selectedVersion.sample_count > 0 && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setStage("samples");
-                                  void loadSamples(selectedVersion.id, 1);
-                                }}
-                                className={`px-3 py-1.5 rounded-xl text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5 ${
-                                  stage === "samples"
-                                    ? "bg-primary/15 text-primary border border-primary/30 font-semibold"
-                                    : "text-muted-foreground hover:bg-muted/60"
-                                }`}
-                              >
-                                <Database className="h-3.5 w-3.5" />
-                                <span>{copy.samplesExplorer}</span>
-                                <span className="rounded-full bg-primary/20 px-1.5 py-0.2 text-[10px] font-bold">
-                                  {selectedVersion.sample_count}
-                                </span>
-                              </button>
-                            )}
+                            <button
+                              type="button"
+                              onClick={() => setStage("analytics")}
+                              className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5 ${
+                                stage === "analytics"
+                                  ? "bg-background text-emerald-600 dark:text-emerald-400 shadow-xs font-semibold"
+                                  : "text-muted-foreground hover:text-foreground"
+                              }`}
+                            >
+                              <BarChart3 className="w-3.5 h-3.5 text-emerald-500" />
+                              <span>{copy.datasetHealthAnalytics}</span>
+                            </button>
 
-                            {selectedVersion.sample_count > 0 && (
-                              <button
-                                type="button"
-                                onClick={() => setStage("analytics")}
-                                className={`px-3 py-1.5 rounded-xl text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5 ${
-                                  stage === "analytics"
-                                    ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 font-semibold"
-                                    : "text-muted-foreground hover:bg-muted/60"
-                                }`}
-                              >
-                                <BarChart3 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                                <span>{copy.datasetHealthAnalytics}</span>
-                              </button>
-                            )}
+                            <button
+                              type="button"
+                              onClick={() => setStage("upload")}
+                              className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5 ${
+                                stage === "upload"
+                                  ? "bg-background text-foreground shadow-xs font-semibold"
+                                  : "text-muted-foreground hover:text-foreground"
+                              }`}
+                            >
+                              <UploadCloud className="w-3.5 h-3.5" />
+                              <span>{language === "kh" ? "ផ្ទុកឡើង" : "Upload"}</span>
+                            </button>
 
                             <button
                               type="button"
                               onClick={() => setStage("list")}
-                              className={`px-3 py-1.5 rounded-xl text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5 ${
+                              className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5 ${
                                 stage === "list"
-                                  ? "bg-primary/15 text-primary border border-primary/30 font-semibold"
-                                  : "text-muted-foreground hover:bg-muted/60"
+                                  ? "bg-background text-foreground shadow-xs font-semibold"
+                                  : "text-muted-foreground hover:text-foreground"
                               }`}
                             >
-                              <Info className="h-3.5 w-3.5" />
+                              <Info className="w-3.5 h-3.5" />
                               <span>{copy.overviewTab || "Overview"}</span>
                             </button>
                           </div>
-
-                          {/* Direct One-Click Publish / Public Sharing Controls (No Admin Approval Needed) */}
-                          <div className="flex flex-wrap items-center gap-2">
-                            <button
-                              type="button"
-                              disabled={saving}
-                              onClick={() => void handleTogglePublication()}
-                              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5 border ${
-                                selectedVersion.publication_status === "published"
-                                  ? "bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/40 hover:bg-sky-500/25"
-                                  : "bg-sky-600 text-white border-sky-500 hover:bg-sky-500 shadow-xs"
-                              }`}
-                              title={
-                                selectedVersion.publication_status === "published"
-                                  ? "Currently Public to all researchers. Click to switch to Private."
-                                  : "Click to publish immediately for all researchers (no admin approval required)."
-                              }
-                            >
-                              {saving ? (
-                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                              ) : (
-                                <Globe className="h-3.5 w-3.5" />
-                              )}
-                              <span>
-                                {selectedVersion.publication_status === "published"
-                                  ? language === "kh"
-                                    ? "សាធារណៈសម្រាប់អ្នកស្រាវជ្រាវ (ចុចដាក់ឯកជន)"
-                                    : "Public to Researchers (Make Private)"
-                                  : language === "kh"
-                                  ? "ដាក់ជាសាធារណៈសម្រាប់អ្នកស្រាវជ្រាវ (Make Public)"
-                                  : "Publish to Researchers (Make Public)"}
-                              </span>
-                            </button>
-
-                            {selectedVersion.publication_status === "published" && (
-                              <>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setView("community");
-                                    void loadPublicCatalog("");
-                                  }}
-                                  className="px-2.5 py-1.5 rounded-xl text-xs font-medium border border-sky-500/30 text-sky-600 dark:text-sky-400 hover:bg-sky-500/10 transition-all cursor-pointer flex items-center gap-1"
-                                >
-                                  <Globe className="h-3.5 w-3.5" />
-                                  <span>{language === "kh" ? "មើលក្នុងសហគមន៍" : "Community Hub ↗"}</span>
-                                </button>
-
-                                <Button
-                                  asChild
-                                  variant="outline"
-                                  size="sm"
-                                  className="h-8 px-2.5 rounded-xl text-xs font-semibold border-emerald-500/40 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 transition-all cursor-pointer gap-1.5"
-                                >
-                                  <Link href={`/datasets/${selectedVersion.id}`}>
-                                    <ExternalLink className="h-3.5 w-3.5" />
-                                    <span>{language === "kh" ? "ទំព័រលម្អិត & គំរូ" : "Visual Route Detail ↗"}</span>
-                                  </Link>
-                                </Button>
-                              </>
-                            )}
-
-                            <button
-                              type="button"
-                              disabled={saving}
-                              onClick={() => void handleDeleteSelectedVersion()}
-                              className="px-2.5 py-1.5 rounded-xl text-xs font-medium border border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition-all cursor-pointer flex items-center gap-1"
-                              title={language === "kh" ? "លុបសំណុំទិន្នន័យនេះ" : "Delete this dataset"}
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                              <span>{language === "kh" ? "លុប" : "Delete"}</span>
-                            </button>
-                          </div>
-                        </div>
-                      )}
+                        )}
+                      </div>
                     </CardHeader>
                   </Card>
 
