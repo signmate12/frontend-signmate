@@ -34,7 +34,7 @@
 
 /* ── Light theme (default :root) ── */
 :root {
-  --radius: 0.75rem;
+  --radius: 0.5rem;
   --background: #f8fafc;
   --foreground: #09090b;
   --card: #ffffff;

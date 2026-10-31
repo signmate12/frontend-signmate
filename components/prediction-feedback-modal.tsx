@@ -123,38 +123,47 @@ export function PredictionFeedbackModal({
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-md bg-white dark:bg-[#0a0f1d] border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white p-6 shadow-2xl rounded-2xl">
-        <DialogHeader className="space-y-2">
-          <div className="flex items-center gap-2">
-            <div className="p-2 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400">
-              <AlertCircle className="w-5 h-5" />
+      <DialogContent className="sm:max-w-[440px] bg-white dark:bg-[#0b1120] border border-slate-200/80 dark:border-slate-800/90 text-slate-900 dark:text-white p-0 overflow-hidden shadow-2xl rounded-2xl gap-0">
+        {/* Clean Header */}
+        <DialogHeader className="px-6 pt-5 pb-4 border-b border-slate-100 dark:border-slate-800/80 space-y-0">
+          <div className="flex items-start gap-3.5 pr-6">
+            <div className="w-9 h-9 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0 mt-0.5">
+              <AlertCircle className="w-4.5 h-4.5" />
             </div>
-            <div>
-              <DialogTitle className="text-lg font-bold text-slate-900 dark:text-white">
+            <div className="space-y-1 text-left">
+              <DialogTitle className="text-base font-bold tracking-tight text-slate-900 dark:text-white">
                 {language === "kh" ? "រាយការណ៍បញ្ហានៃការបកប្រែ" : "Report Recognition Issue"}
               </DialogTitle>
-              <DialogDescription className="text-xs text-slate-500 dark:text-slate-400">
+              <DialogDescription className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
                 {language === "kh"
                   ? "ជួយកែតម្រូវការទស្សន៍ទាយរបស់ AI ដើម្បីកែលម្អភាពត្រឹមត្រូវ"
-                  : "Help refine AI prediction accuracy by submitting correct sign annotations"}
+                  : "Submit the correct sign label to help improve AI recognition accuracy."}
               </DialogDescription>
             </div>
           </div>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4 pt-2">
-          {/* Current AI Output */}
-          <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
-            <div>
-              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+        <form onSubmit={handleSubmit} className="px-6 py-4 space-y-4">
+          {/* Current AI Output Banner */}
+          <div className="px-3.5 py-2.5 rounded-lg bg-slate-50 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
                 {language === "kh" ? "ពាក្យដែល AI បានទាយ" : "AI Predicted Output"}
               </p>
-              <p className="text-base font-bold text-slate-900 dark:text-white mt-0.5">
-                {predictedLabel} {khmerLabel && khmerLabel !== predictedLabel ? `(${khmerLabel})` : ""}
+              <p className="text-sm font-bold text-slate-900 dark:text-white truncate mt-0.5">
+                {predictedLabel}{" "}
+                {khmerLabel && khmerLabel !== predictedLabel ? (
+                  <span className="font-normal text-slate-500 dark:text-slate-400">({khmerLabel})</span>
+                ) : (
+                  ""
+                )}
               </p>
             </div>
             {typeof confidence === "number" && (
-              <Badge variant="outline" className="text-xs font-mono font-bold text-emerald-600 dark:text-emerald-400 border-emerald-500/30 bg-emerald-500/10">
+              <Badge
+                variant="outline"
+                className="text-[11px] font-mono font-semibold px-2 py-0.5 rounded-md text-emerald-600 dark:text-emerald-400 border-emerald-500/30 bg-emerald-500/10 shrink-0"
+              >
                 {Math.round(confidence * 100)}%
               </Badge>
             )}
@@ -162,63 +171,86 @@ export function PredictionFeedbackModal({
 
           {/* Intended / Correct Sign */}
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-              {language === "kh" ? "តើកាយវិការនេះជាពាក្យអ្វីពិតប្រាកដ? *" : "What sign was actually performed? *"}
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+              {language === "kh" ? "តើកាយវិការនេះជាពាក្យអ្វីពិតប្រាកដ?" : "What sign was actually performed?"}{" "}
+              <span className="text-rose-500">*</span>
             </label>
             <Input
               value={suggestedLabel}
               onChange={(e) => setSuggestedLabel(e.target.value)}
-              placeholder={language === "kh" ? "ឧ. អរគុណ, ជំរាបសួរ, សុំទោស..." : "e.g. Thank you, Hello, Water..."}
+              placeholder={language === "kh" ? "ឧ. អរគុណ, ជំរាបសួរ, ទឹក..." : "e.g. Thank you, Hello, Water..."}
               required
-              className="h-10 rounded-xl bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white placeholder:text-slate-400"
+              className="h-9 rounded-lg text-xs bg-white dark:bg-slate-900/90 border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus-visible:ring-1 focus-visible:ring-rose-500/60 focus-visible:border-rose-500/60"
             />
           </div>
 
-          {/* Issue Reason Category */}
+          {/* Issue Reason Category (No inner scrollbar, clean radio list) */}
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
               {language === "kh" ? "មូលហេតុនៃបញ្ហា" : "Issue category"}
             </label>
-            <div className="grid grid-cols-1 gap-1.5 max-h-36 overflow-y-auto pr-1">
-              {COMMON_REASONS.map((r) => (
-                <button
-                  type="button"
-                  key={r.id}
-                  onClick={() => setSelectedReason(r.id)}
-                  className={`text-left p-2 rounded-xl text-xs transition-all cursor-pointer flex items-center justify-between border ${
-                    selectedReason === r.id
-                      ? "border-rose-500 bg-rose-500/10 text-rose-700 dark:text-rose-300 font-semibold"
-                      : "border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900 text-slate-600 dark:text-slate-400"
-                  }`}
-                >
-                  <span>{language === "kh" ? r.kh : r.en}</span>
-                  {selectedReason === r.id && <CheckCircle2 className="w-3.5 h-3.5 text-rose-500 shrink-0 ml-1" />}
-                </button>
-              ))}
+            <div className="grid grid-cols-1 gap-1.5">
+              {COMMON_REASONS.map((r) => {
+                const isSelected = selectedReason === r.id;
+                return (
+                  <button
+                    type="button"
+                    key={r.id}
+                    onClick={() => setSelectedReason(r.id)}
+                    className={`w-full text-left px-3 py-2 rounded-lg text-xs transition-all cursor-pointer flex items-center justify-between gap-2.5 border ${
+                      isSelected
+                        ? "border-rose-500/60 bg-rose-500/10 text-rose-700 dark:text-rose-300 font-medium shadow-2xs"
+                        : "border-slate-200/80 dark:border-slate-800/90 bg-white dark:bg-slate-900/40 hover:bg-slate-50 dark:hover:bg-slate-900 text-slate-600 dark:text-slate-400"
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span
+                        className={`w-3.5 h-3.5 rounded-full flex items-center justify-center border shrink-0 transition-colors ${
+                          isSelected
+                            ? "border-rose-500 bg-rose-500"
+                            : "border-slate-300 dark:border-slate-600 bg-transparent"
+                        }`}
+                      >
+                        {isSelected && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
+                      </span>
+                      <span className="truncate">{language === "kh" ? r.kh : r.en}</span>
+                    </div>
+                    {isSelected && <CheckCircle2 className="w-3.5 h-3.5 text-rose-500 dark:text-rose-400 shrink-0" />}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
           {/* Additional details */}
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-              {language === "kh" ? "ចំណាំបន្ថែម (ស្រេចចិត្ត)" : "Additional notes (optional)"}
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+              {language === "kh" ? "ចំណាំបន្ថែម" : "Additional notes"}{" "}
+              <span className="text-[11px] font-normal text-slate-400 dark:text-slate-500">
+                ({language === "kh" ? "ស្រេចចិត្ត" : "optional"})
+              </span>
             </label>
             <Input
               value={customComment}
               onChange={(e) => setCustomComment(e.target.value)}
-              placeholder={language === "kh" ? "បញ្ជាក់បន្ថែមអំពីចលនាដៃ..." : "Describe hand motion, finger orientation, etc."}
-              className="h-9 rounded-xl text-xs bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white placeholder:text-slate-400"
+              placeholder={
+                language === "kh"
+                  ? "បញ្ជាក់បន្ថែមអំពីចលនាដៃ..."
+                  : "Describe hand motion, finger orientation, etc."
+              }
+              className="h-9 rounded-lg text-xs bg-white dark:bg-slate-900/90 border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus-visible:ring-1 focus-visible:ring-rose-500/60 focus-visible:border-rose-500/60"
             />
           </div>
 
-          <DialogFooter className="pt-2 flex items-center justify-end gap-2">
+          {/* Footer Bar */}
+          <DialogFooter className="pt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-end gap-2">
             <Button
               type="button"
               variant="outline"
               size="sm"
               onClick={onClose}
               disabled={isSubmitting}
-              className="rounded-xl text-xs border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              className="h-9 px-4 rounded-lg text-xs font-medium border-slate-200 dark:border-slate-800 bg-transparent text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
             >
               {language === "kh" ? "បោះបង់" : "Cancel"}
             </Button>
@@ -226,7 +258,7 @@ export function PredictionFeedbackModal({
               type="submit"
               size="sm"
               disabled={isSubmitting || !suggestedLabel.trim()}
-              className="rounded-xl text-xs bg-rose-600 hover:bg-rose-500 text-white font-semibold cursor-pointer gap-1.5 shadow-md shadow-rose-600/20"
+              className="h-9 px-4 rounded-lg text-xs bg-rose-600 hover:bg-rose-500 text-white font-semibold cursor-pointer gap-1.5 shadow-sm shadow-rose-600/20 disabled:opacity-50"
             >
               {isSubmitting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
               <span>{language === "kh" ? "បញ្ជូនមតិ" : "Submit Correction"}</span>
