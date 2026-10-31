@@ -2027,17 +2027,19 @@ export default function DashboardPage() {
                 <Sparkles className="w-4 h-4" />
                 <span>{language === "kh" ? "បើកស្ទូឌីយោពេញលេញ" : "Launch Full Studio"}</span>
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setIsRoleCapabilitiesModalOpen(true);
-                  setIsMobileSidebarOpen(false);
-                }}
-                className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer group"
-              >
-                <Award className="w-4 h-4 text-emerald-500 dark:text-emerald-400 group-hover:scale-110 transition-transform" />
-                <span>{language === "kh" ? "សមត្ថភាពតួនាទី" : "Role Capabilities"}</span>
-              </button>
+              {!isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsRoleCapabilitiesModalOpen(true);
+                    setIsMobileSidebarOpen(false);
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer group"
+                >
+                  <Award className="w-4 h-4 text-emerald-500 dark:text-emerald-400 group-hover:scale-110 transition-transform" />
+                  <span>{language === "kh" ? "សមត្ថភាពតួនាទី" : "Role Capabilities"}</span>
+                </button>
+              )}
               <Link
                 href="/"
                 className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
@@ -2081,14 +2083,16 @@ export default function DashboardPage() {
 
         {/* Sticky Pinned Footer */}
         <div className="p-4 lg:p-5 pt-3 border-t border-slate-200 dark:border-slate-800/90 space-y-2 shrink-0 bg-white dark:bg-[#090e1c] z-10">
-          <button
-            type="button"
-            onClick={() => setIsRoleCapabilitiesModalOpen(true)}
-            className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60 transition-all cursor-pointer group"
-          >
-            <Award className="w-4 h-4 text-emerald-500 dark:text-emerald-400 group-hover:scale-110 transition-transform" />
-            <span>{language === "kh" ? "សមត្ថភាពតួនាទី" : "Role Capabilities"}</span>
-          </button>
+          {!isAdmin && (
+            <button
+              type="button"
+              onClick={() => setIsRoleCapabilitiesModalOpen(true)}
+              className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/60 transition-all cursor-pointer group"
+            >
+              <Award className="w-4 h-4 text-emerald-500 dark:text-emerald-400 group-hover:scale-110 transition-transform" />
+              <span>{language === "kh" ? "សមត្ថភាពតួនាទី" : "Role Capabilities"}</span>
+            </button>
+          )}
 
           <Link
             href="/"
@@ -2148,12 +2152,26 @@ export default function DashboardPage() {
                 : language === "kh" ? "ផ្ទាំងគ្រប់គ្រងប្រព័ន្ធ" : "Admin Console"}
             </span>
 
-            {/* Role Badge with Role Capabilities Modal trigger */}
+            {/* Role Badge */}
             <button
               type="button"
-              onClick={() => setIsRoleCapabilitiesModalOpen(true)}
+              onClick={() => {
+                if (isAdmin) {
+                  setActiveNavTab("admin");
+                } else {
+                  setIsRoleCapabilitiesModalOpen(true);
+                }
+              }}
               className="cursor-pointer transition-transform hover:scale-105 active:scale-95"
-              title={language === "kh" ? "ចុចដើម្បីមើលសមត្ថភាពតួនាទីទាំងអស់" : "Click to view all role capabilities & permissions"}
+              title={
+                isAdmin
+                  ? language === "kh"
+                    ? "បើកផ្ទាំងគ្រប់គ្រងប្រព័ន្ធ (Admin Console)"
+                    : "Open Admin Console"
+                  : language === "kh"
+                  ? "ចុចដើម្បីមើលសមត្ថភាពតួនាទីទាំងអស់"
+                  : "Click to view role capabilities & permissions"
+              }
             >
               <Badge
                 variant="outline"
@@ -2170,7 +2188,7 @@ export default function DashboardPage() {
                   : hasResearcherRole
                   ? language === "kh" ? "អ្នកស្រាវជ្រាវ (Researcher)" : "Researcher"
                   : language === "kh" ? "អ្នកប្រើប្រាស់ (User)" : "Citizen Signer"}
-                <span className="ml-1 opacity-70">ⓘ</span>
+                {!isAdmin && <span className="ml-1 opacity-70">ⓘ</span>}
               </Badge>
             </button>
           </div>

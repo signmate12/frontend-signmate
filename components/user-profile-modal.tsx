@@ -772,7 +772,7 @@ export function UserProfileModal({
                                     : language === "kh" ? "អ្នកប្រើប្រាស់ (User)" : "Citizen Signer"}
                                 </p>
                                 <p className="text-[10px] opacity-80">
-                                  {isAdm ? "Full system & user triage" : isRes ? "Datasets & model training" : "Camera translation & dictionary"}
+                                  {isAdm ? "Full system & user triage" : isRes ? "Dataset curation & peer review" : "Camera translation & dictionary"}
                                 </p>
                               </div>
                             </div>
@@ -808,8 +808,8 @@ export function UserProfileModal({
                                   ? "ពាក្យស្នើសុំរបស់អ្នកកំពុងស្ថិតក្នុងការត្រួតពិនិត្យដោយអ្នកគ្រប់គ្រង"
                                   : "Your application is currently under review by administrators"
                                 : language === "kh"
-                                ? "ចូលរួមបង្កើតសំណុំទិន្នន័យ ត្រួតពិនិត្យ និងបង្វឹកម៉ូឌែលផ្ទាល់ខ្លួន"
-                                : "Unlock dataset upload, landmark extraction, and self-service model training"}
+                                ? "ចូលរួមបង្កើតសំណុំទិន្នន័យ ត្រួតពិនិត្យគុណភាព និងចែករំលែកទិន្នន័យកាយវិការដៃ"
+                                : "Unlock dataset upload, samples explorer, and health analytics"}
                             </p>
                           </div>
                         </div>
