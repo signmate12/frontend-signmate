@@ -28,6 +28,8 @@ import {
   Tag,
   Grid,
   List,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import { useAuth } from "@/app/auth-provider";
 import { useLanguage } from "@/components/language-provider";
@@ -70,6 +72,32 @@ export function DatasetDetailView({ datasetId }: DatasetDetailViewProps) {
   >(null);
   const [copiedDoi, setCopiedDoi] = useState(false);
   const [brokenImages, setBrokenImages] = useState<Record<string, boolean>>({});
+
+  const currentSampleIndex = useMemo(() => {
+    if (!activeLightboxSample || !dataset?.samples) return -1;
+    return dataset.samples.findIndex((s) => s.id === activeLightboxSample.id);
+  }, [activeLightboxSample, dataset?.samples]);
+
+  const handlePrevSample = useCallback(() => {
+    if (!dataset?.samples || currentSampleIndex <= 0) return;
+    setActiveLightboxSample(dataset.samples[currentSampleIndex - 1]);
+  }, [currentSampleIndex, dataset?.samples]);
+
+  const handleNextSample = useCallback(() => {
+    if (!dataset?.samples || currentSampleIndex < 0 || currentSampleIndex >= dataset.samples.length - 1) return;
+    setActiveLightboxSample(dataset.samples[currentSampleIndex + 1]);
+  }, [currentSampleIndex, dataset?.samples]);
+
+  useEffect(() => {
+    if (!activeLightboxSample) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "ArrowLeft") handlePrevSample();
+      else if (e.key === "ArrowRight") handleNextSample();
+      else if (e.key === "Escape") setActiveLightboxSample(null);
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [activeLightboxSample, handlePrevSample, handleNextSample]);
 
   const fetchDatasetDetails = useCallback(
     async (currentPage = page, classFilter = selectedClass, splitFilter = selectedSplit, search = searchQuery) => {
@@ -894,18 +922,45 @@ export function DatasetDetailView({ datasetId }: DatasetDetailViewProps) {
             </div>
 
             {/* Modal Image Viewport */}
-            <div className="flex-1 p-4 flex items-center justify-center bg-black/95 overflow-hidden">
+            <div className="relative flex-1 p-4 flex items-center justify-center bg-black/95 overflow-hidden">
+              {currentSampleIndex > 0 && (
+                <button
+                  type="button"
+                  onClick={handlePrevSample}
+                  className="absolute left-3 top-1/2 -translate-y-1/2 z-10 w-9 h-9 rounded-full bg-slate-900/80 border border-slate-700 text-white flex items-center justify-center hover:bg-slate-800 transition-all cursor-pointer shadow-lg"
+                  title="Previous sample (Left Arrow)"
+                >
+                  <ChevronLeft className="w-5 h-5" />
+                </button>
+              )}
+
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={activeLightboxSample.preview_url || ""}
                 alt={activeLightboxSample.filename}
                 className="max-h-[70vh] w-auto max-w-full object-contain rounded-xl select-none"
               />
+
+              {dataset?.samples && currentSampleIndex >= 0 && currentSampleIndex < dataset.samples.length - 1 && (
+                <button
+                  type="button"
+                  onClick={handleNextSample}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 z-10 w-9 h-9 rounded-full bg-slate-900/80 border border-slate-700 text-white flex items-center justify-center hover:bg-slate-800 transition-all cursor-pointer shadow-lg"
+                  title="Next sample (Right Arrow)"
+                >
+                  <ChevronRight className="w-5 h-5" />
+                </button>
+              )}
             </div>
 
             {/* Modal Footer info */}
             <div className="p-3 px-6 bg-slate-900 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
               <div className="flex items-center gap-3">
+                {currentSampleIndex >= 0 && dataset?.samples && (
+                  <span className="font-semibold text-white">
+                    {currentSampleIndex + 1} / {dataset.samples.length}
+                  </span>
+                )}
                 <span>Split: <strong>{activeLightboxSample.split}</strong></span>
                 <span>Type: <strong>{activeLightboxSample.content_type}</strong></span>
               </div>
