@@ -21,6 +21,7 @@ import {
   Loader2,
   Link2,
   Download,
+  Play,
   Plus,
   RefreshCw,
   Search,
@@ -302,17 +303,22 @@ export function DatasetResearchWorkspace({
     }
   }, [token]);
 
+  const [researcherTrainScope, setResearcherTrainScope] = useState<"all" | "current">("all");
+
   const handleTrainSubmit = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    if (!token || !selectedVersion) return;
-    const tag = modelVersionInput.trim() || `model-${selectedVersion.id.slice(0, 8)}`;
+    if (!token) return;
+    const defaultTag = researcherTrainScope === "all"
+      ? `cadt20-all-datasets-${Date.now().toString().slice(-4)}`
+      : `model-${selectedVersion?.id.slice(0, 8) || "run"}`;
+    const cleanTag = (modelVersionInput.trim() || defaultTag).toLowerCase().replace(/[^a-z0-9._-]/g, "-");
     setSubmittingTraining(true);
     setError("");
     try {
-      const job = await submitResearcherTrainingJob(apiUrl, token, {
-        dataset_version_id: selectedVersion.id,
-        model_version: tag,
-      });
+      const payload = researcherTrainScope === "all"
+        ? { train_all: true, model_version: cleanTag }
+        : { dataset_version_id: selectedVersion?.id, model_version: cleanTag };
+      const job = await submitResearcherTrainingJob(apiUrl, token, payload);
       setNotice(`${copy.trainingJobQueued} ${job.id}`);
       setLastSubmittedJobId(job.id);
       setModelVersionInput("");
@@ -2462,6 +2468,99 @@ export function DatasetResearchWorkspace({
                               {copy.samplesExplorer}
                             </Button>
                           </div>
+                        </div>
+
+                        {/* Training Scope Selector & Launcher */}
+                        <div className="rounded-2xl border p-4 bg-slate-50 dark:bg-slate-900/60 space-y-4">
+                          <div className="flex items-center justify-between gap-3 flex-wrap">
+                            <div className="flex items-center gap-2">
+                              <Play className="h-4 w-4 text-emerald-500 fill-emerald-500" />
+                              <h4 className="text-sm font-bold">
+                                {language === "kh" ? "ចាប់ផ្តើមការបង្វឹកម៉ូដែល AI" : "Launch AI Model Training"}
+                              </h4>
+                            </div>
+                            <div className="flex items-center gap-1.5 p-1 rounded-xl bg-slate-200/60 dark:bg-slate-800">
+                              <button
+                                type="button"
+                                onClick={() => setResearcherTrainScope("all")}
+                                className={`px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer ${
+                                  researcherTrainScope === "all"
+                                    ? "bg-white dark:bg-slate-700 text-teal-600 dark:text-teal-400 shadow-xs"
+                                    : "text-slate-500 hover:text-slate-900 dark:hover:text-slate-200"
+                                }`}
+                              >
+                                <Globe className="w-3 h-3" />
+                                <span>{language === "kh" ? "សំណុំទិន្នន័យទាំងអស់" : "All Datasets"}</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setResearcherTrainScope("current")}
+                                className={`px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer ${
+                                  researcherTrainScope === "current"
+                                    ? "bg-white dark:bg-slate-700 text-teal-600 dark:text-teal-400 shadow-xs"
+                                    : "text-slate-500 hover:text-slate-900 dark:hover:text-slate-200"
+                                }`}
+                              >
+                                <Database className="w-3 h-3" />
+                                <span>{language === "kh" ? "សំណុំទិន្នន័យបច្ចុប្បន្ន" : "Current Dataset"}</span>
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="text-xs text-muted-foreground leading-relaxed">
+                            {researcherTrainScope === "all" ? (
+                              <p className="flex items-center gap-1.5 text-teal-700 dark:text-teal-300">
+                                <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                                <span>
+                                  {language === "kh"
+                                    ? "របៀបបង្វឹកទាំងអស់៖ សំណុំទិន្នន័យដែលបានបោះពុម្ពទាំងអស់ត្រូវបានប្រមូល និងបង្វឹកបញ្ចូលគ្នាទៅក្នុងម៉ូដែលតែមួយ ដោយស្វ័យប្រវត្តិកាត់បន្ថយគំរូស្ទួន។"
+                                    : "All Datasets Mode: Aggregates and merges all available published datasets into a unified model, automatically deduplicating identical samples."}
+                                </span>
+                              </p>
+                            ) : (
+                              <p>
+                                {language === "kh"
+                                  ? `បង្វឹកដោយប្រើតែសំណុំទិន្នន័យ "${selectedCollection?.title || "Current"}" (${selectedVersion.sample_count} គំរូ)។`
+                                  : `Train incrementally using only "${selectedCollection?.title || "Current"}" (${selectedVersion.sample_count} samples).`}
+                              </p>
+                            )}
+                          </div>
+
+                          <form onSubmit={handleTrainSubmit} className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                            <div className="sm:col-span-8 space-y-1">
+                              <label className="text-xs font-bold text-muted-foreground">
+                                {language === "kh" ? "ឈ្មោះកំណែម៉ូដែលថ្មី" : "Target Model Version Tag"}
+                              </label>
+                              <input
+                                type="text"
+                                value={modelVersionInput}
+                                onChange={(e) => setModelVersionInput(e.target.value)}
+                                placeholder={researcherTrainScope === "all" ? "cadt20-all-datasets-v1" : `model-${selectedVersion.id.slice(0, 8)}`}
+                                disabled={submittingTraining}
+                                className="w-full px-3 py-2 rounded-xl text-xs font-mono bg-white dark:bg-slate-950 border text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+                              />
+                            </div>
+                            <div className="sm:col-span-4">
+                              <Button
+                                type="submit"
+                                disabled={submittingTraining}
+                                className="w-full h-9 rounded-xl bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-white font-bold text-xs gap-1.5 cursor-pointer"
+                              >
+                                {submittingTraining ? (
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                ) : (
+                                  <Play className="w-3.5 h-3.5 fill-white" />
+                                )}
+                                <span>
+                                  {submittingTraining
+                                    ? "Queuing..."
+                                    : researcherTrainScope === "all"
+                                    ? (language === "kh" ? "បង្វឹកទាំងអស់ (Train All)" : "Train All Datasets")
+                                    : (language === "kh" ? "បង្វឹកសំណុំទិន្នន័យ" : "Train Dataset")}
+                                </span>
+                              </Button>
+                            </div>
+                          </form>
                         </div>
 
                         {/* Recent unified training models if any exist for live testing */}

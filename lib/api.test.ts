@@ -38,6 +38,8 @@ import {
   getModelRelease,
   retireModelRelease,
   getModelReleaseEvents,
+  createTrainingJob,
+  getEligibleTrainingDatasets,
   submitResearcherTrainingJob,
   listResearcherTrainingJobs,
   getResearcherTrainingJob,
@@ -1004,6 +1006,97 @@ describe("api helpers", () => {
         fetcher,
       ),
     ).rejects.toThrow("Dataset is not eligible for training");
+  });
+
+  it("submitResearcherTrainingJob supports train_all multi-dataset mode", async () => {
+    const multiJob = {
+      id: "job-all-datasets-1",
+      state: "queued",
+      model_version: "all-cadt20-v1",
+      dataset: {
+        title: "All Eligible Datasets (3 collections)",
+        sample_count: 850,
+        train_all: true,
+      },
+    };
+    const fetcher = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ data: multiJob }), {
+        status: 202,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+
+    const result = await submitResearcherTrainingJob(
+      "http://localhost:8000",
+      "researcher-token",
+      { train_all: true, model_version: "all-cadt20-v1" },
+      fetcher,
+    );
+
+    expect(result).toEqual(multiJob);
+    expect(fetcher).toHaveBeenCalledWith(
+      "http://localhost:8000/api/v1/training/jobs",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ train_all: true, model_version: "all-cadt20-v1" }),
+      }),
+    );
+  });
+
+  it("createTrainingJob supports admin train_all with multiple dataset IDs", async () => {
+    const adminJob = {
+      id: "job-admin-all-1",
+      state: "queued",
+      model_version: "admin-all-v1",
+    };
+    const fetcher = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ data: adminJob }), {
+        status: 202,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+
+    const result = await createTrainingJob(
+      "http://localhost:8000",
+      "admin-token",
+      { train_all: true, dataset_version_ids: ["ds-1", "ds-2"], model_version: "admin-all-v1" },
+      fetcher,
+    );
+
+    expect(result).toEqual(adminJob);
+    expect(fetcher).toHaveBeenCalledWith(
+      "http://localhost:8000/api/v1/training/admin/jobs",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ train_all: true, dataset_version_ids: ["ds-1", "ds-2"], model_version: "admin-all-v1" }),
+      }),
+    );
+  });
+
+  it("getEligibleTrainingDatasets fetches eligible datasets list", async () => {
+    const eligibleData = {
+      items: [
+        { id: "ds-1", title: "PoliceAI", sample_count: 588 },
+        { id: "ds-2", title: "Medical", sample_count: 120 },
+      ],
+      total_datasets: 2,
+      total_samples: 708,
+    };
+    const fetcher = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ data: eligibleData }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+
+    const result = await getEligibleTrainingDatasets("http://localhost:8000", "admin-token", fetcher);
+    expect(result).toEqual(eligibleData);
+    expect(fetcher).toHaveBeenCalledWith(
+      "http://localhost:8000/api/v1/training/eligible-datasets",
+      expect.objectContaining({
+        headers: { Authorization: "Bearer admin-token" },
+      }),
+    );
   });
 
   it("listResearcherTrainingJobs fetches jobs from researcher endpoint", async () => {

@@ -1174,10 +1174,33 @@ export async function listTrainingJobs(
   return payload.data ?? [];
 }
 
+export type TrainingJobCreatePayload = {
+  dataset_version_id?: string;
+  dataset_version_ids?: string[];
+  train_all?: boolean;
+  model_version: string;
+};
+
+export type EligibleTrainingDatasetItem = {
+  id: string;
+  title: string;
+  sample_count: number;
+  label_set?: string;
+  state?: string;
+  validation_status?: string;
+  review_status?: string;
+};
+
+export type EligibleTrainingDatasetsResponse = {
+  items: EligibleTrainingDatasetItem[];
+  total_datasets: number;
+  total_samples: number;
+};
+
 export async function createTrainingJob(
   baseUrl: string,
   token: string,
-  body: { dataset_version_id: string; model_version: string },
+  body: TrainingJobCreatePayload,
   fetcher: Fetcher = fetch,
 ): Promise<TrainingJobItem> {
   const response = await fetcher(`${baseUrl.replace(/\/$/, "")}/api/v1/training/admin/jobs`, {
@@ -1360,7 +1383,7 @@ export async function getTrainingJobEvents(
 export async function submitResearcherTrainingJob(
   baseUrl: string,
   token: string,
-  body: { dataset_version_id: string; model_version: string },
+  body: TrainingJobCreatePayload,
   fetcher: Fetcher = fetch,
 ): Promise<TrainingJobItem> {
   const response = await fetcher(`${baseUrl.replace(/\/$/, "")}/api/v1/training/jobs`, {
@@ -1413,6 +1436,30 @@ export async function listResearcherTrainingJobs(
   }
 
   return payload.data ?? [];
+}
+
+export async function getEligibleTrainingDatasets(
+  baseUrl: string,
+  token: string,
+  fetcher: Fetcher = fetch,
+): Promise<EligibleTrainingDatasetsResponse> {
+  const response = await fetcher(`${baseUrl.replace(/\/$/, "")}/api/v1/training/eligible-datasets`, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  });
+
+  const payload = (await response.json().catch(() => ({}))) as {
+    data?: EligibleTrainingDatasetsResponse;
+    detail?: string;
+    message?: string;
+  };
+
+  if (!response.ok) {
+    throw new Error(payload.message || payload.detail || "Failed to fetch eligible training datasets");
+  }
+
+  return payload.data ?? { items: [], total_datasets: 0, total_samples: 0 };
 }
 
 export async function getResearcherTrainingJob(
