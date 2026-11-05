@@ -195,7 +195,7 @@ const OVERVIEW_SAMPLE_SIGNS = [
     descEn: "Gentle inquiry showing warmth, care and connection.",
   },
   {
-    key: "yes",
+    key: "help",
     khmer: "ជួយខ្ញុំផង",
     english: "Please help me",
     phonetic: "Chuoy khnhom phong",
@@ -206,6 +206,45 @@ const OVERVIEW_SAMPLE_SIGNS = [
     difficulty: "Essential",
     descKh: "កាយវិការសុំជំនួយដោយភាពថ្លៃថ្នូរ និងបន្ទាន់",
     descEn: "Polite request for everyday or urgent assistance.",
+  },
+  {
+    key: "love",
+    khmer: "ស្រឡាញ់",
+    english: "Love / Care",
+    phonetic: "Srolanh",
+    categoryKh: "អារម្មណ៍",
+    categoryEn: "Emotion",
+    categoryKey: "courtesy",
+    confidence: 0.97,
+    difficulty: "Beginner",
+    descKh: "លាតមេដៃ ចង្អុលដៃ និងកូនដៃ បង្ហាញក្តីស្រឡាញ់",
+    descEn: "Thumb, index, and pinky extended in the universal I-Love-You handshape.",
+  },
+  {
+    key: "sorry",
+    khmer: "សុំទោស",
+    english: "Excuse me / Sorry",
+    phonetic: "Som toh",
+    categoryKh: "ការគួរសម",
+    categoryEn: "Courtesy",
+    categoryKey: "courtesy",
+    confidence: 0.95,
+    difficulty: "Beginner",
+    descKh: "កណ្តាប់ដៃត្រដុសជារង្វង់តូចលើដើមទ្រូងដោយសុភាព",
+    descEn: "Closed S-hand rubbing gently in a small circular motion.",
+  },
+  {
+    key: "water",
+    khmer: "ទឹក",
+    english: "Water",
+    phonetic: "Tuek",
+    categoryKh: "ជីវិតប្រចាំថ្ងៃ",
+    categoryEn: "Daily Life",
+    categoryKey: "conversation",
+    confidence: 0.95,
+    difficulty: "Beginner",
+    descKh: "ម្រាមដៃបី (W handshape) ប៉ះចង្កាពីរដង",
+    descEn: "Three fingers extended (W-handshape) tapping twice near the chin.",
   },
   {
     key: "bye",
@@ -246,6 +285,23 @@ export default function DashboardPage() {
   const [selectedSampleIndex, setSelectedSampleIndex] = useState(0);
   const [sampleCategoryFilter, setSampleCategoryFilter] = useState<string>("all");
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
+  // Close mobile sidebar on ESC key or navigation, with body scroll-lock
+  useEffect(() => {
+    if (!isMobileSidebarOpen) return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setIsMobileSidebarOpen(false);
+    };
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isMobileSidebarOpen]);
 
   const [isApiHealthy, setIsApiHealthy] = useState<boolean | null>(null);
   const [activeModel, setActiveModel] = useState<ActiveModelInfo | null>(null);
@@ -266,7 +322,6 @@ export default function DashboardPage() {
   const [feedbackModalOpen, setFeedbackModalOpen] = useState(false);
   const [isPracticeQuizOpen, setIsPracticeQuizOpen] = useState(false);
   const [isMeetingExtensionOpen, setIsMeetingExtensionOpen] = useState(false);
-  const [challengeStreak, setChallengeStreak] = useState(0);
   const [feedbackMeta, setFeedbackMeta] = useState<{
     predictedLabel: string;
     khmerLabel?: string;
@@ -1979,10 +2034,11 @@ export default function DashboardPage() {
 
       {/* ── Mobile Sidebar Drawer (Overlay) ── */}
       {isMobileSidebarOpen && (
-        <div className="fixed inset-0 z-50 flex md:hidden">
+        <div role="dialog" aria-modal="true" aria-label={language === "kh" ? "ម៉ឺនុយរុករក" : "Navigation menu"} className="fixed inset-0 z-50 flex md:hidden" tabIndex={-1}>
           {/* Backdrop */}
           <div
             className="fixed inset-0 bg-black/75 backdrop-blur-xs animate-in fade-in duration-200"
+            aria-hidden="true"
             onClick={() => setIsMobileSidebarOpen(false)}
           />
 
@@ -2003,7 +2059,8 @@ export default function DashboardPage() {
                 variant="ghost"
                 size="icon"
                 onClick={() => setIsMobileSidebarOpen(false)}
-                className="h-8 w-8 rounded-lg text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800"
+                aria-label={language === "kh" ? "កែនុត" : "Close"}
+                className="h-8 w-8 rounded-lg text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-100"
               >
                 <X className="w-4 h-4" />
               </Button>
@@ -2245,9 +2302,9 @@ export default function DashboardPage() {
             VIEW A: OVERVIEW & 3D GESTURE SAMPLES (activeNavTab === "dashboard")
             ══════════════════════════════════════════════════════════════ */}
         {activeNavTab === "dashboard" && (
-          <div className="space-y-6 animate-in fade-in duration-200">
+          <div className="space-y-6 animate-page-enter animate-stagger-up">
             {/* ── Modernized Glassmorphic Welcome Card ── */}
-            <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-50/90 via-white to-slate-50 dark:from-emerald-950/40 dark:via-slate-900/80 dark:to-[#080c18] border border-emerald-200/80 dark:border-emerald-500/20 p-6 sm:p-7 shadow-lg dark:shadow-xl">
+            <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-50/90 via-white to-slate-50 dark:from-emerald-950/40 dark:via-slate-900/80 dark:to-[#080c18] border border-emerald-200/80 dark:border-emerald-500/20 p-6 sm:p-7 shadow-lg dark:shadow-xl animate-stagger-up" style={{ animationDelay: "40ms" }}>
               <div className="absolute top-0 right-0 w-96 h-96 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
 
               <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
@@ -2495,9 +2552,10 @@ export default function DashboardPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <div
                 onClick={() => setActiveNavTab("detection")}
-                className="p-4 rounded-2xl bg-white dark:bg-[#0e1526] border border-slate-200 dark:border-slate-800 hover:border-emerald-500/40 hover:bg-slate-50 dark:hover:bg-slate-900/60 transition-all cursor-pointer group space-y-2.5 shadow-xs"
+                className="p-4 rounded-2xl bg-white dark:bg-[#0e1526] border border-slate-200 dark:border-slate-800 hover:border-emerald-500/40 hover:bg-slate-50 dark:hover:bg-slate-900/60 transition-all cursor-pointer group card-cinematic space-y-2.5 shadow-xs animate-stagger-up"
+                style={{ animationDelay: "60ms" }}
               >
-                <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-500 dark:text-emerald-400 border border-emerald-500/20 flex items-center justify-center group-hover:scale-105 transition-transform">
+                <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-500 dark:text-emerald-400 border border-emerald-500/20 flex items-center justify-center group-hover:scale-110 transition-transform duration-300">
                   <Hand className="w-5 h-5" />
                 </div>
                 <div>
@@ -2512,9 +2570,10 @@ export default function DashboardPage() {
 
               <div
                 onClick={() => setActiveNavTab("media")}
-                className="p-4 rounded-2xl bg-white dark:bg-[#0e1526] border border-slate-200 dark:border-slate-800 hover:border-cyan-500/40 hover:bg-slate-50 dark:hover:bg-slate-900/60 transition-all cursor-pointer group space-y-2.5 shadow-xs"
+                className="p-4 rounded-2xl bg-white dark:bg-[#0e1526] border border-slate-200 dark:border-slate-800 hover:border-cyan-500/40 hover:bg-slate-50 dark:hover:bg-slate-900/60 transition-all cursor-pointer group card-cinematic space-y-2.5 shadow-xs animate-stagger-up"
+                style={{ animationDelay: "140ms" }}
               >
-                <div className="w-10 h-10 rounded-xl bg-cyan-500/10 text-cyan-500 dark:text-cyan-400 border border-cyan-500/20 flex items-center justify-center group-hover:scale-105 transition-transform">
+                <div className="w-10 h-10 rounded-xl bg-cyan-500/10 text-cyan-500 dark:text-cyan-400 border border-cyan-500/20 flex items-center justify-center group-hover:scale-110 transition-transform duration-300">
                   <Upload className="w-5 h-5" />
                 </div>
                 <div>
@@ -2529,9 +2588,10 @@ export default function DashboardPage() {
 
               <div
                 onClick={() => setActiveNavTab("vocabulary")}
-                className="p-4 rounded-2xl bg-white dark:bg-[#0e1526] border border-slate-200 dark:border-slate-800 hover:border-amber-500/40 hover:bg-slate-50 dark:hover:bg-slate-900/60 transition-all cursor-pointer group space-y-2.5 shadow-xs"
+                className="p-4 rounded-2xl bg-white dark:bg-[#0e1526] border border-slate-200 dark:border-slate-800 hover:border-amber-500/40 hover:bg-slate-50 dark:hover:bg-slate-900/60 transition-all cursor-pointer group card-cinematic space-y-2.5 shadow-xs animate-stagger-up"
+                style={{ animationDelay: "220ms" }}
               >
-                <div className="w-10 h-10 rounded-xl bg-amber-500/10 text-amber-500 dark:text-amber-400 border border-amber-500/20 flex items-center justify-center group-hover:scale-105 transition-transform">
+                <div className="w-10 h-10 rounded-xl bg-amber-500/10 text-amber-500 dark:text-amber-400 border border-amber-500/20 flex items-center justify-center group-hover:scale-110 transition-transform duration-300">
                   <BookOpen className="w-5 h-5" />
                 </div>
                 <div>
@@ -2546,9 +2606,10 @@ export default function DashboardPage() {
 
               <div
                 onClick={() => setActiveNavTab("text-to-sign")}
-                className="p-4 rounded-2xl bg-white dark:bg-[#0e1526] border border-slate-200 dark:border-slate-800 hover:border-indigo-500/40 hover:bg-slate-50 dark:hover:bg-slate-900/60 transition-all cursor-pointer group space-y-2.5 shadow-xs"
+                className="p-4 rounded-2xl bg-white dark:bg-[#0e1526] border border-slate-200 dark:border-slate-800 hover:border-indigo-500/40 hover:bg-slate-50 dark:hover:bg-slate-900/60 transition-all cursor-pointer group card-cinematic space-y-2.5 shadow-xs animate-stagger-up"
+                style={{ animationDelay: "300ms" }}
               >
-                <div className="w-10 h-10 rounded-xl bg-indigo-500/10 text-indigo-500 dark:text-indigo-400 border border-indigo-500/20 flex items-center justify-center group-hover:scale-105 transition-transform">
+                <div className="w-10 h-10 rounded-xl bg-indigo-500/10 text-indigo-500 dark:text-indigo-400 border border-indigo-500/20 flex items-center justify-center group-hover:scale-110 transition-transform duration-300">
                   <Languages className="w-5 h-5" />
                 </div>
                 <div>
@@ -2563,7 +2624,7 @@ export default function DashboardPage() {
             </div>
 
             {/* ── 3D GESTURE SAMPLE PLAYGROUND (Side-by-Side: Info + VolumetricHologramHand) ── */}
-            <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1526] p-5 sm:p-6 space-y-4 shadow-xs">
+            <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1526] p-5 sm:p-6 space-y-4 shadow-xs animate-stagger-up" style={{ animationDelay: "120ms" }}>
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-200 dark:border-slate-800">
                 <div className="flex items-center gap-2.5">
                   <div className="w-8 h-8 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-500 dark:text-emerald-400">
@@ -2604,11 +2665,12 @@ export default function DashboardPage() {
                     key={item.key}
                     type="button"
                     onClick={() => setSelectedSampleIndex(idx)}
-                    className={`px-4 py-2.5 rounded-xl text-sm font-bold transition-all cursor-pointer flex items-center gap-2 ${
+                    className={`px-4 py-2.5 rounded-xl text-sm font-bold transition-all duration-200 cursor-pointer flex items-center gap-2 animate-count-up ${
                       selectedSampleIndex === idx
                         ? "bg-emerald-500 text-slate-950 font-bold shadow-md shadow-emerald-500/20 scale-[1.02]"
-                        : "bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white"
+                        : "bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white hover:scale-105"
                     }`}
+                    style={{ animationDelay: `${idx * 40}ms` }}
                   >
                     <span>{item.khmer}</span>
                     <span className="text-xs opacity-75">({item.english.split("/")[0].trim()})</span>
@@ -2628,7 +2690,7 @@ export default function DashboardPage() {
                       {currentSample.difficulty}
                     </Badge>
                     <span className="text-xs font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                      {Math.round(currentSample.confidence * 100)}% Match
+                      {language === "kh" ? "មកដែលដឹង" : "Demo match"}
                     </span>
                   </div>
 
@@ -2685,7 +2747,7 @@ export default function DashboardPage() {
                 </div>
 
                 {/* Right: Embedded 3D Volumetric Hologram Hand (7 cols) */}
-                <div className="lg:col-span-7 h-72 sm:h-80 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-[#030712] relative shadow-inner">
+                <div className="lg:col-span-7 h-72 sm:h-80 rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-[#030712] relative shadow-inner animate-stagger-up neon-glow-emerald" style={{ animationDelay: "200ms" }}>
                   <VolumetricHologramHand
                     signKey={currentSample.key}
                     signKhmer={currentSample.khmer}
@@ -2725,11 +2787,10 @@ export default function DashboardPage() {
                       const report = {
                         generated_at: new Date().toISOString(),
                         user: user?.name || "SignMate Signer",
-                        active_model: activeModel?.model_version || "LSTM-Residual",
+                        active_model: activeModel?.model_version || "Not loaded",
                         signs_recognized_count: history.length,
                         average_confidence_pct: avgConfidence,
                         saved_favorites_count: favoriteSigns.length,
-                        challenge_streak: challengeStreak,
                         recent_transcript: history.slice(0, 25),
                       };
                       const blob = new Blob([JSON.stringify(report, null, 2)], {
@@ -2759,30 +2820,30 @@ export default function DashboardPage() {
                 </div>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="p-4 rounded-2xl bg-white dark:bg-[#0e1526] border border-slate-200 dark:border-slate-800/90 shadow-xs flex flex-col justify-between">
+                <div className="p-4 rounded-2xl bg-white dark:bg-[#0e1526] border border-slate-200 dark:border-slate-800/90 shadow-xs flex flex-col justify-between card-cinematic animate-stagger-up" style={{ animationDelay: "80ms" }}>
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
                       {language === "kh" ? "កាយវិការបានស្គាល់" : "Signs Recognized"}
                     </span>
-                    <div className="w-7 h-7 rounded-lg bg-emerald-500/10 text-emerald-500 dark:text-emerald-400 flex items-center justify-center">
+                    <div className="w-7 h-7 rounded-lg bg-emerald-500/10 text-emerald-500 dark:text-emerald-400 flex items-center justify-center group-hover:scale-110 transition-transform">
                       <Scan className="w-4 h-4" />
                     </div>
                   </div>
                   <div>
                     <span className="text-3xl font-black text-slate-900 dark:text-white">{history.length}</span>
                     <p className="text-[11px] text-emerald-600 dark:text-emerald-400 mt-1 flex items-center gap-1 font-medium">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                       {language === "kh" ? "ក្នុងវគ្គបច្ចុប្បន្ន" : "Active session records"}
                     </p>
                   </div>
                 </div>
 
-                <div className="p-4 rounded-2xl bg-white dark:bg-[#0e1526] border border-slate-200 dark:border-slate-800/90 shadow-xs flex flex-col justify-between">
+                <div className="p-4 rounded-2xl bg-white dark:bg-[#0e1526] border border-slate-200 dark:border-slate-800/90 shadow-xs flex flex-col justify-between card-cinematic animate-stagger-up" style={{ animationDelay: "160ms" }}>
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
                       {language === "kh" ? "កម្រិតភាពជឿជាក់ជាមធ្យម" : "Avg Confidence"}
                     </span>
-                    <div className="w-7 h-7 rounded-lg bg-cyan-500/10 text-cyan-500 dark:text-cyan-400 flex items-center justify-center">
+                    <div className="w-7 h-7 rounded-lg bg-cyan-500/10 text-cyan-500 dark:text-cyan-400 flex items-center justify-center group-hover:scale-110 transition-transform">
                       <TrendingUp className="w-4 h-4" />
                     </div>
                   </div>
@@ -2795,39 +2856,39 @@ export default function DashboardPage() {
                   </div>
                 </div>
 
-                <div className="p-4 rounded-2xl bg-white dark:bg-[#0e1526] border border-slate-200 dark:border-slate-800/90 shadow-xs flex flex-col justify-between">
+                <div className="p-4 rounded-2xl bg-white dark:bg-[#0e1526] border border-slate-200 dark:border-slate-800/90 shadow-xs flex flex-col justify-between card-cinematic animate-stagger-up" style={{ animationDelay: "240ms" }}>
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
                       {language === "kh" ? "វាក្យសព្ទស្តង់ដារ" : "KSL Vocabulary"}
                     </span>
-                    <div className="w-7 h-7 rounded-lg bg-amber-500/10 text-amber-500 dark:text-amber-400 flex items-center justify-center">
+                    <div className="w-7 h-7 rounded-lg bg-amber-500/10 text-amber-500 dark:text-amber-400 flex items-center justify-center group-hover:scale-110 transition-transform">
                       <BookOpen className="w-4 h-4" />
                     </div>
                   </div>
                   <div>
-                    <span className="text-3xl font-black text-slate-900 dark:text-white">10+</span>
+                    <span className="text-3xl font-black text-slate-900 dark:text-white">{activeModel?.num_classes ?? "—"}</span>
                     <p className="text-[11px] text-amber-600 dark:text-amber-400 mt-1 flex items-center gap-1 font-medium">
-                      <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
                       {language === "kh" ? "កាយវិការមូលដ្ឋាន" : "Standard signs library"}
                     </p>
                   </div>
                 </div>
 
-                <div className="p-4 rounded-2xl bg-white dark:bg-[#0e1526] border border-slate-200 dark:border-slate-800/90 shadow-xs flex flex-col justify-between">
+                <div className="p-4 rounded-2xl bg-white dark:bg-[#0e1526] border border-slate-200 dark:border-slate-800/90 shadow-xs flex flex-col justify-between card-cinematic animate-stagger-up" style={{ animationDelay: "320ms" }}>
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
                       {language === "kh" ? "ម៉ាស៊ីន AI សកម្ម" : "Active AI Engine"}
                     </span>
-                    <div className="w-7 h-7 rounded-lg bg-purple-500/10 text-purple-500 dark:text-purple-400 flex items-center justify-center">
+                    <div className="w-7 h-7 rounded-lg bg-purple-500/10 text-purple-500 dark:text-purple-400 flex items-center justify-center group-hover:scale-110 transition-transform">
                       <Cpu className="w-4 h-4" />
                     </div>
                   </div>
                   <div>
                     <span className="text-lg font-black text-slate-900 dark:text-white truncate block">
-                      {activeModel?.model_version || "LSTM-Residual"}
+                      {activeModel?.model_version || "Not loaded"}
                     </span>
                     <p className="text-[11px] text-purple-600 dark:text-purple-400 mt-1 flex items-center gap-1 font-medium">
-                      <span className="w-1.5 h-1.5 rounded-full bg-purple-500" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-purple-500 animate-pulse" />
                       {activeModel?.frame_window || 30} {language === "kh" ? "ស៊ុមបន្តគ្នា" : "Frame window"}
                     </p>
                   </div>
@@ -2937,8 +2998,8 @@ export default function DashboardPage() {
                 </div>
               ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                  {history.map((item) => (
-                    <div key={item.id} className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800/80 hover:border-slate-300 dark:hover:border-slate-700 transition-all space-y-2">
+                  {history.map((item, idx) => (
+                    <div key={item.id} className={`p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800/80 hover:border-slate-300 dark:hover:border-slate-700 transition-all duration-300 card-cinematic space-y-2 animate-stagger-up`} style={{ animationDelay: `${idx * 60}ms` }}>
                       <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
                         <span className="flex items-center gap-1 font-mono text-[11px]">
                           <Clock className="w-3 h-3 text-slate-400 dark:text-slate-500" />
@@ -3016,7 +3077,7 @@ export default function DashboardPage() {
             VIEW B: IN-DASHBOARD DETECTION LAB (activeNavTab === "detection")
             ══════════════════════════════════════════════════════════════ */}
         {activeNavTab === "detection" && (
-          <div className="space-y-6 animate-in fade-in duration-200">
+          <div className="space-y-6 animate-page-enter animate-stagger-up">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
@@ -3732,7 +3793,7 @@ export default function DashboardPage() {
                     </CardContent>
 
                     <CardFooter className="pt-2 pb-3 border-t border-slate-100 dark:border-slate-800/80 text-[11px] text-slate-400 flex items-center justify-between bg-slate-50/30 dark:bg-slate-900/20">
-                      <span>{labStatus}</span>
+                      <span role="status" aria-live="polite">{labStatus}</span>
                       <span className="font-mono text-[10px] text-emerald-600 dark:text-emerald-400">21 Landmarks / Real-time</span>
                     </CardFooter>
                   </Card>
@@ -3746,7 +3807,7 @@ export default function DashboardPage() {
             VIEW C: IN-DASHBOARD MEDIA TRANSLATE (activeNavTab === "media")
             ══════════════════════════════════════════════════════════════ */}
         {activeNavTab === "media" && (
-          <div className="space-y-6 animate-in fade-in duration-200">
+          <div className="space-y-6 animate-page-enter animate-stagger-up">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
@@ -4074,7 +4135,7 @@ export default function DashboardPage() {
             VIEW D: IN-DASHBOARD TEXT TO SIGN (activeNavTab === "text-to-sign")
             ══════════════════════════════════════════════════════════════ */}
         {activeNavTab === "text-to-sign" && (
-          <div className="space-y-6 animate-in fade-in duration-200">
+          <div className="space-y-6 animate-page-enter animate-stagger-up">
             {/* Header */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-1">
               <div>
@@ -4533,68 +4594,73 @@ export default function DashboardPage() {
                         </div>
                       </div>
                     ) : renderedSignResult && !renderedSignResult.supported ? (
-                      <div className="py-12 px-4 text-center space-y-3">
-                        <div className="w-12 h-12 rounded-2xl bg-amber-500/10 text-amber-500 border border-amber-500/20 mx-auto flex items-center justify-center">
-                          <AlertCircle className="w-6 h-6" />
+                      <div className="space-y-4">
+                        <div className="aspect-video w-full rounded-2xl overflow-hidden border border-indigo-500/30 bg-[#030712] relative">
+                          <VolumetricHologramHand
+                            signKey={textToSignInput}
+                            signKhmer={textToSignInput}
+                            signEnglish={textToSignInput || "Sign Preview"}
+                            className="w-full h-full"
+                          />
                         </div>
-                        <h4 className="text-base font-bold text-slate-900 dark:text-white">
-                          {language === "kh" ? "រកមិនឃើញវីដេអូកាយវិការ" : "No Matching Clip Found"}
-                        </h4>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
-                          {language === "kh"
-                            ? `មិនទាន់មានវីដេអូសម្រាប់ពាក្យ "${textToSignInput}" នៅឡើយទេ។ អ្នកអាចជ្រើសរើសពាក្យផ្សេងទៀត ឬរួមចំណែកទិន្នន័យនៅក្នុងបន្ទប់ស្រាវជ្រាវ AI។`
-                            : `We don't have a verified sign video for "${textToSignInput}" yet. You can try another phrase or request it in the Researcher Lab.`}
-                        </p>
-                        {renderedSignResult.unmatched_tokens && renderedSignResult.unmatched_tokens.length > 0 && (
-                          <div className="flex flex-wrap justify-center gap-1.5 pt-1">
-                            {renderedSignResult.unmatched_tokens.map((tok, idx) => (
-                              <Badge key={idx} variant="outline" className="text-xs bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20 font-mono">
-                                {tok}
-                              </Badge>
-                            ))}
-                          </div>
-                        )}
-                        <div className="flex items-center justify-center gap-2 pt-1 flex-wrap">
-                          {(roles.includes("admin") || roles.includes("researcher")) && (
+                        <div className="p-4 rounded-2xl bg-amber-500/5 border border-amber-500/20 text-center space-y-2.5">
+                          <h4 className="text-sm font-bold text-slate-900 dark:text-white flex items-center justify-center gap-1.5">
+                            <Sparkles className="w-4 h-4 text-emerald-500" />
+                            <span>
+                              {language === "kh"
+                                ? "កំពុងបង្ហាញតាមរយៈ 3D Hologram (មិនទាន់មានវីដេអូ MP4)"
+                                : "Showing Interactive 3D Hologram (No MP4 Clip Uploaded Yet)"}
+                            </span>
+                          </h4>
+                          <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+                            {language === "kh"
+                              ? `មិនទាន់មានវីដេអូថតផ្ទាល់សម្រាប់ពាក្យ "${textToSignInput}" នៅឡើយទេ ប៉ុន្តែអ្នកអាចបង្វិលមើលគំរូដៃ 3D Hologram ខាងលើបាន 360°។`
+                              : `No recorded MP4 clip found for "${textToSignInput}" yet — rendering live 3D Hologram Hand synthesis above.`}
+                          </p>
+                          <div className="flex items-center justify-center gap-2 pt-1 flex-wrap">
+                            {(roles.includes("admin") || roles.includes("researcher")) && (
+                              <Button
+                                size="sm"
+                                onClick={() => openUploadClipModal(textToSignInput)}
+                                className="rounded-xl text-xs bg-indigo-600 hover:bg-indigo-500 text-white cursor-pointer gap-1.5 font-semibold h-8"
+                              >
+                                <Upload className="w-3.5 h-3.5" />
+                                <span>
+                                  {language === "kh"
+                                    ? `ផ្ទុកឡើងវីដេអូសម្រាប់ "${textToSignInput}"`
+                                    : `Upload Demonstration Clip for "${textToSignInput}"`}
+                                </span>
+                              </Button>
+                            )}
                             <Button
+                              variant="outline"
                               size="sm"
-                              onClick={() => openUploadClipModal(textToSignInput)}
-                              className="rounded-xl text-xs bg-indigo-600 hover:bg-indigo-500 text-white cursor-pointer gap-1.5 font-semibold h-8"
+                              onClick={() => {
+                                if (apiSignPhrases.length > 0) {
+                                  void handleRenderTextToSign(language === "kh" ? apiSignPhrases[0].text_kh : apiSignPhrases[0].text_en);
+                                }
+                              }}
+                              className="rounded-xl text-xs h-8 border-slate-200 dark:border-slate-800 cursor-pointer"
                             >
-                              <Upload className="w-3.5 h-3.5" />
-                              <span>
-                                {language === "kh"
-                                  ? `ផ្ទុកឡើងវីដេអូសម្រាប់ "${textToSignInput}"`
-                                  : `Upload Demonstration Clip for "${textToSignInput}"`}
-                              </span>
+                              {language === "kh" ? "បង្ហាញពាក្យគំរូដំបូង" : "Show first available sign"}
                             </Button>
-                          )}
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => {
-                              if (apiSignPhrases.length > 0) {
-                                void handleRenderTextToSign(language === "kh" ? apiSignPhrases[0].text_kh : apiSignPhrases[0].text_en);
-                              }
-                            }}
-                            className="rounded-xl text-xs h-8 border-slate-200 dark:border-slate-800 cursor-pointer"
-                          >
-                            {language === "kh" ? "បង្ហាញពាក្យគំរូដំបូង" : "Show first available sign"}
-                          </Button>
+                          </div>
                         </div>
                       </div>
                     ) : (
-                      <div className="py-16 px-4 text-center space-y-3">
-                        <div className="w-14 h-14 rounded-2xl bg-indigo-500/10 text-indigo-500 dark:text-indigo-400 border border-indigo-500/20 mx-auto flex items-center justify-center">
-                          <Play className="w-6 h-6 fill-current ml-0.5" />
+                      <div className="space-y-3">
+                        <div className="aspect-video w-full rounded-2xl overflow-hidden border border-slate-800 bg-[#030712] relative">
+                          <VolumetricHologramHand
+                            signKey={textToSignInput || "hello"}
+                            signKhmer={textToSignInput || "ជំរាបសួរ"}
+                            signEnglish={textToSignInput || "Hello"}
+                            className="w-full h-full"
+                          />
                         </div>
-                        <h4 className="text-base font-bold text-slate-900 dark:text-white">
-                          {language === "kh" ? "រង់ចាំការបញ្ចូលអត្ថបទ" : "Ready to Translate"}
-                        </h4>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
+                        <p className="text-xs text-center text-slate-500 dark:text-slate-400">
                           {language === "kh"
-                            ? "វាយបញ្ចូលពាក្យខាងឆ្វេង ឬចុចលើកាយវិការខាងក្រោម ដើម្បីមើលវីដេអូបង្ហាញកាយវិការភាសាសញ្ញាភ្លាមៗ។"
-                            : "Enter text on the left or select any phrase from the verified catalog below to watch its gesture demonstration."}
+                            ? "វាយបញ្ចូលពាក្យខាងឆ្វេង ឬចុចលើពាក្យគំរូ ដើម្បីបង្ហាញកាយវិការ 3D Hologram ឬវីដេអូបង្ហាញកាយវិការ។"
+                            : "Type any word on the left or click a sample chip to synthesize its 3D Hologram Hand gesture or play its verified video clip."}
                         </p>
                       </div>
                     )
@@ -4712,7 +4778,7 @@ export default function DashboardPage() {
             VIEW D: IN-DASHBOARD SIGN VOCABULARY (activeNavTab === "vocabulary")
             ══════════════════════════════════════════════════════════════ */}
         {activeNavTab === "vocabulary" && (
-          <div className="space-y-6 animate-in fade-in duration-200">
+          <div className="space-y-6 animate-page-enter animate-stagger-up">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">

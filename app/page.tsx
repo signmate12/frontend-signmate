@@ -89,7 +89,7 @@ export default function LandingPage() {
   useEffect(() => {
     if (!isAutoTour) return;
     const timer = setInterval(() => {
-      setSelectedSample((prev) => (prev + 1) % 5);
+      setSelectedSample((prev) => (prev + 1) % 7);
     }, 4500);
     return () => clearInterval(timer);
   }, [isAutoTour]);
@@ -192,13 +192,31 @@ export default function LandingPage() {
       descEn: "Gentle inquiry showing care and warmth",
     },
     {
-      key: "yes",
+      key: "help",
       kh: "ជួយខ្ញុំផង",
       en: "Please help me",
       categoryKh: "គ្រាអាសន្ន",
       categoryEn: "Assistance",
       descKh: "កាយវិការសុំជំនួយដោយភាពថ្លៃថ្នូរ និងរួសរាយ",
       descEn: "Polite request for everyday assistance",
+    },
+    {
+      key: "love",
+      kh: "ស្រឡាញ់",
+      en: "Love",
+      categoryKh: "អារម្មណ៍",
+      categoryEn: "Emotion",
+      descKh: "កាយវិការបង្ហាញក្តីស្រឡាញ់ និងការយកចិត្តទុកដាក់",
+      descEn: "Expressive I-Love-You hand gesture",
+    },
+    {
+      key: "sorry",
+      kh: "សុំទោស",
+      en: "Sorry",
+      categoryKh: "ការគួរសម",
+      categoryEn: "Courtesy",
+      descKh: "កាយវិការសុំទោសដោយភាពគួរសម",
+      descEn: "Polite circular hand-over-chest apology gesture",
     },
     {
       key: "bye",
@@ -538,7 +556,7 @@ export default function LandingPage() {
                       <div className="text-base font-bold text-foreground">«អរគុណ» (Thank you)</div>
                     </div>
                     <Badge variant="outline" className="text-xs border-emerald-500/30 text-emerald-500">
-                      95% Match
+                      {language === "kh" ? "គំរូ" : "Reference"}
                     </Badge>
                   </div>
                 </div>

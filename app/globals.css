@@ -28,7 +28,7 @@
   --color-sidebar-foreground: var(--sidebar-foreground);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
+  --radius-lg: calc(var(--radius));
   --radius-xl: calc(var(--radius) + 4px);
 }
 
@@ -91,17 +91,49 @@
 
 html {
   scroll-behavior: smooth;
+  scroll-padding-top: 5.5rem;
+  color-scheme: light;
+}
+
+html.dark {
+  color-scheme: dark;
 }
 
 body {
   @apply bg-background text-foreground antialiased;
   font-family: var(--font-kantumruy), "Kantumruy Pro", system-ui, -apple-system, sans-serif;
   margin: 0;
+  min-height: 100dvh;
   transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+h1, h2, h3, h4 {
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
 }
 
 button, input, select, textarea {
   font-family: inherit;
+}
+
+/* Visible keyboard focus everywhere, including hand-rolled buttons and links. */
+:where(a, button, [role="button"], input, select, textarea, summary):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 /* ── Custom Keyframe Animations ── */
@@ -248,9 +280,149 @@ button, input, select, textarea {
   }
 }
 
+@keyframes shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
 .animate-shimmer {
   background-size: 200% auto;
   animation: shimmer-sweep 4.5s linear infinite;
+}
+
+/* ── Skeleton Shimmer Background ── */
+.skel-shimmer {
+  background: linear-gradient(90deg, #f0f0f0 25%, #ffffff 50%, #f0f0f0 75%);
+  background-size: 200% 100%;
+  animation: shimmer 2s infinite;
+}
+
+.dark .skel-shimmer {
+  background: linear-gradient(90deg, #1e293b 25%, #334155 50%, #1e293b 75%);
+  background-size: 200% 100%;
+}
+
+/* ── NEW: Staggered Reveal Animations ── */
+@keyframes stagger-up {
+  0% {
+    opacity: 0;
+    transform: translateY(24px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-stagger-up {
+  animation: stagger-up 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
+/* ── NEW: Button Press & Hover Micro-interactions ── */
+@keyframes button-press {
+  0% { transform: scale(1); }
+  50% { transform: scale(0.96); }
+  100% { transform: scale(1); }
+}
+
+.animate-btn-press {
+  animation: button-press 0.15s ease-in-out;
+}
+
+@keyframes scale-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.04); }
+}
+
+.animate-scale-pulse {
+  animation: scale-pulse 3s ease-in-out infinite;
+}
+
+/* ── NEW: Floating Elements ── */
+@keyframes float-up-down {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  33% { transform: translateY(-8px) rotate(1deg); }
+  66% { transform: translateY(4px) rotate(-1deg); }
+}
+
+.animate-float-up-down {
+  animation: float-up-down 5s ease-in-out infinite;
+}
+
+@keyframes drift {
+  0%, 100% { transform: translate(0, 0); }
+  25% { transform: translate(10px, -6px); }
+  50% { transform: translate(-8px, 10px); }
+  75% { transform: translate(6px, -4px); }
+}
+
+.animate-drift {
+  animation: drift 7s ease-in-out infinite;
+}
+
+/* ── NEW: Shimmer Loader ── */
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.bg-shimmer {
+  background: linear-gradient(90deg, #f0f0f0 25%, #ffffff 50%, #f0f0f0 75%);
+  background-size: 200% 100%;
+  animation: shimmer 2s infinite;
+}
+
+.dark .bg-shimmer {
+  background: linear-gradient(90deg, #1e293b 25%, #334155 50%, #1e293b 75%);
+  background-size: 200% 100%;
+}
+
+/* ── NEW: Entrance Page Transitions ── */
+@keyframes page-fade-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.animate-page-enter {
+  animation: page-fade-in 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* ── NEW: Hologram Bloom & Glow ── */
+@keyframes hologram-pulse {
+  0%, 100% {
+    box-shadow: 0 0 12px rgba(16, 185, 129, 0.3);
+  }
+  50% {
+    box-shadow: 0 0 28px rgba(16, 185, 129, 0.6), 0 0 48px rgba(16, 185, 129, 0.3);
+  }
+}
+
+.animate-hologram-pulse {
+  animation: hologram-pulse 4s ease-in-out infinite;
+}
+
+@keyframes scanline {
+  0% { transform: translateY(-100%); }
+  100% { transform: translateY(100%); }
+}
+
+.animate-scanline {
+  animation: scanline 3s linear infinite;
+}
+
+/* ── NEW: Number Counter Animation ── */
+@keyframes count-up {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.animate-count-up {
+  animation: count-up 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 /* ── Hero Heading Staggered Text & Accent Line Reveal ── */
@@ -580,4 +752,130 @@ button, input, select, textarea {
 .bento-glow {
   position: relative;
   overflow: hidden;
+}
+
+/* ── NEW: Cinematic Card Hover ── */
+.card-cinematic {
+  transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+  position: relative;
+  overflow: hidden;
+}
+
+.card-cinematic::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.0) 0%, rgba(16, 185, 129, 0.06) 50%, rgba(16, 185, 129, 0.0) 100%);
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.card-cinematic:hover {
+  transform: translateY(-4px) scale(1.01);
+  box-shadow: 0 20px 40px -10px rgba(0, 0, 0, 0.15);
+}
+
+.card-cinematic:hover::before {
+  opacity: 1;
+}
+
+.dark .card-cinematic:hover {
+  box-shadow: 0 20px 40px -10px rgba(0, 0, 0, 0.4);
+}
+
+/* ── NEW: Skeleton Loading Variants ── */
+.skeleton-line {
+  background: linear-gradient(90deg, #f0f0f0 25%, #ffffff 50%, #f0f0f0 75%);
+  background-size: 200% 100%;
+  animation: shimmer 2s infinite, pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  border-radius: 9999px;
+  height: 1rem;
+  width: 100%;
+}
+
+.dark .skeleton-line {
+  background: linear-gradient(90deg, #1e293b 25%, #334155 50%, #1e293b 75%);
+  background-size: 200% 100%;
+}
+
+.skeleton-circle {
+  background: linear-gradient(90deg, #f0f0f0 25%, #ffffff 50%, #f0f0f0 75%);
+  background-size: 200% 100%;
+  animation: shimmer 2s infinite, pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  border-radius: 9999px;
+}
+
+.dark .skeleton-circle {
+  background: linear-gradient(90deg, #1e293b 25%, #334155 50%, #1e293b 75%);
+  background-size: 200% 100%;
+}
+
+.skeleton-text {
+  background: linear-gradient(90deg, #f0f0f0 25%, #ffffff 50%, #f0f0f0 75%);
+  background-size: 200% 100%;
+  animation: shimmer 2s infinite, pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  border-radius: 0.375rem;
+}
+
+.dark .skeleton-text {
+  background: linear-gradient(90deg, #1e293b 25%, #334155 50%, #1e293b 75%);
+  background-size: 200% 100%;
+}
+
+.skeleton-avatar {
+  background: linear-gradient(90deg, #f0f0f0 25%, #ffffff 50%, #f0f0f0 75%);
+  background-size: 200% 100%;
+  animation: shimmer 2s infinite, pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  border-radius: 9999px;
+}
+
+.dark .skeleton-avatar {
+  background: linear-gradient(90deg, #1e293b 25%, #334155 50%, #1e293b 75%);
+  background-size: 200% 100%;
+}
+
+/* ── NEW: Glass Hologram Container ── */
+.hologram-container {
+  position: relative;
+  background: radial-gradient(circle at center, rgba(16, 185, 129, 0.05) 0%, transparent 70%);
+  border: 1px solid rgba(16, 185, 129, 0.15);
+  border-radius: 1rem;
+}
+
+.dark .hologram-container {
+  background: radial-gradient(circle at center, rgba(16, 185, 129, 0.03) 0%, transparent 70%);
+  border: 1px solid rgba(16, 185, 129, 0.1);
+}
+
+/* ── NEW: Neon Glow Utilities ── */
+.neon-glow-emerald {
+  box-shadow: 0 0 16px rgba(16, 185, 129, 0.4);
+}
+
+.dark .neon-glow-emerald {
+  box-shadow: 0 0 24px rgba(16, 185, 129, 0.5), inset 0 0 8px rgba(16, 185, 129, 0.1);
+}
+
+.neon-glow-cyan {
+  box-shadow: 0 0 16px rgba(6, 182, 212, 0.4);
+}
+
+.dark .neon-glow-cyan {
+  box-shadow: 0 0 24px rgba(6, 182, 212, 0.5), inset 0 0 8px rgba(6, 182, 212, 0.1);
+}
+
+/* ── NEW: Z-depth Fog for 3D hand ── */
+.hand-depth-fog {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.15) 100%);
+  pointer-events: none;
+  border-radius: 1rem;
+}
+
+.dark .hand-depth-fog {
+  background: linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.4) 100%);
 }

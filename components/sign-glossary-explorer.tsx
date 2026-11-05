@@ -13,6 +13,7 @@ import {
   Copy,
   ExternalLink,
   Award,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { speakTranslation, playAudioChime } from "@/lib/speech";
@@ -21,6 +22,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SignPracticeQuizModal } from "@/components/sign-practice-quiz-modal";
+import { VolumetricHologramHand } from "@/components/volumetric-hologram-hand";
 
 interface SignItem {
   id: string;
@@ -175,6 +177,7 @@ export function SignGlossaryExplorer() {
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [isQuizOpen, setIsQuizOpen] = useState(false);
+  const [active3DSign, setActive3DSign] = useState<SignItem | null>(null);
 
   const categories = useMemo(() => {
     const cats = new Set<string>();
@@ -377,6 +380,17 @@ export function SignGlossaryExplorer() {
                 <div className="flex items-center gap-1">
                   <Button
                     type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setActive3DSign(item)}
+                    className="h-8 px-2.5 rounded-lg text-xs border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 font-semibold gap-1 cursor-pointer"
+                    title="Inspect in 3D Hologram"
+                  >
+                    <Sparkles className="w-3 h-3" />
+                    <span>3D</span>
+                  </Button>
+                  <Button
+                    type="button"
                     size="icon"
                     variant="ghost"
                     onClick={() => void handleCopy(`${item.khmer} (${item.english})`, item.id)}
@@ -400,6 +414,83 @@ export function SignGlossaryExplorer() {
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {/* Interactive 3D Hologram Inspector Modal for Glossary Signs */}
+      {active3DSign && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200"
+          onClick={() => setActive3DSign(null)}
+        >
+          <div
+            className="w-full max-w-3xl rounded-3xl bg-card border border-border shadow-2xl overflow-hidden flex flex-col"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between px-5 py-3.5 border-b border-border bg-secondary/40">
+              <div className="flex items-center gap-2.5">
+                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
+                <div>
+                  <h3 className="text-base font-extrabold text-foreground">
+                    {active3DSign.khmer} ({active3DSign.english})
+                  </h3>
+                  <p className="text-[11px] text-muted-foreground">
+                    {language === "kh" ? active3DSign.descriptionKh : active3DSign.descriptionEn} · {active3DSign.handshape}
+                  </p>
+                </div>
+              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={() => setActive3DSign(null)}
+                className="h-8 w-8 rounded-lg"
+              >
+                <X className="w-4 h-4" />
+              </Button>
+            </div>
+
+            <div className="aspect-[16/10] w-full bg-[#030712] relative">
+              <VolumetricHologramHand
+                signKey={active3DSign.id}
+                signKhmer={active3DSign.khmer}
+                signEnglish={active3DSign.english}
+                className="w-full h-full"
+              />
+            </div>
+
+            <div className="px-5 py-3.5 border-t border-border bg-secondary/20 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => void handleSpeak(active3DSign.khmer, active3DSign.english, "khmer")}
+                  className="rounded-xl text-xs gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white"
+                >
+                  <Volume2 className="w-3.5 h-3.5" />
+                  <span>{language === "kh" ? "សំឡេងខ្មែរ" : "Speak Khmer"}</span>
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => void handleSpeak(active3DSign.khmer, active3DSign.english, "english")}
+                  className="rounded-xl text-xs gap-1.5"
+                >
+                  <Volume2 className="w-3.5 h-3.5" />
+                  <span>{language === "kh" ? "សំឡេង English" : "Speak English"}</span>
+                </Button>
+              </div>
+              <Button asChild size="sm" variant="default" className="rounded-xl text-xs gap-1.5">
+                <Link href="/dashboard?tab=detection">
+                  <span>{language === "kh" ? "អនុវត្តផ្ទាល់ជាមួយកាមេរ៉ា" : "Practice Live with Camera"}</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              </Button>
+            </div>
+          </div>
         </div>
       )}
 
