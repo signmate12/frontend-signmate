@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   Menu,
   X,
@@ -53,6 +53,7 @@ export function Navbar() {
   const { language, setLanguage, t } = useLanguage();
 
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const mobileDrawerRef = useRef<HTMLDivElement>(null);
   const [isApiHealthy, setIsApiHealthy] = useState<boolean | null>(null);
   const [activeSection, setActiveSection] = useState<string>("");
   const { isInstallable, isInstalled, isOnline, promptInstall } = usePwaInstall();
@@ -108,14 +109,24 @@ export function Navbar() {
     };
   }, [pathname]);
 
-  // Close mobile drawer on ESC key or navigation
+  // Close mobile drawer on ESC, lock background scroll, and move focus into the drawer
   useEffect(() => {
+    if (!isMobileMenuOpen) return;
+
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") setIsMobileMenuOpen(false);
     };
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, []);
+    mobileDrawerRef.current?.focus();
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isMobileMenuOpen]);
 
   const profileImage = profile?.imageUrl || user?.picture;
   const profileName = profile?.name || user?.preferred_username || "User";
@@ -233,32 +244,34 @@ export function Navbar() {
             {navLinks.map((item) => {
               const Icon = item.icon;
               return (
-                <Link
+                <Button
                   key={item.href}
-                  href={item.href}
-                  onClick={() => {
-                    if (item.href.includes("#")) {
-                      setActiveSection(item.href.slice(item.href.indexOf("#")));
-                    }
-                  }}
+                  asChild
+                  variant="ghost"
+                  size="sm"
+                  className={cn(
+                    "relative h-8 px-3 text-xs font-medium rounded-full transition-all duration-200 gap-1.5",
+                    item.isActive
+                      ? "bg-primary text-primary-foreground font-semibold shadow-sm hover:bg-primary/90 hover:text-primary-foreground"
+                      : "text-muted-foreground hover:text-foreground hover:bg-secondary/70"
+                  )}
                 >
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className={cn(
-                      "relative h-8 px-3 text-xs font-medium rounded-full transition-all duration-200 gap-1.5",
-                      item.isActive
-                        ? "bg-primary text-primary-foreground font-semibold shadow-sm hover:bg-primary/90 hover:text-primary-foreground"
-                        : "text-muted-foreground hover:text-foreground hover:bg-secondary/70"
-                    )}
+                  <Link
+                    href={item.href}
+                    aria-current={item.isActive ? "page" : undefined}
+                    onClick={() => {
+                      if (item.href.includes("#")) {
+                        setActiveSection(item.href.slice(item.href.indexOf("#")));
+                      }
+                    }}
                   >
                     <Icon className="h-3.5 w-3.5" />
                     <span>{item.label}</span>
                     {item.isActive && (
                       <span className="w-1.5 h-1.5 rounded-full bg-primary-foreground animate-pulse" />
                     )}
-                  </Button>
-                </Link>
+                  </Link>
+                </Button>
               );
             })}
           </nav>
@@ -381,7 +394,7 @@ export function Navbar() {
                 onClick={toggleTheme}
                 className="h-8 w-8 sm:h-9 sm:w-9 rounded-lg text-foreground hover:bg-secondary/70 transition-transform active:scale-95"
                 title={theme === "dark" ? t.nav.lightMode : t.nav.darkMode}
-                aria-label="Toggle theme"
+                aria-label={theme === "dark" ? t.nav.lightMode : t.nav.darkMode}
               >
                 {theme === "dark" ? (
                   <Sun className="h-4 w-4 text-primary transition-all rotate-0 scale-100" />
@@ -509,6 +522,7 @@ export function Navbar() {
               onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
               aria-label={isMobileMenuOpen ? "Close menu" : "Open menu"}
               aria-expanded={isMobileMenuOpen}
+              aria-controls="mobile-nav-drawer"
             >
               {isMobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </Button>
@@ -528,7 +542,13 @@ export function Navbar() {
 
           {/* Drawer Content */}
           <div
-            className="fixed top-16 left-0 right-0 z-50 md:hidden bg-background/98 border-b border-border/80 shadow-2xl backdrop-blur-2xl px-4 pt-3.5 pb-28 max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain animate-slide-up-1"
+            ref={mobileDrawerRef}
+            id="mobile-nav-drawer"
+            role="dialog"
+            aria-modal="true"
+            aria-label={language === "kh" ? "ម៉ឺនុយរុករក" : "Navigation menu"}
+            tabIndex={-1}
+            className="fixed top-16 left-0 right-0 z-50 md:hidden bg-background/98 border-b border-border/80 shadow-2xl backdrop-blur-2xl px-4 pt-3.5 pb-28 max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain animate-slide-up-1 focus:outline-none"
           >
             {/* Nav links cards with icons & descriptions */}
             <div className="space-y-1 mb-4">
@@ -541,6 +561,7 @@ export function Navbar() {
                   <Link
                     key={item.href}
                     href={item.href}
+                    aria-current={item.isActive ? "page" : undefined}
                     onClick={() => {
                       if (item.href.includes("#")) {
                         setActiveSection(item.href.slice(item.href.indexOf("#")));
@@ -589,6 +610,7 @@ export function Navbar() {
                   <button
                     type="button"
                     onClick={() => setLanguage("kh")}
+                    aria-pressed={language === "kh"}
                     className={cn(
                       "py-1.5 text-xs font-semibold rounded-lg transition-all text-center",
                       language === "kh"
@@ -601,6 +623,7 @@ export function Navbar() {
                   <button
                     type="button"
                     onClick={() => setLanguage("en")}
+                    aria-pressed={language === "en"}
                     className={cn(
                       "py-1.5 text-xs font-semibold rounded-lg transition-all text-center",
                       language === "en"
@@ -622,6 +645,7 @@ export function Navbar() {
                   <button
                     type="button"
                     onClick={() => setTheme("light")}
+                    aria-pressed={theme === "light"}
                     className={cn(
                       "py-1.5 text-xs font-medium rounded-lg transition-all flex items-center justify-center gap-1",
                       theme === "light"
@@ -635,6 +659,7 @@ export function Navbar() {
                   <button
                     type="button"
                     onClick={() => setTheme("dark")}
+                    aria-pressed={theme === "dark"}
                     className={cn(
                       "py-1.5 text-xs font-medium rounded-lg transition-all flex items-center justify-center gap-1",
                       theme === "dark"
@@ -693,7 +718,7 @@ export function Navbar() {
                   <div className="p-3 rounded-2xl bg-secondary/40 border border-border/70 flex items-center justify-between">
                     <div className="flex items-center gap-3">
                       <Avatar className="h-9 w-9 rounded-xl border border-primary/20">
-                        <AvatarImage src={profileImage} />
+                        <AvatarImage src={profileImage} alt={profileName} />
                         <AvatarFallback className="bg-primary/10 text-primary font-bold text-xs">
                           {profileName.charAt(0).toUpperCase()}
                         </AvatarFallback>

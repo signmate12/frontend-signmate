@@ -1579,7 +1579,7 @@ export function AdminPortalSuite({
                   {language === "kh" ? "ម៉ូដែលកំពុងដំណើរការផ្ទាល់" : "Active Production Checkpoint"}
                 </span>
                 <span className="px-2 py-0.5 rounded-md bg-teal-500/20 text-teal-300 font-mono text-[11px]">
-                  PyTorch LSTM-Residual
+                  Centroid NPZ Classifier (cosine similarity)
                 </span>
               </div>
 

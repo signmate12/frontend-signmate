@@ -747,12 +747,14 @@ export function CameraPredictor({
           style={{ transform: facingMode === "user" ? "scaleX(-1)" : "scaleX(1)" }}
           muted
           playsInline
+          aria-label={language === "kh" ? "ការការដែលកែន្ម័ន្ពិការកាមេរ៉ា" : "Live camera preview"}
         />
         <canvas
           ref={canvasRef}
           className={`absolute inset-0 w-full h-full pointer-events-none object-cover ${
             facingMode === "user" ? "-scale-x-100" : "scale-x-100"
           }`}
+          aria-hidden="true"
         />
 
         {/* Unauthenticated guest barrier */}
@@ -1178,7 +1180,7 @@ export function CameraPredictor({
 
       {/* ── Compact Live Closed-Caption (CC) Bar Under Camera ── */}
       {running && showSubtitles && (sentenceTokens.length > 0 || activePrediction) && (
-        <div className="rounded-xl bg-slate-900/95 dark:bg-slate-950/90 border border-slate-800 px-3.5 py-2.5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2 animate-in fade-in duration-150">
+        <div role="status" aria-live="polite" className="rounded-xl bg-slate-900/95 dark:bg-slate-950/90 border border-slate-800 px-3.5 py-2.5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2 animate-in fade-in duration-150">
           <div className="flex items-center gap-2 flex-wrap min-w-0">
             <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-indigo-500/20 border border-indigo-500/40 text-[9px] font-bold uppercase tracking-wider text-indigo-300 shrink-0">
               <Subtitles className="w-2.5 h-2.5" />

@@ -268,11 +268,11 @@ export function ResearcherTelemetryView({
               </span>
 
               <span className="px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800/90 text-slate-700 dark:text-slate-300 font-mono text-xs font-semibold border border-slate-200 dark:border-slate-700/80">
-                PyTorch v2.1 • MediaPipe Hands
+                MediaPipe • 21 Landmarks
               </span>
 
               <span className="px-3 py-1 rounded-full bg-teal-500/10 dark:bg-teal-500/15 text-teal-700 dark:text-teal-300 font-mono text-xs font-bold border border-teal-500/30">
-                Hybrid BiLSTM-Residual
+                Centroid NPZ Classifier
               </span>
             </div>
 
@@ -292,17 +292,17 @@ export function ResearcherTelemetryView({
             <div className="flex flex-wrap items-center gap-2.5 pt-1">
               <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/70 text-slate-800 dark:text-slate-200 text-xs font-medium">
                 <Activity className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
-                <span>Latency: <strong className="font-mono text-slate-900 dark:text-white">~32ms</strong></span>
+                <span>Latency: <strong className="font-mono text-slate-900 dark:text-white">• 21-joint processing</strong></span>
               </div>
               <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/70 text-slate-800 dark:text-slate-200 text-xs font-medium">
                 <Clock className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                <span>Sampling: <strong className="font-mono text-slate-900 dark:text-white">30 FPS Stream</strong></span>
+                <span>Sampling: <strong className="font-mono text-slate-900 dark:text-white">21-joint streaming</strong></span>
               </div>
               <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/70 text-slate-800 dark:text-slate-200 text-xs font-medium">
                 <ShieldCheck className="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400" />
-                <span>Accuracy: <strong className="font-mono text-slate-900 dark:text-white">{activeModel?.test_accuracy ? `${(activeModel.test_accuracy * 100).toFixed(1)}%` : "94.8%"}</strong></span>
+                <span>Accuracy: <strong className="font-mono text-slate-900 dark:text-white">{activeModel?.test_accuracy ? `${(activeModel.test_accuracy * 100).toFixed(1)}%` : "Demo accuracy"}</strong></span>
                 {activeModel?.test_accuracy && activeModel.test_accuracy < 0.5 && (
-                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-700 dark:text-amber-300 font-mono font-bold">Initial Demo</span>
+                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-700 dark:text-amber-300 font-mono font-bold">Active demo</span>
                 )}
               </div>
             </div>

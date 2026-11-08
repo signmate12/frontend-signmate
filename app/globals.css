@@ -392,6 +392,26 @@ button, input, select, textarea {
   animation: page-fade-in 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
+/* ── NEW: Zoom-in entrance for modals & popovers ── */
+@keyframes zoom-in {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-in {
+  animation-fill-mode: both;
+}
+
+.zoom-in {
+  animation: zoom-in 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
 /* ── NEW: Hologram Bloom & Glow ── */
 @keyframes hologram-pulse {
   0%, 100% {

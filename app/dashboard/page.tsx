@@ -406,6 +406,7 @@ export default function DashboardPage() {
   // Admin Sign Demonstration Clip Upload State
   const [isUploadClipModalOpen, setIsUploadClipModalOpen] = useState(false);
   const [uploadClipPrefillText, setUploadClipPrefillText] = useState("");
+  const [isFabOpen, setIsFabOpen] = useState(false);
 
   // Active playlist clip computation
   const activePlaylistItem = useMemo(() => {
@@ -5304,6 +5305,84 @@ export default function DashboardPage() {
           )
         )}
       </main>
+
+      {/* ── Floating Action Button - Quick Actions ── */}
+      <div className="fixed bottom-6 right-6 z-40 flex flex-col items-end gap-3">
+        <div
+          className={`relative w-12 h-12 rounded-full bg-emerald-600 text-white shadow-lg shadow-emerald-600/40 flex items-center justify-center cursor-pointer transition-all duration-300 transform hover:scale-110 active:scale-95 neon-glow-emerald`}
+          onClick={() => setIsFabOpen((prev) => !prev)}
+          aria-label="Quick actions"
+        >
+          <Plus className="w-6 h-6 transition-transform duration-300" style={{ transform: isFabOpen ? "rotate(45deg)" : "rotate(0deg)" }} />
+        </div>
+
+        {/* Quick Actions Menu */}
+        {isFabOpen && (
+          <div className="absolute bottom-16 right-0 w-48 rounded-2xl bg-card border border-border shadow-xl p-2 animate-in zoom-in duration-200">
+            <div className="space-y-1.5">
+              {[
+                {
+                  icon: Hand,
+                  label: language === "kh" ? "បន្ទប់ពិសោធន៍បកប្រែ" : "Detection Lab",
+                  hint: language === "kh" ? "ចាប់កាយវិការដៃពេលវេលាជាក់ស្តែង" : "Real-time hand sign detection",
+                  color: "text-emerald-600 dark:text-emerald-400",
+                  onClick: () => {
+                    setActiveNavTab("detection");
+                    setIsFabOpen(false);
+                  },
+                },
+                {
+                  icon: Upload,
+                  label: language === "kh" ? "វិភាគរូបថត & វីដេអូ" : "Media Translate",
+                  hint: language === "kh" ? "វិភាគរូបថត និងវីដេអូកាយវិការ" : "Analyze sign photos & videos",
+                  color: "text-cyan-600 dark:text-cyan-400",
+                  onClick: () => {
+                    setActiveNavTab("media");
+                    setIsFabOpen(false);
+                  },
+                },
+                {
+                  icon: BookOpen,
+                  label: language === "kh" ? "វចនានុក្រមសញ្ញា" : "Sign Dictionary",
+                  hint: language === "kh" ? "រៀនកាយវិការខ្មែររូបតំណាងដៃ" : "Learn Cambodian sign vocabulary",
+                  color: "text-amber-600 dark:text-amber-400",
+                  onClick: () => {
+                    setActiveNavTab("vocabulary");
+                    setIsFabOpen(false);
+                  },
+                },
+                {
+                  icon: Languages,
+                  label: language === "kh" ? "កាយវិការដៃ 3D" : "3D Hand Signer",
+                  hint: language === "kh" ? "បម្លែងអត្ថបទទៅជាកាយវិការដៃ" : "Convert text to 3D hand signs",
+                  color: "text-indigo-600 dark:text-indigo-400",
+                  onClick: () => {
+                    setActiveNavTab("text-to-sign");
+                    setIsFabOpen(false);
+                  },
+                },
+              ].map((action, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={action.onClick}
+                  className="flex items-center gap-3 w-full px-3 py-2 rounded-xl text-sm font-medium transition-all duration-200 hover:bg-secondary/50 dark:hover:bg-slate-800/50 group"
+                >
+                  <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition-colors ${action.color} bg-${action.color === "text-emerald-600 dark:text-emerald-400" ? "emerald" : action.color === "text-cyan-600 dark:text-cyan-400" ? "cyan" : action.color === "text-amber-600 dark:text-amber-400" ? "amber" : "indigo"}-500/10`}>
+                    <action.icon className="w-5 h-5" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center justify-between">
+                      <span className={`font-semibold text-foreground ${action.color}`}>{action.label}</span>
+                      <span className="text-[10px] text-muted-foreground">{action.hint}</span>
+                    </div>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
 
       {/* ── 3. Modernized Profile Settings Modal ── */}
       <UserProfileModal

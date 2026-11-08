@@ -25,7 +25,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         applyTheme(saved);
       } else {
         const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-        const initialTheme: Theme = prefersDark ? "dark" : "dark"; // Default to dark aesthetic
+        const initialTheme: Theme = "dark"; // Default to dark aesthetic
         setThemeState(initialTheme);
         applyTheme(initialTheme);
       }

@@ -309,27 +309,28 @@ export function SignGlossaryExplorer() {
 
       {/* Signs Cards Grid */}
       {filteredSigns.length === 0 ? (
-        <div className="rounded-2xl border border-border/80 bg-card p-12 text-center text-muted-foreground">
-          <BookOpen className="w-8 h-8 mx-auto mb-2 opacity-40" />
+        <div className="rounded-2xl border border-border/80 bg-card p-12 text-center text-muted-foreground card-cinematic animate-stagger-up">
+          <BookOpen className="w-8 h-8 mx-auto mb-2 opacity-40 animate-scale-pulse" />
           <p className="text-sm font-medium">
             {language === "kh" ? "រកមិនឃើញកាយវិការដែលត្រូវនឹងការស្វែងរកទេ" : "No signs found matching your search"}
           </p>
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-          {filteredSigns.map((item) => (
+          {filteredSigns.map((item, idx) => (
             <div
               key={item.id}
-              className="group p-5 rounded-2xl bg-card border border-border/80 hover:border-primary/50 hover:shadow-md transition-all duration-200 flex flex-col justify-between"
+              className={`group p-5 rounded-2xl bg-card border border-border/80 hover:border-primary/50 hover:shadow-lg transition-all duration-300 card-cinematic animate-stagger-up flex flex-col justify-between`}
+              style={{ animationDelay: `${idx * 80}ms` }}
             >
               <div>
                 {/* Card Top Row: Badges */}
                 <div className="flex items-center justify-between gap-2 mb-3">
-                  <Badge variant="outline" className="text-[10px] border-primary/25 bg-primary/10 text-primary font-semibold">
+                  <Badge variant="outline" className="text-[10px] border-primary/25 bg-primary/10 text-primary font-semibold group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
                     {language === "kh" ? item.categoryKh : item.categoryEn}
                   </Badge>
 
-                  <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-secondary text-muted-foreground">
+                  <span className={`text-[10px] font-medium px-2 py-0.5 rounded-full transition-all duration-200 ${item.difficulty === "Beginner" ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/20" : item.difficulty === "Intermediate" ? "bg-amber-500/10 text-amber-600 border-amber-500/20" : "bg-cyan-500/10 text-cyan-600 border-cyan-500/20"}`}>
                     {item.difficulty}
                   </span>
                 </div>
@@ -339,26 +340,26 @@ export function SignGlossaryExplorer() {
                   <h3 className="text-2xl font-bold text-foreground group-hover:text-primary transition-colors">
                     {item.khmer}
                   </h3>
-                  <p className="text-sm font-medium text-muted-foreground">
+                  <p className="text-sm font-medium text-muted-foreground group-hover:text-foreground transition-colors">
                     {item.english}
                   </p>
                 </div>
 
                 {/* Handshape description */}
-                <p className="text-xs text-muted-foreground/90 leading-relaxed mb-4 line-clamp-2">
+                <p className="text-xs text-muted-foreground/90 leading-relaxed mb-4 line-clamp-2 group-hover:text-muted-foreground transition-colors">
                   {language === "kh" ? item.descriptionKh : item.descriptionEn}
                 </p>
               </div>
 
               {/* Card Footer: Audio & Action */}
-              <div className="pt-3 border-t border-border/60 flex items-center justify-between">
+              <div className="pt-3 border-t border-border/60 flex items-center justify-between group-hover:border-primary/40 transition-colors">
                 <div className="flex items-center gap-1">
                   <Button
                     type="button"
                     size="sm"
                     variant="ghost"
                     onClick={() => void handleSpeak(item.khmer, item.english, "khmer")}
-                    className="h-8 px-2.5 rounded-lg text-xs gap-1 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10"
+                    className="h-8 px-2.5 rounded-lg text-xs gap-1 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors"
                     title="Speak Khmer"
                   >
                     <Volume2 className="w-3.5 h-3.5" />
@@ -369,7 +370,7 @@ export function SignGlossaryExplorer() {
                     size="sm"
                     variant="ghost"
                     onClick={() => void handleSpeak(item.khmer, item.english, "english")}
-                    className="h-8 px-2.5 rounded-lg text-xs gap-1 text-primary hover:bg-primary/10"
+                    className="h-8 px-2.5 rounded-lg text-xs gap-1 text-primary hover:bg-primary/20 hover:text-primary transition-colors"
                     title="Speak English"
                   >
                     <Volume2 className="w-3.5 h-3.5" />
@@ -383,10 +384,10 @@ export function SignGlossaryExplorer() {
                     size="sm"
                     variant="outline"
                     onClick={() => setActive3DSign(item)}
-                    className="h-8 px-2.5 rounded-lg text-xs border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 font-semibold gap-1 cursor-pointer"
+                    className="h-8 px-2.5 rounded-lg text-xs border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500 hover:text-white text-emerald-600 dark:text-emerald-400 font-semibold gap-1 cursor-pointer transition-all"
                     title="Inspect in 3D Hologram"
                   >
-                    <Sparkles className="w-3 h-3" />
+                    <Sparkles className="w-3 h-3 group-hover:animate-spin transition-transform" />
                     <span>3D</span>
                   </Button>
                   <Button
@@ -394,7 +395,7 @@ export function SignGlossaryExplorer() {
                     size="icon"
                     variant="ghost"
                     onClick={() => void handleCopy(`${item.khmer} (${item.english})`, item.id)}
-                    className="h-8 w-8 text-muted-foreground hover:text-foreground rounded-lg"
+                    className="h-8 w-8 text-muted-foreground hover:text-foreground hover:bg-secondary rounded-lg transition-colors"
                     title="Copy word"
                   >
                     {copiedId === item.id ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
@@ -403,11 +404,11 @@ export function SignGlossaryExplorer() {
                     asChild
                     size="sm"
                     variant="outline"
-                    className="h-8 px-2.5 rounded-lg text-xs border-border/70 hover:bg-secondary font-medium gap-1"
+                    className="h-8 px-2.5 rounded-lg text-xs border-border/70 hover:bg-secondary hover:text-primary transition-colors font-medium gap-1"
                   >
                     <Link href="/dashboard">
                       <span>{language === "kh" ? "ហាត់" : "Practice"}</span>
-                      <ArrowRight className="w-3 h-3 text-primary" />
+                      <ArrowRight className="w-3 h-3 text-primary group-hover:translate-x-0.5 transition-transform" />
                     </Link>
                   </Button>
                 </div>
