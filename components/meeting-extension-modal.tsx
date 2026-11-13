@@ -8,10 +8,7 @@ import {
   CheckCircle2,
   Copy,
   Check,
-  ExternalLink,
   PictureInPicture2,
-  ShieldCheck,
-  Monitor,
   Layers,
   Terminal,
 } from "lucide-react";
@@ -144,90 +141,93 @@ export function MeetingExtensionModal({
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl bg-white dark:bg-[#080d1a] border border-slate-200 dark:border-slate-800 p-6 text-slate-900 dark:text-white shadow-2xl">
-        <DialogHeader className="border-b border-slate-100 dark:border-slate-800 pb-4">
-          <div className="flex items-center justify-between gap-3 flex-wrap">
-            <div className="flex items-center gap-2.5">
-              <div className="w-10 h-10 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-500 flex items-center justify-center">
-                <Video className="w-5 h-5" />
-              </div>
-              <div>
-                <DialogTitle className="text-lg font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
-                  <span>
-                    {language === "kh"
-                      ? "កម្មវិធីបន្ថែមសម្រាប់ការហៅវីដេអូ និងកិច្ចប្រជុំអនឡាញ"
-                      : "SignMate Video Call & Meeting Extension"}
-                  </span>
-                  <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 text-[10px]">
-                    MV3 v1.2
-                  </Badge>
-                </DialogTitle>
-                <DialogDescription className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+      <DialogContent className="w-[min(1100px,95vw)] max-w-5xl max-h-[92vh] overflow-y-auto rounded-3xl border border-slate-200 bg-white p-6 text-slate-900 shadow-2xl dark:border-slate-800 dark:bg-[#070b14] dark:text-white sm:p-8">
+        <DialogHeader className="border-b border-slate-100 pb-5 pr-10 dark:border-slate-800/80">
+          <div className="flex items-start gap-4 text-left">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-500/10 text-emerald-500 ring-1 ring-inset ring-emerald-500/25">
+              <Video className="h-6 w-6" />
+            </div>
+            <div className="min-w-0">
+              <DialogTitle className="flex flex-wrap items-center gap-2 text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+                <span>
                   {language === "kh"
-                    ? "បកប្រែកាយវិការភាសាសញ្ញាខ្មែរផ្ទាល់នៅក្នុង Google Meet, Zoom, Microsoft Teams និងការហៅវីដេអូ"
-                    : "Apply real-time Cambodian Sign Language (KSL) captions directly inside Google Meet, Zoom, Microsoft Teams, and video calls."}
-                </DialogDescription>
-              </div>
+                    ? "កម្មវិធីបន្ថែមសម្រាប់ការហៅវីដេអូ និងកិច្ចប្រជុំអនឡាញ"
+                    : "SignMate Video Call & Meeting Extension"}
+                </span>
+                <Badge className="rounded-full border border-emerald-500/30 bg-emerald-500/10 text-[10px] text-emerald-600 dark:text-emerald-400">
+                  MV3 v1.2
+                </Badge>
+              </DialogTitle>
+              <DialogDescription className="mt-1 max-w-3xl text-sm leading-relaxed text-slate-500 dark:text-slate-400">
+                {language === "kh"
+                  ? "បកប្រែកាយវិការភាសាសញ្ញាខ្មែរផ្ទាល់នៅក្នុង Google Meet, Zoom, Microsoft Teams និងការហៅវីដេអូ"
+                  : "Apply real-time Cambodian Sign Language (KSL) captions directly inside Google Meet, Zoom, Microsoft Teams, and video calls."}
+              </DialogDescription>
             </div>
           </div>
         </DialogHeader>
 
-        <div className="space-y-5 pt-2">
-          {/* Supported Video Call Platforms Banner */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        <div className="space-y-6 pt-1">
+          {/* Supported platforms */}
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="mr-1 inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+              <Layers className="h-3.5 w-3.5" />
+              {language === "kh" ? "គាំទ្រនៅលើ" : "Works with"}
+            </span>
             {[
-              { name: "Google Meet", domain: "meet.google.com", status: "Verified" },
-              { name: "Zoom Meetings", domain: "app.zoom.us", status: "Verified" },
-              { name: "Microsoft Teams", domain: "teams.microsoft.com", status: "Verified" },
-              { name: "Desktop / Web Calls", domain: "PiP Overlay Mode", status: "Instant" },
+              { name: "Google Meet", domain: "meet.google.com" },
+              { name: "Zoom Meetings", domain: "app.zoom.us" },
+              { name: "Microsoft Teams", domain: "teams.microsoft.com" },
+              { name: "Desktop / Web Calls", domain: "PiP Overlay" },
             ].map((plat) => (
-              <div
+              <span
                 key={plat.name}
-                className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800/80 space-y-1"
+                className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs dark:border-slate-800 dark:bg-slate-900/60"
               >
-                <div className="flex items-center justify-between">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-                  <span className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400 font-semibold">
-                    {plat.status}
-                  </span>
-                </div>
-                <p className="text-xs font-bold text-slate-900 dark:text-white">{plat.name}</p>
-                <p className="text-[10px] text-slate-400 font-mono truncate">{plat.domain}</p>
-              </div>
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
+                <span className="font-semibold text-slate-700 dark:text-slate-200">
+                  {plat.name}
+                </span>
+                <span className="hidden font-mono text-[10px] text-slate-400 sm:inline">
+                  {plat.domain}
+                </span>
+              </span>
             ))}
           </div>
 
-          {/* Primary Actions: Download Extension (.zip) + Instant Floating PiP Call Overlay */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            {/* Option 1: Browser Extension Download */}
-            <div className="p-4 rounded-2xl bg-emerald-500/[0.06] border border-emerald-500/30 flex flex-col justify-between gap-3">
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
+          {/* Primary actions */}
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            {/* Option 1: Browser extension */}
+            <div className="flex flex-col gap-4 rounded-2xl border border-emerald-500/25 bg-emerald-500/[0.05] p-5">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
                   <Badge
                     variant="outline"
-                    className="text-[10px] border-emerald-500/40 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10"
+                    className="border-emerald-500/40 bg-emerald-500/10 text-[10px] text-emerald-600 dark:text-emerald-400"
                   >
                     Chrome · Edge · Brave
                   </Badge>
-                  <Sparkles className="w-4 h-4 text-emerald-500" />
+                  <h4 className="mt-2 text-sm font-bold text-slate-900 dark:text-white">
+                    {language === "kh"
+                      ? "១. ទាញយក Browser Extension (.zip)"
+                      : "1. Download Browser Extension (.zip)"}
+                  </h4>
                 </div>
-                <h4 className="text-sm font-bold text-slate-900 dark:text-white">
-                  {language === "kh"
-                    ? "១. ទាញយក Browser Extension (.zip)"
-                    : "1. Download Browser Extension (.zip)"}
-                </h4>
-                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                  {language === "kh"
-                    ? "បញ្ចូលរបារអក្សររត់ KSL ដោយស្វ័យប្រវត្តិទៅក្នុងផ្ទាំង Google Meet, Zoom និង Microsoft Teams។"
-                    : "Automatically injects a live KSL caption bar & frame translator inside Google Meet, Zoom Web, and Microsoft Teams tabs."}
-                </p>
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-500">
+                  <Sparkles className="h-4 w-4" />
+                </div>
               </div>
+              <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                {language === "kh"
+                  ? "បញ្ចូលរបារអក្សររត់ KSL ដោយស្វ័យប្រវត្តិទៅក្នុងផ្ទាំង Google Meet, Zoom និង Microsoft Teams។"
+                  : "Automatically injects a live KSL caption bar inside Google Meet, Zoom Web, and Microsoft Teams tabs."}
+              </p>
               <Button
                 type="button"
                 onClick={handleDownloadExtensionZip}
-                className="w-full h-9 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs gap-2 cursor-pointer shadow-sm"
+                className="mt-auto h-10 w-full cursor-pointer gap-2 rounded-xl bg-emerald-600 text-xs font-bold text-white shadow-sm hover:bg-emerald-500"
               >
-                <Download className="w-4 h-4" />
+                <Download className="h-4 w-4" />
                 <span>
                   {language === "kh"
                     ? "ទាញយក Extension (.zip)"
@@ -236,98 +236,104 @@ export function MeetingExtensionModal({
               </Button>
             </div>
 
-            {/* Option 2: Instant Picture-in-Picture Floating Call Overlay */}
-            <div className="p-4 rounded-2xl bg-indigo-500/[0.06] border border-indigo-500/30 flex flex-col justify-between gap-3">
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
+            {/* Option 2: Floating PiP overlay */}
+            <div className="flex flex-col gap-4 rounded-2xl border border-indigo-500/25 bg-indigo-500/[0.05] p-5">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
                   <Badge
                     variant="outline"
-                    className="text-[10px] border-indigo-500/40 text-indigo-600 dark:text-indigo-400 bg-indigo-500/10"
+                    className="border-indigo-500/40 bg-indigo-500/10 text-[10px] text-indigo-600 dark:text-indigo-400"
                   >
                     Zero-Install · Desktop Apps
                   </Badge>
-                  <PictureInPicture2 className="w-4 h-4 text-indigo-500" />
+                  <h4 className="mt-2 text-sm font-bold text-slate-900 dark:text-white">
+                    {language === "kh"
+                      ? "២. បើកផ្ទាំងអណ្តែតលើការហៅ (PiP Overlay)"
+                      : "2. Launch Floating Call Overlay (PiP)"}
+                  </h4>
                 </div>
-                <h4 className="text-sm font-bold text-slate-900 dark:text-white">
-                  {language === "kh"
-                    ? "២. បើកផ្ទាំងអណ្តែតលើការហៅ (PiP Overlay)"
-                    : "2. Launch Floating Call Overlay (PiP)"}
-                </h4>
-                <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                  {language === "kh"
-                    ? "បង្ហាញផ្ទាំងបកប្រែកាយវិការអណ្តែតពីលើកម្មវិធី Zoom Desktop, Telegram, Messenger ឬ Teams ភ្លាមៗ។"
-                    : "Pop out an always-on-top live subtitle window that floats over Zoom Desktop, Teams, Telegram, or Messenger calls."}
-                </p>
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-500/10 text-indigo-500">
+                  <PictureInPicture2 className="h-4 w-4" />
+                </div>
               </div>
+              <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                {language === "kh"
+                  ? "បង្ហាញផ្ទាំងបកប្រែកាយវិការអណ្តែតពីលើកម្មវិធី Zoom Desktop, Telegram, Messenger ឬ Teams ភ្លាមៗ។"
+                  : "Pop out an always-on-top live subtitle window that floats over Zoom Desktop, Teams, Telegram, or Messenger calls."}
+              </p>
               <Button
                 type="button"
                 variant="outline"
                 onClick={() => void handleTogglePipOverlay()}
-                className="w-full h-9 rounded-xl border-indigo-500/40 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/15 font-bold text-xs gap-2 cursor-pointer"
+                className="mt-auto h-10 w-full cursor-pointer gap-2 rounded-xl border-indigo-500/40 text-xs font-bold text-indigo-600 hover:bg-indigo-500/15 dark:text-indigo-400"
               >
-                <PictureInPicture2 className="w-4 h-4" />
+                <PictureInPicture2 className="h-4 w-4" />
                 <span>
                   {isPipActive
                     ? language === "kh"
                       ? "បិទផ្ទាំងអណ្តែត PiP"
                       : "Close Floating PiP Overlay"
                     : language === "kh"
-                    ? "បើកផ្ទាំងអណ្តែតលើការហៅ"
-                    : "Launch Floating Call Overlay"}
+                      ? "បើកផ្ទាំងអណ្តែតលើការហៅ"
+                      : "Launch Floating Call Overlay"}
                 </span>
               </Button>
             </div>
           </div>
 
-          {/* Hidden Canvas & Video for Picture-in-Picture Call Overlay Stream */}
+          {/* Hidden canvas & video for the PiP stream */}
           <div className="hidden" aria-hidden="true">
             <canvas ref={pipCanvasRef} width={640} height={190} />
             <video ref={pipVideoRef} muted playsInline />
           </div>
 
-          {/* Live Preview of In-Call Caption Bar */}
-          <div className="p-4 rounded-2xl bg-slate-950 border border-emerald-500/30 space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
-                <span>
-                  {language === "kh"
-                    ? "គំរូរបារអក្សររត់ក្នុងពេលប្រជុំវីដេអូ"
-                    : "In-Meeting Live Caption Overlay Preview"}
-                </span>
+          {/* Live caption preview */}
+          <div className="space-y-3 rounded-2xl border border-slate-800 bg-slate-950 p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-emerald-400">
+                <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
+                {language === "kh"
+                  ? "គំរូរបារអក្សររត់ក្នុងពេលប្រជុំវីដេអូ"
+                  : "In-Meeting Live Caption Preview"}
               </span>
-              <span className="text-[10px] font-mono text-slate-400">
-                EMA Stabilized · {Math.round((latestConfidence || 0.96) * 100)}%
+              <span className="font-mono text-[10px] text-slate-400">
+                {Math.round((latestConfidence || 0.96) * 100)}% confidence
               </span>
             </div>
-            <div className="flex items-baseline justify-between gap-3 flex-wrap">
-              <div>
-                <p className="text-xl font-black text-white">{latestSignKhmer}</p>
-                <p className="text-xs font-semibold text-emerald-400">{latestSignEnglish}</p>
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/5 bg-white/[0.03] px-4 py-3">
+              <div className="min-w-0">
+                <p className="text-2xl font-black leading-tight text-white">
+                  {latestSignKhmer}
+                </p>
+                <p className="text-sm font-semibold text-emerald-400">
+                  {latestSignEnglish}
+                </p>
               </div>
               <Badge
                 variant="outline"
-                className="text-[10px] border-slate-700 text-slate-300 font-mono"
+                className="border-slate-700 font-mono text-[10px] text-slate-300"
               >
-                Google Meet / Zoom / Teams Active Stream
+                Google Meet / Zoom / Teams
               </Badge>
             </div>
           </div>
 
-          {/* Quick Connection Credentials for Extension Popup */}
-          <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 space-y-3">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-              <Terminal className="w-3.5 h-3.5 text-emerald-500" />
+          {/* Sync configuration & install steps */}
+          <div className="space-y-4 rounded-2xl border border-slate-200 bg-slate-50/70 p-5 dark:border-slate-800 dark:bg-slate-900/40">
+            <h4 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+              <Terminal className="h-3.5 w-3.5 text-emerald-500" />
               <span>
                 {language === "kh"
                   ? "ការកំណត់តភ្ជាប់សម្រាប់ Extension"
                   : "Extension Sync Configuration"}
               </span>
             </h4>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
-              <div className="p-2.5 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
-                <div className="truncate">
-                  <span className="text-[10px] text-slate-400 block">API Gateway URL</span>
+            <div className="grid grid-cols-1 gap-2.5 text-xs sm:grid-cols-2">
+              <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-950">
+                <div className="min-w-0 truncate">
+                  <span className="block text-[10px] text-slate-400">
+                    API Gateway URL
+                  </span>
                   <code className="font-mono font-bold text-slate-800 dark:text-slate-200">
                     {apiUrl}
                   </code>
@@ -342,19 +348,21 @@ export function MeetingExtensionModal({
                     toast.success("API URL copied");
                     setTimeout(() => setCopiedApi(false), 2000);
                   }}
-                  className="h-7 px-2 text-xs cursor-pointer"
+                  className="h-7 shrink-0 cursor-pointer px-2 text-xs"
                 >
                   {copiedApi ? (
-                    <Check className="w-3.5 h-3.5 text-emerald-500" />
+                    <Check className="h-3.5 w-3.5 text-emerald-500" />
                   ) : (
-                    <Copy className="w-3.5 h-3.5" />
+                    <Copy className="h-3.5 w-3.5" />
                   )}
                 </Button>
               </div>
 
-              <div className="p-2.5 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
-                <div className="truncate">
-                  <span className="text-[10px] text-slate-400 block">Session Bearer Token</span>
+              <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-950">
+                <div className="min-w-0 truncate">
+                  <span className="block text-[10px] text-slate-400">
+                    Session Bearer Token
+                  </span>
                   <code className="font-mono text-slate-800 dark:text-slate-200">
                     {token ? `${token.slice(0, 16)}...` : "Public / Local Mode"}
                   </code>
@@ -370,26 +378,25 @@ export function MeetingExtensionModal({
                       toast.success("Bearer token copied for extension");
                       setTimeout(() => setCopiedToken(false), 2000);
                     }}
-                    className="h-7 px-2 text-xs cursor-pointer"
+                    className="h-7 shrink-0 cursor-pointer px-2 text-xs"
                   >
                     {copiedToken ? (
-                      <Check className="w-3.5 h-3.5 text-emerald-500" />
+                      <Check className="h-3.5 w-3.5 text-emerald-500" />
                     ) : (
-                      <Copy className="w-3.5 h-3.5" />
+                      <Copy className="h-3.5 w-3.5" />
                     )}
                   </Button>
                 )}
               </div>
             </div>
 
-            {/* 3-Step Installation Instructions */}
-            <div className="pt-2 border-t border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400 space-y-1.5">
+            <div className="border-t border-slate-200 pt-4 text-xs text-slate-600 dark:border-slate-800 dark:text-slate-400">
               <p className="font-bold text-slate-800 dark:text-slate-200">
                 {language === "kh"
                   ? "របៀបដំឡើងក្នុង Chrome / Edge (៣ ជំហានងាយៗ)៖"
-                  : "How to Install in Chrome / Microsoft Edge (3 Quick Steps):"}
+                  : "How to install in Chrome / Microsoft Edge (3 quick steps):"}
               </p>
-              <ol className="list-decimal list-inside space-y-1">
+              <ol className="mt-2 list-inside list-decimal space-y-1.5">
                 <li>
                   {language === "kh"
                     ? "ទាញយកឯកសារ signmate-video-call-extension.zip ហើយពន្លា (Unzip) ទៅក្នុងថតឯកសារមួយ។"
@@ -409,13 +416,13 @@ export function MeetingExtensionModal({
             </div>
           </div>
 
-          <div className="flex justify-end pt-1">
+          <div className="flex justify-end border-t border-slate-100 pt-4 dark:border-slate-800">
             <Button
               type="button"
               variant="outline"
               size="sm"
               onClick={onClose}
-              className="rounded-xl text-xs cursor-pointer"
+              className="h-9 cursor-pointer rounded-xl px-5 text-xs font-semibold"
             >
               {language === "kh" ? "បិទ" : "Close"}
             </Button>

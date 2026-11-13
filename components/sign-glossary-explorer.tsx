@@ -352,66 +352,69 @@ export function SignGlossaryExplorer() {
               </div>
 
               {/* Card Footer: Audio & Action */}
-              <div className="pt-3 border-t border-border/60 flex items-center justify-between group-hover:border-primary/40 transition-colors">
-                <div className="flex items-center gap-1">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => void handleSpeak(item.khmer, item.english, "khmer")}
-                    className="h-8 px-2.5 rounded-lg text-xs gap-1 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors"
-                    title="Speak Khmer"
-                  >
-                    <Volume2 className="w-3.5 h-3.5" />
-                    <span>ខ្មែរ</span>
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => void handleSpeak(item.khmer, item.english, "english")}
-                    className="h-8 px-2.5 rounded-lg text-xs gap-1 text-primary hover:bg-primary/20 hover:text-primary transition-colors"
-                    title="Speak English"
-                  >
-                    <Volume2 className="w-3.5 h-3.5" />
-                    <span>EN</span>
-                  </Button>
+              <div className="pt-3 border-t border-border/60 space-y-2 group-hover:border-primary/40 transition-colors">
+                <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
+                  <div className="flex items-center gap-1 shrink-0">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => void handleSpeak(item.khmer, item.english, "khmer")}
+                      className="h-8 px-2 rounded-lg text-xs gap-1 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors"
+                      title="Speak Khmer"
+                    >
+                      <Volume2 className="w-3.5 h-3.5" />
+                      <span>ខ្មែរ</span>
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => void handleSpeak(item.khmer, item.english, "english")}
+                      className="h-8 px-2 rounded-lg text-xs gap-1 text-primary hover:bg-primary/20 hover:text-primary transition-colors"
+                      title="Speak English"
+                    >
+                      <Volume2 className="w-3.5 h-3.5" />
+                      <span>EN</span>
+                    </Button>
+                  </div>
+
+                  <div className="flex items-center gap-1 shrink-0">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setActive3DSign(item)}
+                      className="h-8 px-2 rounded-lg text-xs border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500 hover:text-white text-emerald-600 dark:text-emerald-400 font-semibold gap-1 cursor-pointer transition-all"
+                      title="Inspect in 3D Hologram"
+                    >
+                      <Sparkles className="w-3 h-3 group-hover:animate-spin transition-transform" />
+                      <span>3D</span>
+                    </Button>
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="ghost"
+                      onClick={() => void handleCopy(`${item.khmer} (${item.english})`, item.id)}
+                      className="h-8 w-8 text-muted-foreground hover:text-foreground hover:bg-secondary rounded-lg transition-colors"
+                      title="Copy word"
+                    >
+                      {copiedId === item.id ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
+                    </Button>
+                  </div>
                 </div>
 
-                <div className="flex items-center gap-1">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => setActive3DSign(item)}
-                    className="h-8 px-2.5 rounded-lg text-xs border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500 hover:text-white text-emerald-600 dark:text-emerald-400 font-semibold gap-1 cursor-pointer transition-all"
-                    title="Inspect in 3D Hologram"
-                  >
-                    <Sparkles className="w-3 h-3 group-hover:animate-spin transition-transform" />
-                    <span>3D</span>
-                  </Button>
-                  <Button
-                    type="button"
-                    size="icon"
-                    variant="ghost"
-                    onClick={() => void handleCopy(`${item.khmer} (${item.english})`, item.id)}
-                    className="h-8 w-8 text-muted-foreground hover:text-foreground hover:bg-secondary rounded-lg transition-colors"
-                    title="Copy word"
-                  >
-                    {copiedId === item.id ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
-                  </Button>
-                  <Button
-                    asChild
-                    size="sm"
-                    variant="outline"
-                    className="h-8 px-2.5 rounded-lg text-xs border-border/70 hover:bg-secondary hover:text-primary transition-colors font-medium gap-1"
-                  >
-                    <Link href="/dashboard">
-                      <span>{language === "kh" ? "ហាត់" : "Practice"}</span>
-                      <ArrowRight className="w-3 h-3 text-primary group-hover:translate-x-0.5 transition-transform" />
-                    </Link>
-                  </Button>
-                </div>
+                <Button
+                  asChild
+                  size="sm"
+                  variant="outline"
+                  className="w-full h-8 rounded-lg text-xs border-border/70 hover:bg-secondary hover:text-primary transition-colors font-medium gap-1"
+                >
+                  <Link href="/dashboard">
+                    <span>{language === "kh" ? "ហាត់" : "Practice"}</span>
+                    <ArrowRight className="w-3 h-3 text-primary group-hover:translate-x-0.5 transition-transform" />
+                  </Link>
+                </Button>
               </div>
             </div>
           ))}

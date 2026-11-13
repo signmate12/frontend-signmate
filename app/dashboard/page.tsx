@@ -3446,26 +3446,16 @@ export default function DashboardPage() {
                           <div className="space-y-3">
                             <div className="flex items-center justify-between gap-2">
                               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                                {labSentence.length > 1
-                                  ? (language === "kh" ? "ប្រយោគពេញលេញ (Full Sentence)" : "Full Sentence")
-                                  : (language === "kh" ? "កាយវិការដែលរកឃើញ (Detected Sign)" : "Detected Sign")}
+                                {language === "kh" ? "កាយវិការដែលរកឃើញ (Detected Sign)" : "Detected Sign"}
                               </span>
-                              {labSentence.length > 1 ? (
-                                <Badge variant="outline" className="text-[9px] px-1.5 py-0 border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold">
-                                  {language === "kh" ? `${labSentence.length} ពាក្យផ្គុំគ្នា` : `${labSentence.length} signs combined`}
-                                </Badge>
-                              ) : (
-                                <span className="text-[10px] text-slate-400 italic">
-                                  {language === "kh" ? "ធ្វើកាយវិការបន្តដើម្បីបង្កើតប្រយោគ" : "Sign next to build sentence"}
-                                </span>
-                              )}
+                              <Badge variant="outline" className="text-[9px] px-1.5 py-0 border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold">
+                                {Math.round(labPrediction.confidence * 100)}%
+                              </Badge>
                             </div>
 
                             <div className="space-y-1">
                               <p className="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight leading-tight">
-                                {labSentence.length > 1
-                                  ? (buildKhmerSentence(labSentence) || labPrediction.khmer_text || labPrediction.text)
-                                  : (labPrediction.khmer_text || labPrediction.text)}
+                                {labPrediction.khmer_text || labPrediction.text}
                               </p>
                             </div>
 
@@ -3474,21 +3464,9 @@ export default function DashboardPage() {
                                 {language === "kh" ? "អង់គ្លេស" : "English Translation"}
                               </span>
                               <p className="text-base sm:text-lg font-semibold text-emerald-600 dark:text-emerald-400 leading-snug">
-                                {labSentence.length > 1
-                                  ? (buildEnglishSentence(labSentence) || labPrediction.text)
-                                  : labPrediction.text}
+                                {labPrediction.text}
                               </p>
                             </div>
-
-                            {labSentence.length > 1 && (
-                              <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-900/60 px-2.5 py-1 rounded-lg">
-                                <span className="font-semibold text-slate-700 dark:text-slate-300">
-                                  {language === "kh" ? "ពាក្យបច្ចុប្បន្ន:" : "Latest sign:"}
-                                </span>
-                                <span className="font-bold text-emerald-600 dark:text-emerald-400">{labPrediction.khmer_text || labPrediction.text}</span>
-                                <span className="text-[10px] opacity-75">({Math.round(labPrediction.confidence * 100)}%)</span>
-                              </div>
-                            )}
                           </div>
                         ) : (
                           <div className="flex flex-col items-center justify-center py-6 text-center text-slate-400 my-auto">
@@ -3518,10 +3496,11 @@ export default function DashboardPage() {
                                 size="sm"
                                 className="h-7 px-2.5 text-xs gap-1.5 rounded-lg border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 cursor-pointer"
                                 onClick={() => {
-                                  const textToSpeak = labSentence.length > 1
-                                    ? (buildKhmerSentence(labSentence) || labPrediction.khmer_text || labPrediction.text)
-                                    : (labPrediction.khmer_text || labPrediction.text);
-                                  void handleSpeak(textToSpeak, labPrediction.text, "khmer");
+                                  void handleSpeak(
+                                    labPrediction.khmer_text || labPrediction.text,
+                                    labPrediction.text,
+                                    "khmer"
+                                  );
                                 }}
                                 title="Play Khmer audio"
                               >
@@ -3534,10 +3513,11 @@ export default function DashboardPage() {
                                 size="sm"
                                 className="h-7 px-2.5 text-xs gap-1.5 rounded-lg border-cyan-500/30 bg-cyan-500/10 text-cyan-700 dark:text-cyan-300 hover:bg-cyan-500/20 cursor-pointer"
                                 onClick={() => {
-                                  const textToSpeak = labSentence.length > 1
-                                    ? (buildEnglishSentence(labSentence) || labPrediction.text)
-                                    : labPrediction.text;
-                                  void handleSpeak(labPrediction.khmer_text || labPrediction.text, textToSpeak, "english");
+                                  void handleSpeak(
+                                    labPrediction.khmer_text || labPrediction.text,
+                                    labPrediction.text,
+                                    "english"
+                                  );
                                 }}
                                 title="Play English audio"
                               >
@@ -5318,14 +5298,18 @@ export default function DashboardPage() {
 
         {/* Quick Actions Menu */}
         {isFabOpen && (
-          <div className="absolute bottom-16 right-0 w-48 rounded-2xl bg-card border border-border shadow-xl p-2 animate-in zoom-in duration-200">
-            <div className="space-y-1.5">
+          <div className="absolute bottom-16 right-0 w-72 rounded-2xl bg-card border border-border shadow-xl p-2 animate-in zoom-in duration-200">
+            <p className="px-2.5 pb-1.5 pt-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+              {language === "kh" ? "សកម្មភាពរហ័ស" : "Quick Actions"}
+            </p>
+            <div className="space-y-1">
               {[
                 {
                   icon: Hand,
                   label: language === "kh" ? "បន្ទប់ពិសោធន៍បកប្រែ" : "Detection Lab",
-                  hint: language === "kh" ? "ចាប់កាយវិការដៃពេលវេលាជាក់ស្តែង" : "Real-time hand sign detection",
-                  color: "text-emerald-600 dark:text-emerald-400",
+                  hint: language === "kh" ? "ចាប់កាយវិការផ្ទាល់" : "Real-time detection",
+                  iconClass: "text-emerald-600 dark:text-emerald-400",
+                  bgClass: "bg-emerald-500/10",
                   onClick: () => {
                     setActiveNavTab("detection");
                     setIsFabOpen(false);
@@ -5334,8 +5318,9 @@ export default function DashboardPage() {
                 {
                   icon: Upload,
                   label: language === "kh" ? "វិភាគរូបថត & វីដេអូ" : "Media Translate",
-                  hint: language === "kh" ? "វិភាគរូបថត និងវីដេអូកាយវិការ" : "Analyze sign photos & videos",
-                  color: "text-cyan-600 dark:text-cyan-400",
+                  hint: language === "kh" ? "រូបថត និងវីដេអូ" : "Photos & videos",
+                  iconClass: "text-cyan-600 dark:text-cyan-400",
+                  bgClass: "bg-cyan-500/10",
                   onClick: () => {
                     setActiveNavTab("media");
                     setIsFabOpen(false);
@@ -5344,8 +5329,9 @@ export default function DashboardPage() {
                 {
                   icon: BookOpen,
                   label: language === "kh" ? "វចនានុក្រមសញ្ញា" : "Sign Dictionary",
-                  hint: language === "kh" ? "រៀនកាយវិការខ្មែររូបតំណាងដៃ" : "Learn Cambodian sign vocabulary",
-                  color: "text-amber-600 dark:text-amber-400",
+                  hint: language === "kh" ? "រៀនវចនានុក្រមសញ្ញា" : "Learn sign vocabulary",
+                  iconClass: "text-amber-600 dark:text-amber-400",
+                  bgClass: "bg-amber-500/10",
                   onClick: () => {
                     setActiveNavTab("vocabulary");
                     setIsFabOpen(false);
@@ -5354,8 +5340,9 @@ export default function DashboardPage() {
                 {
                   icon: Languages,
                   label: language === "kh" ? "កាយវិការដៃ 3D" : "3D Hand Signer",
-                  hint: language === "kh" ? "បម្លែងអត្ថបទទៅជាកាយវិការដៃ" : "Convert text to 3D hand signs",
-                  color: "text-indigo-600 dark:text-indigo-400",
+                  hint: language === "kh" ? "អត្ថបទទៅកាយវិការ 3D" : "Text to 3D signs",
+                  iconClass: "text-indigo-600 dark:text-indigo-400",
+                  bgClass: "bg-indigo-500/10",
                   onClick: () => {
                     setActiveNavTab("text-to-sign");
                     setIsFabOpen(false);
@@ -5366,17 +5353,21 @@ export default function DashboardPage() {
                   key={idx}
                   type="button"
                   onClick={action.onClick}
-                  className="flex items-center gap-3 w-full px-3 py-2 rounded-xl text-sm font-medium transition-all duration-200 hover:bg-secondary/50 dark:hover:bg-slate-800/50 group"
+                  className="flex w-full cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-secondary/60 dark:hover:bg-slate-800/60"
                 >
-                  <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition-colors ${action.color} bg-${action.color === "text-emerald-600 dark:text-emerald-400" ? "emerald" : action.color === "text-cyan-600 dark:text-cyan-400" ? "cyan" : action.color === "text-amber-600 dark:text-amber-400" ? "amber" : "indigo"}-500/10`}>
-                    <action.icon className="w-5 h-5" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center justify-between">
-                      <span className={`font-semibold text-foreground ${action.color}`}>{action.label}</span>
-                      <span className="text-[10px] text-muted-foreground">{action.hint}</span>
-                    </div>
-                  </div>
+                  <span
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${action.bgClass} ${action.iconClass}`}
+                  >
+                    <action.icon className="h-[18px] w-[18px]" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-semibold text-foreground">
+                      {action.label}
+                    </span>
+                    <span className="block truncate text-[11px] text-muted-foreground">
+                      {action.hint}
+                    </span>
+                  </span>
                 </button>
               ))}
             </div>

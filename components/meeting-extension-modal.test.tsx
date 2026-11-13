@@ -70,11 +70,11 @@ describe("MeetingExtensionModal", () => {
     expect(html).toContain("Launch Floating Call Overlay");
 
     // Live Preview of In-Call Caption Bar
-    expect(html).toContain("In-Meeting Live Caption Overlay Preview");
+    expect(html).toContain("In-Meeting Live Caption Preview");
     expect(html).toContain("ជំរាបសួរ");
     expect(html).toContain("Hello / Greetings");
     expect(html).toContain("96%");
-    expect(html).toContain("Google Meet / Zoom / Teams Active Stream");
+    expect(html).toContain("Google Meet / Zoom / Teams");
 
     // Sync configuration details
     expect(html).toContain("https://api.signmate.app");

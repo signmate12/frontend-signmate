@@ -3,6 +3,7 @@ import { Kantumruy_Pro } from "next/font/google";
 import "./globals.css";
 import { Providers } from "@/components/providers";
 import { AppShell } from "@/components/app-shell";
+import { InlineScript } from "@/components/inline-script";
 
 const kantumruyPro = Kantumruy_Pro({
   subsets: ["khmer", "latin"],
@@ -38,7 +39,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="en" suppressHydrationWarning className={kantumruyPro.variable}>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeBootstrapScript }} />
+        <InlineScript id="theme-bootstrap" html={themeBootstrapScript} />
       </head>
       <body className={kantumruyPro.className}>
         <Providers>

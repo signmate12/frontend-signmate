@@ -1709,21 +1709,6 @@ export function DatasetResearchWorkspace({
                           <Button
                             variant="outline"
                             size="sm"
-                            onClick={() => {
-                              setStage("upload");
-                              setDirectTitle(selectedCollection.title + " (Direct Import)");
-                            }}
-                            className={`h-8 text-xs font-medium cursor-pointer gap-1.5 ${
-                              stage === "upload" ? "border-primary text-primary bg-primary/10" : ""
-                            }`}
-                          >
-                            <UploadCloud className="w-3.5 h-3.5 text-primary" />
-                            <span>{language === "kh" ? "ផ្ទុកឯកសារ" : "Upload ZIP/URL"}</span>
-                          </Button>
-
-                          <Button
-                            variant="outline"
-                            size="sm"
                             disabled={saving || !token}
                             onClick={() => void createNewVersion()}
                             className="h-8 text-xs font-medium cursor-pointer gap-1"
@@ -1791,7 +1776,7 @@ export function DatasetResearchWorkspace({
                               }`}
                             >
                               <Database className="w-3.5 h-3.5 text-primary" />
-                              <span>{copy.samplesExplorer}</span>
+                              <span>{language === "kh" ? "គំរូ" : "Samples"}</span>
                               {selectedVersion.sample_count > 0 && (
                                 <Badge variant="secondary" className="text-[10px] px-1 py-0 h-4 font-mono">
                                   {selectedVersion.sample_count}
@@ -1809,21 +1794,23 @@ export function DatasetResearchWorkspace({
                               }`}
                             >
                               <BarChart3 className="w-3.5 h-3.5 text-emerald-500" />
-                              <span>{copy.datasetHealthAnalytics}</span>
+                              <span>{language === "kh" ? "ការវិភាគ" : "Analytics"}</span>
                             </button>
 
-                            <button
-                              type="button"
-                              onClick={() => setStage("upload")}
-                              className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5 ${
-                                stage === "upload"
-                                  ? "bg-background text-foreground shadow-xs font-semibold"
-                                  : "text-muted-foreground hover:text-foreground"
-                              }`}
-                            >
-                              <UploadCloud className="w-3.5 h-3.5" />
-                              <span>{language === "kh" ? "ផ្ទុកឡើង" : "Upload"}</span>
-                            </button>
+                            {(selectedVersion.sample_count === 0 || selectedVersion.findings.length > 0) && (
+                              <button
+                                type="button"
+                                onClick={() => setStage("upload")}
+                                className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5 ${
+                                  stage === "upload"
+                                    ? "bg-background text-foreground shadow-xs font-semibold"
+                                    : "text-muted-foreground hover:text-foreground"
+                                }`}
+                              >
+                                <UploadCloud className="w-3.5 h-3.5" />
+                                <span>{language === "kh" ? "ផ្ទុកឡើង" : "Upload"}</span>
+                              </button>
+                            )}
 
                             <button
                               type="button"
@@ -1863,77 +1850,33 @@ export function DatasetResearchWorkspace({
                   {/* ── STAGE 4: Overview & Dataset Details ── */}
                   {selectedVersion && stage === "list" && (
                     <Card className="rounded-2xl shadow-xs">
-                      <CardHeader className="flex flex-row items-center justify-between space-y-0">
-                        <CardTitle className="flex items-center gap-2 text-base">
-                          <Info className="h-4 w-4 text-primary" />
-                          <span>{copy.overviewTab || "Overview & Details"}</span>
-                        </CardTitle>
-                        <Badge variant="outline">{selectedVersion.validation_status}</Badge>
+                      <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0">
+                        <div className="space-y-2">
+                          <CardTitle className="flex items-center gap-2 text-base">
+                            <Info className="h-4 w-4 text-primary" />
+                            <span>{copy.overviewTab || "Overview & Details"}</span>
+                          </CardTitle>
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                            <span>{selectedVersion.sample_count.toLocaleString()} {copy.samples}</span>
+                            <span className="text-border">•</span>
+                            <span>{selectedVersion.source_count} {copy.sourceCount}</span>
+                            <span className="text-border">•</span>
+                            <span>{copy.publication}: {statusLabel(selectedVersion.publication_status, copy)}</span>
+                          </div>
+                        </div>
+                        <Badge variant="outline" className="shrink-0 capitalize">
+                          {selectedVersion.validation_status}
+                        </Badge>
                       </CardHeader>
                       <CardContent className="space-y-4">
-                        <div className="flex flex-wrap items-center gap-3 text-sm">
-                          <span>{selectedVersion.sample_count.toLocaleString()} {copy.samples}</span>
-                          <span>·</span>
-                          <span>{selectedVersion.source_count} {copy.sourceCount}</span>
-                          <span>·</span>
-                          <span>{copy.publication}: {statusLabel(selectedVersion.publication_status, copy)}</span>
-                        </div>
-
                         {selectedVersion.sample_count > 0 && (
-                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3.5">
-                            <div className="flex items-center gap-2 text-sm font-semibold text-emerald-800 dark:text-emerald-300">
-                              <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                              <span>{selectedVersion.sample_count.toLocaleString()} {copy.samples} processed and validated.</span>
-                            </div>
-                            <Button
-                              size="sm"
-                              onClick={() => setStage("analytics")}
-                              className="text-xs h-8 cursor-pointer shrink-0"
-                            >
-                              <BarChart3 className="h-3.5 w-3.5 mr-1 text-emerald-500" />
-                              {copy.datasetHealthAnalytics} →
-                            </Button>
+                          <div className="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 text-sm font-semibold text-emerald-800 dark:text-emerald-300">
+                            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                            <span>
+                              {selectedVersion.sample_count.toLocaleString()} {copy.samples} processed and validated.
+                            </span>
                           </div>
                         )}
-
-                        <div className="flex flex-wrap gap-2 pt-1">
-                          {selectedVersion.state === "draft" && (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => setStage("upload")}
-                              className="cursor-pointer text-xs flex items-center gap-1.5"
-                            >
-                              <Upload className="h-3.5 w-3.5" />
-                              {copy.uploadArchive || "Upload Dataset"}
-                            </Button>
-                          )}
-                          {selectedVersion.sample_count > 0 && (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => {
-                                setStage("samples");
-                                void loadSamples(selectedVersion.id, 1);
-                              }}
-                              className="cursor-pointer text-xs flex items-center gap-1.5"
-                            >
-                              <Database className="h-3.5 w-3.5 text-primary" />
-                              {copy.viewSamples} ({selectedVersion.sample_count})
-                            </Button>
-                          )}
-                          {selectedVersion.sample_count > 0 && (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => setStage("analytics")}
-                              className="cursor-pointer text-xs flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/10"
-                            >
-                              <BarChart3 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                              {copy.datasetHealthAnalytics}
-                            </Button>
-                          )}
-                        </div>
 
                         {selectedVersion.findings.length > 0 && (
                           <div className="space-y-3 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3">
@@ -2078,59 +2021,44 @@ export function DatasetResearchWorkspace({
                           </div>
                         )}
 
-                        {selectedVersion.publication_status === "published" && (
-                          <Button
-                            variant="destructive"
-                            size="sm"
-                            disabled={saving}
-                            onClick={async () => {
-                              if (!token) return;
-                              const result = await run(() => import("@/lib/datasets").then(({ withdrawDataset }) => withdrawDataset(apiUrl, selectedVersion.id, token)));
-                              if (result) {
-                                setNotice(result.message);
-                                await openVersion(selectedVersion.id);
-                              }
-                            }}
-                            className="cursor-pointer"
-                          >
-                            {copy.withdraw}
-                          </Button>
-                        )}
-
-                        <div className="pt-2 border-t flex justify-between">
-                          <Button variant="outline" size="sm" onClick={() => setStage("upload")} className="cursor-pointer text-xs">
-                            ← {copy.backToUpload || "Back to ZIP Upload"}
-                          </Button>
-                          <div className="flex items-center gap-2">
-                            {selectedVersion.sample_count > 0 && (
+                        {(selectedVersion.state === "draft" || selectedVersion.publication_status === "published") && (
+                          <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
+                            {selectedVersion.state === "draft" ? (
                               <Button
-                                size="sm"
                                 variant="outline"
-                                onClick={() => {
-                                  setStage("samples");
-                                  void loadSamples(selectedVersion.id, 1);
+                                size="sm"
+                                onClick={() => setStage("upload")}
+                                className="cursor-pointer text-xs"
+                              >
+                                ← {copy.backToUpload || "Back to ZIP Upload"}
+                              </Button>
+                            ) : (
+                              <span />
+                            )}
+                            {selectedVersion.publication_status === "published" && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                disabled={saving}
+                                onClick={async () => {
+                                  if (!token) return;
+                                  const result = await run(() =>
+                                    import("@/lib/datasets").then(({ withdrawDataset }) =>
+                                      withdrawDataset(apiUrl, selectedVersion.id, token)
+                                    )
+                                  );
+                                  if (result) {
+                                    setNotice(result.message);
+                                    await openVersion(selectedVersion.id);
+                                  }
                                 }}
-                                className="cursor-pointer text-xs flex items-center gap-1.5"
+                                className="cursor-pointer text-xs text-muted-foreground hover:bg-rose-500/10 hover:text-rose-600"
                               >
-                                <span>{copy.viewSamples} ({selectedVersion.sample_count})</span>
-                                <span>→</span>
+                                {copy.withdraw}
                               </Button>
                             )}
-                            {selectedVersion.sample_count > 0 && (
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => setStage("analytics")}
-                                className="cursor-pointer text-xs flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/10"
-                              >
-                                <BarChart3 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                                <span>{copy.datasetHealthAnalytics}</span>
-                                <span>→</span>
-                              </Button>
-                            )}
-
                           </div>
-                        </div>
+                        )}
                       </CardContent>
                     </Card>
                   )}
