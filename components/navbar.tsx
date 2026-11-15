@@ -236,10 +236,10 @@ export function Navbar() {
             </Link>
           </div>
 
-          {/* ── CENTER: Perfectly Centered Desktop Navigation Pill ── */}
+          {/* ── CENTER: Desktop Navigation Pill ── */}
           <nav
             aria-label="Main Navigation"
-            className="hidden md:flex items-center absolute left-1/2 -translate-x-1/2 px-1.5 py-1 rounded-full border border-border/70 bg-card/60 backdrop-blur-md shadow-sm"
+            className="hidden lg:flex items-center min-w-0 shrink px-1.5 py-1 rounded-full border border-border/70 bg-card/60 backdrop-blur-md shadow-sm"
           >
             {navLinks.map((item) => {
               const Icon = item.icon;
@@ -250,7 +250,7 @@ export function Navbar() {
                   variant="ghost"
                   size="sm"
                   className={cn(
-                    "relative h-8 px-3 text-xs font-medium rounded-full transition-all duration-200 gap-1.5",
+                    "relative h-8 px-2.5 xl:px-3 text-xs font-medium rounded-full transition-all duration-200 gap-1.5 whitespace-nowrap shrink-0",
                     item.isActive
                       ? "bg-primary text-primary-foreground font-semibold shadow-sm hover:bg-primary/90 hover:text-primary-foreground"
                       : "text-muted-foreground hover:text-foreground hover:bg-secondary/70"
@@ -302,13 +302,13 @@ export function Navbar() {
                 variant="outline"
                 size="sm"
                 onClick={() => void promptInstall()}
-                className="h-8 px-2.5 rounded-full border-emerald-500/30 bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20 text-xs gap-1.5 font-semibold cursor-pointer shadow-xs"
+                className="h-8 px-2.5 rounded-full border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 text-xs gap-1.5 font-semibold cursor-pointer shadow-xs"
                 title={
                   language === "kh" ? "ដំឡើងកម្មវិធី SignMate" : "Install SignMate App"
                 }
               >
                 <Download className="h-3.5 w-3.5" />
-                <span className="hidden md:inline">
+                <span className="hidden xl:inline">
                   {language === "kh" ? "ដំឡើង App" : "Install App"}
                 </span>
               </Button>
@@ -518,7 +518,7 @@ export function Navbar() {
             <Button
               variant="ghost"
               size="icon"
-              className="md:hidden text-foreground h-8 w-8 rounded-lg hover:bg-secondary/70"
+              className="lg:hidden text-foreground h-8 w-8 rounded-lg hover:bg-secondary/70"
               onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
               aria-label={isMobileMenuOpen ? "Close menu" : "Open menu"}
               aria-expanded={isMobileMenuOpen}
@@ -535,7 +535,7 @@ export function Navbar() {
         <>
           {/* Backdrop overlay */}
           <div
-            className="fixed inset-0 top-16 z-40 bg-black/60 backdrop-blur-sm md:hidden animate-fade-in"
+            className="fixed inset-0 top-16 z-40 bg-black/60 backdrop-blur-sm lg:hidden animate-fade-in"
             onClick={closeMenu}
             aria-hidden="true"
           />
@@ -548,7 +548,7 @@ export function Navbar() {
             aria-modal="true"
             aria-label={language === "kh" ? "ម៉ឺនុយរុករក" : "Navigation menu"}
             tabIndex={-1}
-            className="fixed top-16 left-0 right-0 z-50 md:hidden bg-background/98 border-b border-border/80 shadow-2xl backdrop-blur-2xl px-4 pt-3.5 pb-28 max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain animate-slide-up-1 focus:outline-none"
+            className="fixed top-16 left-0 right-0 z-50 lg:hidden bg-background/98 border-b border-border/80 shadow-2xl backdrop-blur-2xl px-4 pt-3.5 pb-28 max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain animate-slide-up-1 focus:outline-none"
           >
             {/* Nav links cards with icons & descriptions */}
             <div className="space-y-1 mb-4">

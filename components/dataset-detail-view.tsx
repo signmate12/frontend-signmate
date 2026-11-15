@@ -52,7 +52,7 @@ interface DatasetDetailViewProps {
 export function DatasetDetailView({ datasetId }: DatasetDetailViewProps) {
   const router = useRouter();
   const { language } = useLanguage();
-  const { token } = useAuth();
+  const { token, isReady } = useAuth();
 
   const [dataset, setDataset] = useState<PublicDatasetPreview | null>(null);
   const [loading, setLoading] = useState(true);
@@ -134,8 +134,9 @@ export function DatasetDetailView({ datasetId }: DatasetDetailViewProps) {
   );
 
   useEffect(() => {
+    if (!isReady) return;
     void fetchDatasetDetails(1, selectedClass, selectedSplit, searchQuery);
-  }, [datasetId, selectedClass, selectedSplit]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [datasetId, isReady, token, selectedClass, selectedSplit]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -173,9 +174,9 @@ export function DatasetDetailView({ datasetId }: DatasetDetailViewProps) {
   const primaryArchive = dataset?.archives && dataset.archives.length > 0 ? dataset.archives[0] : null;
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-[#070b16] text-slate-900 dark:text-white pb-20">
+    <div className="min-h-[calc(100vh-4rem)] bg-slate-50 dark:bg-[#070b16] text-slate-900 dark:text-white pb-20">
       {/* ── Top Navigation Bar ── */}
-      <header className="sticky top-0 z-30 border-b border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-[#090e1c]/80 backdrop-blur-md">
+      <header className="sticky top-16 z-30 border-b border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-[#090e1c]/80 backdrop-blur-md">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <Button
@@ -234,7 +235,7 @@ export function DatasetDetailView({ datasetId }: DatasetDetailViewProps) {
       </header>
 
       {/* ── Main Container ── */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
         {loading && !dataset ? (
           <div className="flex flex-col items-center justify-center p-24 space-y-3">
             <Loader2 className="w-8 h-8 animate-spin text-emerald-500" />
@@ -866,7 +867,7 @@ export function DatasetDetailView({ datasetId }: DatasetDetailViewProps) {
             )}
           </>
         ) : null}
-      </main>
+      </div>
 
       {/* ── Fullscreen Image Lightbox Modal ── */}
       {activeLightboxSample && (

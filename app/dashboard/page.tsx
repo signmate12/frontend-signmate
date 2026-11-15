@@ -831,8 +831,11 @@ export default function DashboardPage() {
         setFavoriteSigns((prev) => [saved, ...prev.filter((f) => f.label.toLowerCase() !== clean.toLowerCase())]);
         toast.success(language === "kh" ? "បានរក្សាទុកក្នុងចំណូលចិត្ត" : `Saved "${clean}" to favorites`);
       }
-    } catch (err: any) {
-      toast.error(err?.message || (language === "kh" ? "បរាជ័យក្នុងការកែប្រែចំណូលចិត្ត" : "Failed to update favorite"));
+    } catch (err: unknown) {
+      toast.error(
+        (err instanceof Error ? err.message : "") ||
+          (language === "kh" ? "បរាជ័យក្នុងការកែប្រែចំណូលចិត្ត" : "Failed to update favorite")
+      );
     }
   };
 
@@ -1608,20 +1611,25 @@ export default function DashboardPage() {
 
   if (!isReady) {
     return (
-      <div className="min-h-screen bg-slate-50 dark:bg-[#060911] flex flex-col items-center justify-center p-4">
+      <main
+        id="main-content"
+        className="min-h-dvh w-full bg-slate-50 dark:bg-[#060911] flex flex-col items-center justify-center p-4"
+      >
         <Loader2 className="w-8 h-8 text-emerald-500 dark:text-emerald-400 animate-spin mb-3" />
         <p className="text-xs text-slate-500 dark:text-slate-400">{t.dashboard.sessionStatus}...</p>
-      </div>
+      </main>
     );
   }
 
   if (!isAuthenticated) {
     return (
-      <AuthRequiredSplitCard
-        onLogin={() => login()}
-        language={language}
-        backHref="/"
-      />
+      <main id="main-content" className="min-h-dvh w-full">
+        <AuthRequiredSplitCard
+          onLogin={() => login()}
+          language={language}
+          backHref="/"
+        />
+      </main>
     );
   }
 
@@ -2060,8 +2068,8 @@ export default function DashboardPage() {
                 variant="ghost"
                 size="icon"
                 onClick={() => setIsMobileSidebarOpen(false)}
-                aria-label={language === "kh" ? "កែនុត" : "Close"}
-                className="h-8 w-8 rounded-lg text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-100"
+                aria-label={language === "kh" ? "បិទ" : "Close"}
+                className="h-8 w-8 rounded-lg text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-800"
               >
                 <X className="w-4 h-4" />
               </Button>
@@ -2187,7 +2195,10 @@ export default function DashboardPage() {
       </aside>
 
       {/* ── 2. Full-Width Main Content Workspace (Independently scrollable) ── */}
-      <main className="flex-1 h-full p-4 sm:p-6 lg:p-8 space-y-6 overflow-y-auto w-full">
+      <main
+        id="main-content"
+        className="flex-1 h-full p-4 sm:p-6 lg:p-8 space-y-6 overflow-y-auto w-full"
+      >
         {/* Modern Top Workspace Header Bar */}
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800/90">
           {/* Breadcrumb Path & Role Badge */}
@@ -5402,7 +5413,7 @@ export default function DashboardPage() {
         onSessionExpired={handleSessionExpired}
         onOpenRoleCapabilities={() => setIsRoleCapabilitiesModalOpen(true)}
         researcherApplicationStatus={
-          (profile?.profilePreferences as Record<string, any> | undefined)?.researcher_application?.status
+          (profile?.profilePreferences?.researcher_application as { status?: string } | undefined)?.status
         }
         theme={theme}
         setTheme={setTheme}

@@ -283,7 +283,7 @@ export default function LandingPage() {
           {/* ── Two-Column Hero: Left Text & CTAs / Right Interactive Demo Showcase ── */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 xl:gap-12 2xl:gap-16 items-center w-full">
             {/* Left Column: Hero Text & Action CTAs (Matching user reference) */}
-            <div className="lg:col-span-5 text-center lg:text-left flex flex-col items-center lg:items-start">
+            <div className="lg:col-span-5 min-w-0 text-center lg:text-left flex flex-col items-center lg:items-start">
               {/* Glassmorphic Pill Badge */}
               <div className="animate-slide-up-1 inline-flex items-center gap-2 px-4 py-1.5 mb-5 rounded-full glass-card bg-primary/10 text-primary text-xs sm:text-sm font-semibold border border-primary/25 shadow-sm">
                 <span className="animate-wave text-base">🤝</span>
@@ -303,11 +303,11 @@ export default function LandingPage() {
               </p>
 
               {/* Action CTAs */}
-              <div className="animate-slide-up-4 flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3 w-full sm:w-auto mb-8">
+              <div className="animate-slide-up-4 flex flex-col sm:flex-row sm:flex-wrap items-center justify-center lg:justify-start gap-3 w-full mb-8">
                 <Button
                   asChild
                   size="lg"
-                  className="h-12 sm:h-14 px-8 text-sm sm:text-base font-semibold w-full sm:w-auto rounded-xl bg-primary text-primary-foreground hover:opacity-95 active:scale-[0.98] shadow-sm transition-all duration-200"
+                  className="h-12 sm:h-14 px-6 xl:px-8 text-sm sm:text-base font-semibold w-full sm:w-auto rounded-xl bg-primary text-primary-foreground hover:opacity-95 active:scale-[0.98] shadow-sm transition-all duration-200"
                 >
                   <Link href="/dashboard">
                     <LayoutDashboard className="mr-2 w-5 h-5 text-primary-foreground" />
@@ -327,7 +327,7 @@ export default function LandingPage() {
                   asChild
                   variant="outline"
                   size="lg"
-                  className="h-12 sm:h-14 px-8 text-sm sm:text-base font-medium w-full sm:w-auto rounded-xl border-border/80 glass-card bg-card/60 hover:bg-secondary/80 hover:scale-[1.02] active:scale-[0.98] transition-all duration-200"
+                  className="h-12 sm:h-14 px-6 xl:px-8 text-sm sm:text-base font-medium w-full sm:w-auto rounded-xl border-border/80 glass-card bg-card/60 hover:bg-secondary/80 hover:scale-[1.02] active:scale-[0.98] transition-all duration-200"
                 >
                   <Link href="/dashboard?tab=detection">
                     <Camera className="mr-2 w-5 h-5 text-primary" />
@@ -354,7 +354,7 @@ export default function LandingPage() {
             </div>
 
             {/* Right Column: Interactive AI Demo Showcase */}
-            <div className="lg:col-span-7 w-full">
+            <div className="lg:col-span-7 min-w-0 w-full">
               {/* Floating decorative orbs around demo */}
               <div className="absolute -inset-1 pointer-events-none overflow-hidden">
                 <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] rounded-full bg-emerald-500/20 blur-[80px] animate-pulse-glow" />

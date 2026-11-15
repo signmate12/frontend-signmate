@@ -1636,25 +1636,26 @@ export function VolumetricHologramHand({
         </div>
       )}
 
-      {/* Top-Left Status Badge — shows current sign & bilingual label */}
-      <div
-        className={`absolute top-3 left-3 z-20 pointer-events-none flex items-center gap-2 px-3 py-1.5 rounded-full border backdrop-blur-md transition-colors ${
-          isDark
-            ? `bg-black/70 ${activeTheme.badgeBorder} ${activeTheme.badgeText}`
-            : `bg-white/90 ${activeTheme.badgeBorder} ${activeTheme.badgeText} shadow-md`
-        }`}
-      >
-        <span
-          className={`w-2 h-2 rounded-full ${activeTheme.accentDot} animate-pulse`}
-        />
-        <span className="font-mono text-[9px] sm:text-[10px] font-bold tracking-wider uppercase">
-          {signKhmer ? `${signKhmer} · ` : ""}
-          {signEnglish.toUpperCase()}
-        </span>
-      </div>
+      {/* Top HUD Bar — bilingual status badge & telemetry controls without overlap */}
+      <div className="absolute top-3 inset-x-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+        <div
+          className={`pointer-events-none flex items-center gap-2 px-3 py-1.5 rounded-full border backdrop-blur-md transition-colors max-w-full ${
+            isDark
+              ? `bg-black/70 ${activeTheme.badgeBorder} ${activeTheme.badgeText}`
+              : `bg-white/90 ${activeTheme.badgeBorder} ${activeTheme.badgeText} shadow-md`
+          }`}
+        >
+          <span
+            className={`w-2 h-2 rounded-full shrink-0 ${activeTheme.accentDot} animate-pulse`}
+          />
+          <span className="font-mono text-[9px] sm:text-[10px] font-bold tracking-wider uppercase truncate">
+            {signKhmer ? `${signKhmer} · ` : ""}
+            {signEnglish.toUpperCase()}
+          </span>
+        </div>
 
-      {/* Top-Right Telemetry & Control Strip */}
-      <div className="absolute top-3 right-3 z-20 flex items-center gap-1.5">
+        {/* Top-Right Telemetry & Control Strip */}
+        <div className="pointer-events-auto flex flex-wrap items-center justify-end gap-1.5 ml-auto">
         {/* Auto Orbit Toggle */}
         <button
           type="button"
@@ -1791,6 +1792,7 @@ export function VolumetricHologramHand({
         >
           <RotateCcw className="w-3 h-3" />
         </button>
+        </div>
       </div>
 
       {/* Corner HUD Crosshairs */}

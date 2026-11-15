@@ -26,7 +26,7 @@ export default function AdminPage() {
 
   if (!isReady) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-[#060a14]">
+      <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center bg-slate-50 dark:bg-[#060a14]">
         <div className="flex flex-col items-center gap-3 text-slate-500">
           <Loader2 className="w-8 h-8 animate-spin text-teal-600 dark:text-teal-400" />
           <span className="text-xs font-medium font-mono">Authenticating System Access...</span>
@@ -37,7 +37,7 @@ export default function AdminPage() {
 
   if (!isAuthenticated) {
     return (
-      <div className="min-h-screen flex items-center justify-center p-4 bg-slate-50 dark:bg-[#060a14]">
+      <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center p-4 bg-slate-50 dark:bg-[#060a14]">
         <div className="max-w-md w-full p-8 rounded-3xl bg-white dark:bg-[#0c111f] border border-slate-200 dark:border-slate-800 text-center space-y-4 shadow-xl">
           <div className="w-14 h-14 rounded-2xl bg-teal-500/10 text-teal-600 dark:text-teal-400 flex items-center justify-center mx-auto border border-teal-500/20">
             <Shield className="w-7 h-7" />
@@ -63,7 +63,7 @@ export default function AdminPage() {
 
   if (!isAdmin) {
     return (
-      <div className="min-h-screen flex items-center justify-center p-4 bg-slate-50 dark:bg-[#060a14]">
+      <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center p-4 bg-slate-50 dark:bg-[#060a14]">
         <div className="max-w-md w-full p-8 rounded-3xl bg-white dark:bg-[#0c111f] border border-slate-200 dark:border-slate-800 text-center space-y-4 shadow-xl">
           <div className="w-14 h-14 rounded-2xl bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto border border-rose-500/20">
             <Shield className="w-7 h-7" />
@@ -90,9 +90,9 @@ export default function AdminPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50/60 dark:bg-[#050811] text-slate-900 dark:text-white">
+    <div className="min-h-[calc(100vh-4rem)] bg-slate-50/60 dark:bg-[#050811] text-slate-900 dark:text-white">
       {/* Top Navigation Bar */}
-      <header className="sticky top-0 z-30 border-b border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-[#080d1a]/80 backdrop-blur-md">
+      <header className="sticky top-16 z-30 border-b border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-[#080d1a]/80 backdrop-blur-md">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <Link href="/dashboard">
@@ -121,9 +121,9 @@ export default function AdminPage() {
       </header>
 
       {/* Main Content Area */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <AdminPortalSuite token={token} />
-      </main>
+      </div>
     </div>
   );
 }

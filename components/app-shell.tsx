@@ -22,7 +22,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </a>
       {!isDashboard && <Navbar />}
       {isDashboard ? (
-        <div className="h-dvh w-full overflow-hidden">{children}</div>
+        <div className="min-h-dvh w-full overflow-x-hidden">{children}</div>
       ) : (
         <main id="main-content" className="min-h-screen pt-16">
           {children}

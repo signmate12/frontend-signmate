@@ -85,7 +85,7 @@ export function DatasetCatalog() {
   const loginHref = (versionId: string) => "/login?redirect=" + encodeURIComponent("/datasets?request=" + versionId);
 
   return (
-    <main className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
+    <div className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
       <div className="mb-8 max-w-3xl">
         <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-primary/20 bg-primary/5 px-3 py-1 text-xs font-medium text-primary">
           <ShieldCheck className="h-4 w-4" />
@@ -186,6 +186,6 @@ export function DatasetCatalog() {
           </section>
         </div>
       )}
-    </main>
+    </div>
   );
 }
