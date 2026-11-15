@@ -12,6 +12,17 @@
       if (res.signmateApiUrl) apiUrl = res.signmateApiUrl;
       if (res.signmateToken) token = res.signmateToken;
     });
+    if (chrome.storage.onChanged) {
+      chrome.storage.onChanged.addListener((changes, areaName) => {
+        if (areaName !== "local") return;
+        if (changes.signmateApiUrl) {
+          apiUrl = changes.signmateApiUrl.newValue || "http://localhost:8000";
+        }
+        if (changes.signmateToken) {
+          token = changes.signmateToken.newValue || "";
+        }
+      });
+    }
   }
 
   const hostBar = document.createElement("div");
@@ -103,7 +114,15 @@
         chrome.runtime.sendMessage(
           { action: "PREDICT_FRAME", dataUrl, apiUrl, token },
           (response) => {
-            if (response && response.success && response.data) {
+            if (chrome.runtime.lastError) {
+              subTextEl.textContent = chrome.runtime.lastError.message || "Extension worker error";
+              return;
+            }
+            if (!response || !response.success) {
+              subTextEl.textContent = response?.error || "Prediction request failed";
+              return;
+            }
+            if (response.data) {
               const payload = response.data;
               const pred = payload?.data || payload?.prediction;
               updatePredictionUI(pred);

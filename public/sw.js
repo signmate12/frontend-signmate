@@ -146,7 +146,7 @@ self.addEventListener("fetch", (event) => {
             message: "SignMate is operating in Offline Edge Mode.",
           }),
           {
-            status: 200,
+            status: 503,
             headers: { "Content-Type": "application/json" },
           }
         );

@@ -12,9 +12,12 @@
     "https://*.zoom.us/*",
     "https://teams.microsoft.com/*",
     "https://teams.live.com/*",
+    "https://api.policeai.dev/*",
     "http://localhost:8000/*",
-    "http://localhost:8003/*",
     "http://localhost:3000/*"
+  ],
+  "optional_host_permissions": [
+    "https://*/*"
   ],
   "background": {
     "service_worker": "background.js"
