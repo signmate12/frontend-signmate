@@ -15,25 +15,6 @@ const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [theme, setThemeState] = useState<Theme>("dark");
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem("signmate_theme") as Theme | null;
-      if (saved === "light" || saved === "dark") {
-        setThemeState(saved);
-        applyTheme(saved);
-      } else {
-        const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-        const initialTheme: Theme = "dark"; // Default to dark aesthetic
-        setThemeState(initialTheme);
-        applyTheme(initialTheme);
-      }
-    } catch {
-      applyTheme("dark");
-    }
-    setMounted(true);
-  }, []);
 
   const applyTheme = (newTheme: Theme) => {
     const root = document.documentElement;
@@ -47,6 +28,22 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       root.setAttribute("data-theme", "light");
     }
   };
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("signmate_theme") as Theme | null;
+      if (saved === "light" || saved === "dark") {
+        setThemeState(saved);
+        applyTheme(saved);
+      } else {
+        const initialTheme: Theme = "dark"; // Default to dark aesthetic
+        setThemeState(initialTheme);
+        applyTheme(initialTheme);
+      }
+    } catch {
+      applyTheme("dark");
+    }
+  }, []);
 
   const setTheme = (newTheme: Theme) => {
     setThemeState(newTheme);
@@ -76,4 +73,8 @@ export function useTheme() {
     throw new Error("useTheme must be used within a ThemeProvider");
   }
   return context;
+}
+
+export function useOptionalTheme() {
+  return useContext(ThemeContext);
 }

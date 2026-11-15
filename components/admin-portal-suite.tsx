@@ -1207,8 +1207,8 @@ export function AdminPortalSuite({
                         : "SMTP host not configured on backend; check SMTP settings."
                     );
                   }
-                } catch (err: any) {
-                  toast.error(err.message || "Failed to dispatch test alert email");
+                } catch (err: unknown) {
+                  toast.error((err instanceof Error ? err.message : "") || "Failed to dispatch test alert email");
                 } finally {
                   setIsSendingTestEmail(false);
                 }
@@ -2169,8 +2169,8 @@ export function AdminPortalSuite({
                             : "SMTP host not configured on backend; check backend SMTP settings."
                         );
                       }
-                    } catch (err: any) {
-                      toast.error(err.message || "Failed to dispatch test notification");
+                    } catch (err: unknown) {
+                      toast.error((err instanceof Error ? err.message : "") || "Failed to dispatch test notification");
                     } finally {
                       setIsSendingTestEmail(false);
                     }

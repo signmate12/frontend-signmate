@@ -372,7 +372,7 @@ export function buildEnglishSentence(words: Prediction[]): string {
     return token;
   });
 
-  let sentence = processedTokens.join(" ");
+  const sentence = processedTokens.join(" ");
 
   // 5. Determine end punctuation
   const firstWord = rawTokens[0].toLowerCase();

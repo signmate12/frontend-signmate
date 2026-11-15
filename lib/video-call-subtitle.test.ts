@@ -201,7 +201,7 @@ describe("Video Call Live Subtitle & Extension Pipeline", () => {
   describe("Picture-in-Picture (PiP) Overlay Canvas Logic", () => {
     it("draws accurate high-contrast subtitle frame parameters on canvas", () => {
       // Mock canvas 2D context tracking calls
-      const drawCalls: Array<{ method: string; args: any[] }> = [];
+      const drawCalls: Array<{ method: string; args: unknown[] }> = [];
       const mockCtx = {
         fillStyle: "",
         font: "",

@@ -564,7 +564,7 @@ export type AdminUser = {
   phoneNumber?: string | null;
   organization?: string | null;
   preferredLanguage?: string | null;
-  profilePreferences?: Record<string, any> | null;
+  profilePreferences?: Record<string, unknown> | null;
   imageUrl?: string | null;
   suspensionReason?: string | null;
 };

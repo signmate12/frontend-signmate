@@ -114,8 +114,11 @@ export function PredictionFeedbackModal({
       );
       onSuccess?.();
       onClose();
-    } catch (err: any) {
-      toast.error(err?.message || (language === "kh" ? "បរាជ័យក្នុងការបញ្ជូនមតិ" : "Failed to submit feedback"));
+    } catch (err: unknown) {
+      toast.error(
+        (err instanceof Error ? err.message : "") ||
+          (language === "kh" ? "បរាជ័យក្នុងការបញ្ជូនមតិ" : "Failed to submit feedback")
+      );
     } finally {
       setIsSubmitting(false);
     }

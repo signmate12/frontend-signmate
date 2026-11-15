@@ -54,7 +54,6 @@ function normalizeProfile(payload: ProfilePayload): Profile {
     suspensionReason:
       payload.suspensionReason ??
       payload.suspension_reason ??
-      ((payload.profilePreferences ?? payload.profile_preferences)?.suspension_reason as string | undefined) ??
       null,
   };
 }

@@ -67,7 +67,9 @@ export function RoleCapabilitiesModal({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
-  const researcherApp = (profile?.profilePreferences as Record<string, any> | undefined)?.researcher_application;
+  const researcherApp = (profile?.profilePreferences?.researcher_application ?? null) as {
+    status?: string;
+  } | null;
   const isPending = researcherApp?.status === "PENDING";
   const isApproved = researcherApp?.status === "APPROVED";
 
