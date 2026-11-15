@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useEffect } from "react";
+import { sanitizeRedirectPath } from "@/lib/keycloak";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Hand, Loader2, UserPlus } from "lucide-react";
@@ -15,7 +16,7 @@ function RegisterContent() {
   const { isReady, isAuthenticated, register } = useAuth();
   const { language } = useLanguage();
 
-  const redirectPath = searchParams.get("redirect") || "/dashboard";
+  const redirectPath = sanitizeRedirectPath(searchParams.get("redirect"));
 
   useEffect(() => {
     if (!isReady) return;

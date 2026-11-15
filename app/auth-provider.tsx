@@ -12,8 +12,8 @@ import type {
 
 import { getKeycloak, buildKeycloakAuthUrl, buildReauthenticationRedirectUri } from "../lib/keycloak";
 import { getMyProfile, ProfileApiError, type Profile } from "../lib/profile";
-import { useTheme } from "@/components/theme-provider";
-import { useLanguage } from "@/components/language-provider";
+import { useOptionalTheme } from "@/components/theme-provider";
+import { useOptionalLanguage } from "@/components/language-provider";
 
 const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
@@ -105,7 +105,40 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
         }
       }
 
-      // If profile API fails for reasons other than confirmed expired session,
+      if (error instanceof ProfileApiError && error.status === 403) {
+        const detail = error.message || "Account access is restricted";
+        const isDisabled = detail.toLowerCase().includes("disabled");
+        if (keycloak.tokenParsed) {
+          const p = keycloak.tokenParsed;
+          const fallbackRoles = [
+            ...((p.realm_access?.roles as string[]) || []),
+            ...((p.resource_access?.["signmate-web"]?.roles as string[]) || []),
+          ];
+          const primaryRole = fallbackRoles.includes("admin")
+            ? "admin"
+            : fallbackRoles.includes("researcher")
+            ? "researcher"
+            : "user";
+          const restrictedProfile: Profile = {
+            id: p.sub || "",
+            name: (p.name as string) || (p.preferred_username as string) || "User",
+            username: (p.preferred_username as string) || (p.sub as string) || "",
+            email: (p.email as string) || "",
+            roles: fallbackRoles,
+            emailVerified: Boolean(p.email_verified),
+            primaryRole,
+            accountStatus: isDisabled ? "DISABLED" : "SUSPENDED",
+            createdAt: null,
+            profilePreferences: {},
+            suspensionReason: detail,
+          };
+          setProfile(restrictedProfile);
+        }
+        setProfileError(detail);
+        return null;
+      }
+
+      // If profile API fails for reasons other than confirmed expired or restricted session,
       // construct a fallback profile from verified JWT claims to avoid infinite logout loops.
       if (keycloak.tokenParsed) {
         const p = keycloak.tokenParsed;
@@ -182,44 +215,47 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
       })
       .catch(() => active && setIsReady(true));
 
+    const keycloakClient = getKeycloak();
+    keycloakClient.onTokenExpired = () => {
+      void keycloakClient
+        .updateToken(30)
+        .then(() => setToken(keycloakClient.token))
+        .catch(() => {
+          void handleSessionExpired();
+        });
+    };
+
     const refresh = window.setInterval(() => {
-      if (keycloak.authenticated) {
-        keycloak.updateToken(30)
-          .then(() => setToken(keycloak.token))
+      if (keycloakClient.authenticated) {
+        keycloakClient.updateToken(30)
+          .then(() => setToken(keycloakClient.token))
           .catch(() => {
             // Only trigger session expiration if user is not in a temporary suspension state
             void handleSessionExpired();
           });
         void refreshProfile();
       }
-    }, 3000);
+    }, 60000);
 
     return () => {
       active = false;
+      keycloakClient.onTokenExpired = undefined;
       window.clearInterval(refresh);
     };
   }, [handleSessionExpired, keycloak, refreshProfile, router]);
 
-  let currentTheme = "dark";
-  let currentLanguage = "en";
-
-  try {
-    const themeCtx = useTheme();
-    currentTheme = themeCtx.theme;
-  } catch {
-    if (typeof window !== "undefined") {
-      currentTheme = (localStorage.getItem("signmate_theme") as "dark" | "light") || "dark";
-    }
-  }
-
-  try {
-    const langCtx = useLanguage();
-    currentLanguage = langCtx.language;
-  } catch {
-    if (typeof window !== "undefined") {
-      currentLanguage = (localStorage.getItem("signmate_language") as "kh" | "en") || "en";
-    }
-  }
+  const themeCtx = useOptionalTheme();
+  const langCtx = useOptionalLanguage();
+  const storedTheme =
+    typeof window !== "undefined"
+      ? (localStorage.getItem("signmate_theme") as "dark" | "light" | null)
+      : null;
+  const storedLanguage =
+    typeof window !== "undefined"
+      ? (localStorage.getItem("signmate_language") as "kh" | "en" | null)
+      : null;
+  const currentTheme = themeCtx?.theme ?? storedTheme ?? "dark";
+  const currentLanguage = langCtx?.language ?? storedLanguage ?? "en";
 
   const prepareAuthUrl = useCallback(
     async (

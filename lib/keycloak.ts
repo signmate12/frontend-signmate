@@ -42,3 +42,15 @@ export function buildReauthenticationRedirectUri(
   loginUrl.searchParams.set("redirect", `${pathname}${search}${hash}` || "/dashboard");
   return loginUrl.toString();
 }
+
+export function sanitizeRedirectPath(
+  raw: string | null | undefined,
+  fallback = "/dashboard",
+): string {
+  if (!raw) return fallback;
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith("/") || trimmed.startsWith("//") || trimmed.startsWith("/\\")) {
+    return fallback;
+  }
+  return trimmed;
+}

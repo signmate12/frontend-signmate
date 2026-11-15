@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getKeycloak, buildKeycloakAuthUrl } from "./keycloak";
+import { getKeycloak, buildKeycloakAuthUrl, sanitizeRedirectPath } from "./keycloak";
 
 describe("getKeycloak", () => {
   it("initializes and returns a singleton Keycloak instance", () => {
@@ -37,5 +37,14 @@ describe("buildKeycloakAuthUrl", () => {
 
     // The redirect_uri must remain clean
     expect(url.searchParams.get("redirect_uri")).toBe("http://localhost:3000/");
+  });
+
+  it("sanitizes redirect paths to prevent open redirects", () => {
+    expect(sanitizeRedirectPath("/dashboard")).toBe("/dashboard");
+    expect(sanitizeRedirectPath("/datasets/123?tab=files")).toBe("/datasets/123?tab=files");
+    expect(sanitizeRedirectPath("//evil.com")).toBe("/dashboard");
+    expect(sanitizeRedirectPath("/\\evil.com")).toBe("/dashboard");
+    expect(sanitizeRedirectPath("https://evil.com")).toBe("/dashboard");
+    expect(sanitizeRedirectPath("")).toBe("/dashboard");
   });
 });
