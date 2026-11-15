@@ -20,9 +20,9 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: "Email is required" }, { status: 400 });
     }
 
-    let normalizedEmail = email.trim();
-    if (!normalizedEmail.includes("@")) {
-      normalizedEmail = `${normalizedEmail}@contact.signmate.app`;
+    const normalizedEmail = email.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      return NextResponse.json({ success: false, error: "Please provide a valid email address" }, { status: 400 });
     }
 
     if (!subject || typeof subject !== "string" || !subject.trim()) {
@@ -71,21 +71,27 @@ export async function POST(request: Request) {
           { status: 200 }
         );
       }
+
+      const errorData = await backendRes.json().catch(() => null);
+      return NextResponse.json(
+        {
+          success: false,
+          error:
+            (errorData && (errorData.detail || errorData.message || errorData.error)) ||
+            "Failed to deliver contact message",
+        },
+        { status: backendRes.status >= 400 ? backendRes.status : 502 }
+      );
     } catch (err) {
       console.warn("[Contact Backend Forwarding Note]", err);
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Contact service is temporarily unavailable. Please try again later.",
+        },
+        { status: 503 }
+      );
     }
-
-    // In a live environment, log submission received locally or unauthenticated
-    console.log("[SignMate Contact Form Submission Received]", submission);
-
-    return NextResponse.json(
-      {
-        success: true,
-        message: "Thank you for reaching out! Your message has been received.",
-        data: submission,
-      },
-      { status: 200 }
-    );
   } catch {
     return NextResponse.json(
       { success: false, error: "Invalid request payload" },
