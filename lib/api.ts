@@ -1302,6 +1302,32 @@ export type EvaluationMatrixPerClass = {
   support: number;
 };
 
+export type FineTuningEpochPoint = {
+  epoch: number;
+  train_loss: number;
+  val_accuracy: number;
+  val_macro_f1: number;
+  val_mae: number;
+  lr: number;
+};
+
+export type FineTuningSummary = {
+  enabled: boolean;
+  optimizer?: string;
+  epochs?: number;
+  best_epoch?: number;
+  learning_rate?: number;
+  temperature?: number;
+  l2_anchor?: number;
+  baseline_val_accuracy?: number | null;
+  tuned_val_accuracy?: number | null;
+  baseline_val_macro_f1?: number | null;
+  tuned_val_macro_f1?: number | null;
+  baseline_val_mae?: number | null;
+  tuned_val_mae?: number | null;
+  history?: FineTuningEpochPoint[];
+};
+
 export type EvaluationMatrix = {
   accuracy?: number | null;
   top_3_accuracy?: number | null;
@@ -1325,6 +1351,7 @@ export type EvaluationMatrix = {
     validation: number;
     target_ratios?: { train: number; test: number; validation: number };
   } | null;
+  fine_tuning?: FineTuningSummary | null;
 };
 
 export type TrainingJobEvaluation = {

@@ -33,6 +33,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { useLanguage } from "@/components/language-provider";
+import { EvaluationMatrixVisuals } from "./evaluation-matrix-visuals";
 
 export type ModelBenchmarkModalProps = {
   isOpen: boolean;
@@ -437,6 +438,14 @@ export function ModelBenchmarkModal({
                   </div>
                 </div>
               )}
+
+              {/* 2c. Fine-Tuning Epoch Progress & Confusion Matrix Heatmap */}
+              <EvaluationMatrixVisuals
+                confusionMatrix={data.evaluation_matrix?.confusion_matrix}
+                fineTuning={data.evaluation_matrix?.fine_tuning}
+                language={language}
+                theme="dark"
+              />
 
               {/* 3. Quality Gate Checks */}
               <div className="p-4.5 rounded-2xl bg-slate-900/60 border border-slate-800 space-y-3">

@@ -55,6 +55,7 @@ import {
 } from "lucide-react";
 import { LiveModelTestingModal, type ModelOption } from "./live-model-testing-modal";
 import { ModelBenchmarkModal } from "./model-benchmark-modal";
+import { EvaluationMatrixVisuals } from "./evaluation-matrix-visuals";
 import { PredictionFeedbackTriageCard } from "./prediction-feedback-triage-card";
 import { toast } from "sonner";
 import { useLanguage } from "@/components/language-provider";
@@ -3980,6 +3981,19 @@ export function AdminPortalSuite({
                         </div>
                       </div>
                     </div>
+
+                    <EvaluationMatrixVisuals
+                      confusionMatrix={
+                        em?.confusion_matrix ||
+                        (nested.confusion_matrix as { labels: string[]; matrix: number[][] } | undefined)
+                      }
+                      fineTuning={
+                        em?.fine_tuning ||
+                        (evaluationData.metrics.fine_tuning as import("@/lib/api").FineTuningSummary | undefined)
+                      }
+                      language={language}
+                      theme="light-dark"
+                    />
 
                     {testedClasses.length > 0 && (
                       <div className="space-y-1.5">
