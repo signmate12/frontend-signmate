@@ -1295,11 +1295,44 @@ export type QualityGateCheck = {
   observed?: number | string | boolean | null;
 };
 
+export type EvaluationMatrixPerClass = {
+  precision: number;
+  recall: number;
+  f1: number;
+  support: number;
+};
+
+export type EvaluationMatrix = {
+  accuracy?: number | null;
+  top_3_accuracy?: number | null;
+  mae?: number | null;
+  mse?: number | null;
+  rmse?: number | null;
+  macro_precision?: number | null;
+  macro_recall?: number | null;
+  macro_f1?: number | null;
+  mean_true_class_distance?: number | null;
+  mean_margin?: number | null;
+  evaluated_samples?: number | null;
+  per_class?: Record<string, EvaluationMatrixPerClass>;
+  confusion_matrix?: {
+    labels: string[];
+    matrix: number[][];
+  } | null;
+  split_summary?: {
+    train: number;
+    test: number;
+    validation: number;
+    target_ratios?: { train: number; test: number; validation: number };
+  } | null;
+};
+
 export type TrainingJobEvaluation = {
   job_id: string;
   model_version: string;
   dataset_title?: string;
   metrics: Record<string, unknown>;
+  evaluation_matrix?: EvaluationMatrix | null;
   quality_gate: {
     passed: boolean;
     status: "passed" | "failed";
@@ -1641,6 +1674,17 @@ export type CandidateBenchmarkData = {
   candidate_accuracy: number | null;
   active_accuracy: number | null;
   accuracy_delta: number | null;
+  candidate_mae?: number | null;
+  active_mae?: number | null;
+  mae_delta?: number | null;
+  candidate_mse?: number | null;
+  candidate_rmse?: number | null;
+  active_rmse?: number | null;
+  candidate_macro_f1?: number | null;
+  active_macro_f1?: number | null;
+  candidate_macro_precision?: number | null;
+  candidate_macro_recall?: number | null;
+  evaluation_matrix?: EvaluationMatrix | null;
   candidate_samples: number;
   active_samples: number;
   samples_delta: number;

@@ -2510,6 +2510,16 @@ export function DatasetResearchWorkspace({
                                           {(Number(job.metrics?.test_accuracy) * 100).toFixed(1)}% accuracy
                                         </span>
                                       )}
+                                      {typeof job.metrics?.mae === "number" && (
+                                        <span className="ml-2 text-[11px] text-indigo-600 dark:text-indigo-400 font-mono">
+                                          MAE {job.metrics.mae.toFixed(4)}
+                                        </span>
+                                      )}
+                                      {typeof job.metrics?.rmse === "number" && (
+                                        <span className="ml-2 text-[11px] text-slate-500 font-mono">
+                                          RMSE {job.metrics.rmse.toFixed(4)}
+                                        </span>
+                                      )}
                                     </div>
                                     <Button
                                       size="sm"

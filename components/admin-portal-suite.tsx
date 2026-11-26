@@ -2416,6 +2416,11 @@ export function AdminPortalSuite({
                                   {(Number(job.metrics?.test_accuracy) * 100).toFixed(1)}% acc
                                 </span>
                               )}
+                              {typeof job.metrics?.mae === "number" && (
+                                <span className="text-[10px] font-mono font-semibold text-indigo-600 dark:text-indigo-400 bg-indigo-500/10 px-1.5 py-0.2 rounded-md">
+                                  MAE {job.metrics.mae.toFixed(4)}
+                                </span>
+                              )}
                             </div>
                           </td>
 
@@ -2685,7 +2690,10 @@ export function AdminPortalSuite({
                       const isPending = cand.candidate_status === "pending_approval";
                       const isApproved = cand.candidate_status === "approved";
                       const isRejected = cand.candidate_status === "rejected";
-                      const acc = (cand.metrics as Record<string, unknown> | undefined)?.test_accuracy;
+                      const candMetrics = cand.metrics as Record<string, unknown> | undefined;
+                      const acc = candMetrics?.test_accuracy;
+                      const candMae = candMetrics?.mae;
+                      const candRmse = candMetrics?.rmse;
 
                       return (
                         <tr key={cand.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/20 transition-colors">
@@ -2736,13 +2744,22 @@ export function AdminPortalSuite({
                           </td>
 
                           <td className="py-3.5 px-4">
-                            {typeof acc === "number" ? (
-                              <span className={`font-mono font-semibold ${acc >= 0.7 ? "text-emerald-600 dark:text-emerald-400" : "text-amber-500"}`}>
-                                {(acc * 100).toFixed(1)}%
-                              </span>
-                            ) : (
-                              <span className="text-slate-400">—</span>
-                            )}
+                            <div className="flex flex-col gap-0.5">
+                              {typeof acc === "number" ? (
+                                <span className={`font-mono font-semibold ${acc >= 0.7 ? "text-emerald-600 dark:text-emerald-400" : "text-amber-500"}`}>
+                                  {(acc * 100).toFixed(1)}%
+                                </span>
+                              ) : (
+                                <span className="text-slate-400">—</span>
+                              )}
+                              {(typeof candMae === "number" || typeof candRmse === "number") && (
+                                <span className="text-[10px] font-mono text-indigo-600 dark:text-indigo-400">
+                                  {typeof candMae === "number" ? `MAE ${candMae.toFixed(4)}` : ""}
+                                  {typeof candMae === "number" && typeof candRmse === "number" ? " • " : ""}
+                                  {typeof candRmse === "number" ? `RMSE ${candRmse.toFixed(4)}` : ""}
+                                </span>
+                              )}
+                            </div>
                           </td>
 
                           <td className="py-3.5 px-4 text-slate-500 font-mono text-[11px]">
@@ -3691,7 +3708,7 @@ export function AdminPortalSuite({
           TRAINING EVALUATION & QUALITY GATE REPORT DIALOG
           ───────────────────────────────────────────────────────────── */}
       <Dialog open={isEvaluationModalOpen} onOpenChange={setIsEvaluationModalOpen}>
-        <DialogContent className="max-w-xl bg-white dark:bg-[#0c1324] border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-2xl">
+        <DialogContent className="max-w-2xl max-h-[88vh] overflow-y-auto bg-white dark:bg-[#0c1324] border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-2xl">
           <DialogHeader>
             <DialogTitle className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <Award className="w-5 h-5 text-indigo-500" />
@@ -3802,36 +3819,202 @@ export function AdminPortalSuite({
                 </div>
               </div>
 
-              {/* Training Metrics Cards */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800">
-                  <div className="text-[10px] text-slate-400 uppercase font-mono">Accuracy</div>
-                  <div className="text-lg font-bold font-mono text-slate-900 dark:text-white">
-                    {typeof evaluationData.metrics.test_accuracy === "number"
-                      ? `${(evaluationData.metrics.test_accuracy * 100).toFixed(1)}%`
-                      : "—"}
+              {/* Training Evaluation Matrix Cards */}
+              {(() => {
+                const em = evaluationData.evaluation_matrix;
+                const nested = (evaluationData.metrics.evaluation as Record<string, unknown> | undefined) || {};
+                const mae =
+                  typeof em?.mae === "number"
+                    ? em.mae
+                    : typeof evaluationData.metrics.mae === "number"
+                      ? evaluationData.metrics.mae
+                      : typeof nested.mae === "number"
+                        ? nested.mae
+                        : null;
+                const mse =
+                  typeof em?.mse === "number"
+                    ? em.mse
+                    : typeof evaluationData.metrics.mse === "number"
+                      ? evaluationData.metrics.mse
+                      : typeof nested.mse === "number"
+                        ? nested.mse
+                        : null;
+                const rmse =
+                  typeof em?.rmse === "number"
+                    ? em.rmse
+                    : typeof evaluationData.metrics.rmse === "number"
+                      ? evaluationData.metrics.rmse
+                      : typeof nested.rmse === "number"
+                        ? nested.rmse
+                        : null;
+                const macroF1 =
+                  typeof em?.macro_f1 === "number"
+                    ? em.macro_f1
+                    : typeof evaluationData.metrics.macro_f1 === "number"
+                      ? evaluationData.metrics.macro_f1
+                      : typeof nested.macro_f1 === "number"
+                        ? nested.macro_f1
+                        : null;
+                const macroPrecision =
+                  typeof em?.macro_precision === "number"
+                    ? em.macro_precision
+                    : typeof evaluationData.metrics.macro_precision === "number"
+                      ? evaluationData.metrics.macro_precision
+                      : typeof nested.macro_precision === "number"
+                        ? nested.macro_precision
+                        : null;
+                const macroRecall =
+                  typeof em?.macro_recall === "number"
+                    ? em.macro_recall
+                    : typeof evaluationData.metrics.macro_recall === "number"
+                      ? evaluationData.metrics.macro_recall
+                      : typeof nested.macro_recall === "number"
+                        ? nested.macro_recall
+                        : null;
+                const perClass =
+                  (em?.per_class && Object.keys(em.per_class).length > 0
+                    ? em.per_class
+                    : (nested.per_class as Record<string, { precision: number; recall: number; f1: number; support: number }> | undefined)) || {};
+                const testedClasses = Object.entries(perClass).filter(([, row]) => row.support > 0);
+
+                const splitSummary =
+                  em?.split_summary ||
+                  (evaluationData.metrics.split_summary as
+                    | { train: number; test: number; validation: number; target_ratios?: { train: number; test: number; validation: number } }
+                    | undefined);
+                const splitTotal = splitSummary
+                  ? splitSummary.train + splitSummary.test + splitSummary.validation
+                  : 0;
+
+                return (
+                  <div className="space-y-4">
+                    {splitSummary && splitTotal > 0 && (
+                      <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 space-y-2">
+                        <div className="flex items-center justify-between text-[11px] font-mono">
+                          <span className="font-semibold text-slate-700 dark:text-slate-300 uppercase">
+                            {language === "kh" ? "ការបែងចែកទិន្នន័យ (70% / 20% / 10%)" : "Dataset Split (70% Train / 20% Test / 10% Val)"}
+                          </span>
+                          <span className="text-slate-500">{splitTotal} samples</span>
+                        </div>
+                        <div className="grid grid-cols-3 gap-2 text-center font-mono text-xs">
+                          <div className="px-2 py-1.5 rounded-xl bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
+                            <div className="text-[10px] uppercase opacity-75">Train</div>
+                            <div className="font-bold">
+                              {splitSummary.train} ({((splitSummary.train / splitTotal) * 100).toFixed(0)}%)
+                            </div>
+                          </div>
+                          <div className="px-2 py-1.5 rounded-xl bg-indigo-500/10 text-indigo-700 dark:text-indigo-300">
+                            <div className="text-[10px] uppercase opacity-75">Test</div>
+                            <div className="font-bold">
+                              {splitSummary.test} ({((splitSummary.test / splitTotal) * 100).toFixed(0)}%)
+                            </div>
+                          </div>
+                          <div className="px-2 py-1.5 rounded-xl bg-amber-500/10 text-amber-700 dark:text-amber-300">
+                            <div className="text-[10px] uppercase opacity-75">Validation</div>
+                            <div className="font-bold">
+                              {splitSummary.validation} ({((splitSummary.validation / splitTotal) * 100).toFixed(0)}%)
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                    <div className="space-y-2">
+                      <h5 className="text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+                        {language === "kh" ? "ម៉ាទ្រីសវាយតម្លៃម៉ូដែល (Evaluation Matrix)" : "Model Evaluation Matrix"}
+                      </h5>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                        <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800">
+                          <div className="text-[10px] text-slate-400 uppercase font-mono">Accuracy</div>
+                          <div className="text-lg font-bold font-mono text-slate-900 dark:text-white">
+                            {typeof evaluationData.metrics.test_accuracy === "number"
+                              ? `${(evaluationData.metrics.test_accuracy * 100).toFixed(1)}%`
+                              : "—"}
+                          </div>
+                        </div>
+                        <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800">
+                          <div className="text-[10px] text-slate-400 uppercase font-mono">MAE (lower better)</div>
+                          <div className="text-lg font-bold font-mono text-indigo-600 dark:text-indigo-400">
+                            {mae != null ? mae.toFixed(4) : "—"}
+                          </div>
+                        </div>
+                        <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800">
+                          <div className="text-[10px] text-slate-400 uppercase font-mono">RMSE</div>
+                          <div className="text-lg font-bold font-mono text-slate-900 dark:text-white">
+                            {rmse != null ? rmse.toFixed(4) : "—"}
+                          </div>
+                        </div>
+                        <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800">
+                          <div className="text-[10px] text-slate-400 uppercase font-mono">MSE</div>
+                          <div className="text-lg font-bold font-mono text-slate-900 dark:text-white">
+                            {mse != null ? mse.toFixed(5) : "—"}
+                          </div>
+                        </div>
+                        <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800">
+                          <div className="text-[10px] text-slate-400 uppercase font-mono">Macro F1</div>
+                          <div className="text-base font-bold font-mono text-emerald-600 dark:text-emerald-400">
+                            {macroF1 != null ? `${(macroF1 * 100).toFixed(1)}%` : "—"}
+                          </div>
+                        </div>
+                        <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800">
+                          <div className="text-[10px] text-slate-400 uppercase font-mono">Precision</div>
+                          <div className="text-base font-bold font-mono text-slate-900 dark:text-white">
+                            {macroPrecision != null ? `${(macroPrecision * 100).toFixed(1)}%` : "—"}
+                          </div>
+                        </div>
+                        <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800">
+                          <div className="text-[10px] text-slate-400 uppercase font-mono">Recall</div>
+                          <div className="text-base font-bold font-mono text-slate-900 dark:text-white">
+                            {macroRecall != null ? `${(macroRecall * 100).toFixed(1)}%` : "—"}
+                          </div>
+                        </div>
+                        <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800">
+                          <div className="text-[10px] text-slate-400 uppercase font-mono">Classes</div>
+                          <div className="text-base font-bold font-mono text-slate-900 dark:text-white">
+                            {String(
+                              evaluationData.metrics.num_classes ||
+                                (evaluationData.metrics.class_counts && typeof evaluationData.metrics.class_counts === "object"
+                                  ? Object.keys(evaluationData.metrics.class_counts as Record<string, unknown>).length
+                                  : "—")
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {testedClasses.length > 0 && (
+                      <div className="space-y-1.5">
+                        <h5 className="text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
+                          {language === "kh" ? "លទ្ធផលតាមកាយវិការនីមួយៗ" : "Per-Class Classification Matrix"}
+                        </h5>
+                        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden max-h-40 overflow-y-auto">
+                          <table className="w-full text-left text-[11px] font-mono">
+                            <thead className="bg-slate-50 dark:bg-slate-900/80 text-slate-500 uppercase sticky top-0">
+                              <tr>
+                                <th className="py-1.5 px-3">Label</th>
+                                <th className="py-1.5 px-2 text-right">Precision</th>
+                                <th className="py-1.5 px-2 text-right">Recall</th>
+                                <th className="py-1.5 px-2 text-right">F1</th>
+                                <th className="py-1.5 px-3 text-right">Support</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                              {testedClasses.map(([label, stats]) => (
+                                <tr key={label}>
+                                  <td className="py-1.5 px-3 font-sans font-medium text-slate-800 dark:text-slate-200">{label}</td>
+                                  <td className="py-1.5 px-2 text-right text-slate-600 dark:text-slate-300">{(stats.precision * 100).toFixed(1)}%</td>
+                                  <td className="py-1.5 px-2 text-right text-slate-600 dark:text-slate-300">{(stats.recall * 100).toFixed(1)}%</td>
+                                  <td className="py-1.5 px-2 text-right font-semibold text-emerald-600 dark:text-emerald-400">{(stats.f1 * 100).toFixed(1)}%</td>
+                                  <td className="py-1.5 px-3 text-right text-slate-500">{stats.support}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    )}
                   </div>
-                </div>
-                <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800">
-                  <div className="text-[10px] text-slate-400 uppercase font-mono">Classes</div>
-                  <div className="text-lg font-bold font-mono text-slate-900 dark:text-white">
-                    {String(evaluationData.metrics.num_classes || (Array.isArray(evaluationData.metrics.class_counts) ? evaluationData.metrics.class_counts.length : "—"))}
-                  </div>
-                </div>
-                <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 col-span-2 sm:col-span-1">
-                  <div className="text-[10px] text-slate-400 uppercase font-mono">Completed</div>
-                  <div className="text-xs font-mono text-slate-900 dark:text-white mt-1">
-                    {evaluationData.completed_at
-                      ? new Date(evaluationData.completed_at).toLocaleDateString(undefined, {
-                          month: "short",
-                          day: "numeric",
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })
-                      : "—"}
-                  </div>
-                </div>
-              </div>
+                );
+              })()}
 
               {/* Action Buttons */}
               <div className="pt-2 flex items-center justify-end gap-3 border-t border-slate-100 dark:border-slate-800">

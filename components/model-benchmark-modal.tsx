@@ -369,6 +369,75 @@ export function ModelBenchmarkModal({
                 </div>
               </div>
 
+              {/* 2b. Evaluation Matrix (MAE, MSE, RMSE, Macro F1, Precision, Recall) */}
+              {(data.candidate_mae != null ||
+                data.candidate_rmse != null ||
+                data.candidate_macro_f1 != null ||
+                data.evaluation_matrix?.mae != null) && (
+                <div className="p-4.5 rounded-2xl bg-slate-900/60 border border-slate-800 space-y-3">
+                  <span className="text-xs font-bold uppercase tracking-wider text-slate-400 font-mono flex items-center gap-1.5">
+                    <Activity className="w-3.5 h-3.5 text-indigo-400" />
+                    <span>
+                      {language === "kh"
+                        ? "ម៉ាទ្រីសវាយតម្លៃកំហុស និងភាពត្រឹមត្រូវ (Evaluation Matrix: MAE / RMSE / F1)"
+                        : "Evaluation Matrix (Error & Classification Metrics)"}
+                    </span>
+                  </span>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+                    <div className="p-3 rounded-xl bg-slate-950/60 border border-slate-800/80">
+                      <div className="text-[10px] font-mono uppercase text-slate-400">MAE</div>
+                      <div className="text-base font-black font-mono text-indigo-300">
+                        {data.candidate_mae != null ? data.candidate_mae.toFixed(4) : "—"}
+                      </div>
+                      {data.active_mae != null && (
+                        <div className="text-[10px] font-mono text-slate-500">
+                          Active: {data.active_mae.toFixed(4)}
+                        </div>
+                      )}
+                    </div>
+                    <div className="p-3 rounded-xl bg-slate-950/60 border border-slate-800/80">
+                      <div className="text-[10px] font-mono uppercase text-slate-400">MSE</div>
+                      <div className="text-base font-black font-mono text-slate-100">
+                        {data.candidate_mse != null ? data.candidate_mse.toFixed(5) : "—"}
+                      </div>
+                    </div>
+                    <div className="p-3 rounded-xl bg-slate-950/60 border border-slate-800/80">
+                      <div className="text-[10px] font-mono uppercase text-slate-400">RMSE</div>
+                      <div className="text-base font-black font-mono text-slate-100">
+                        {data.candidate_rmse != null ? data.candidate_rmse.toFixed(4) : "—"}
+                      </div>
+                      {data.active_rmse != null && (
+                        <div className="text-[10px] font-mono text-slate-500">
+                          Active: {data.active_rmse.toFixed(4)}
+                        </div>
+                      )}
+                    </div>
+                    <div className="p-3 rounded-xl bg-slate-950/60 border border-slate-800/80">
+                      <div className="text-[10px] font-mono uppercase text-slate-400">Macro F1</div>
+                      <div className="text-base font-black font-mono text-emerald-400">
+                        {data.candidate_macro_f1 != null ? `${(data.candidate_macro_f1 * 100).toFixed(1)}%` : "—"}
+                      </div>
+                    </div>
+                    <div className="p-3 rounded-xl bg-slate-950/60 border border-slate-800/80">
+                      <div className="text-[10px] font-mono uppercase text-slate-400">Precision</div>
+                      <div className="text-base font-black font-mono text-slate-100">
+                        {data.candidate_macro_precision != null
+                          ? `${(data.candidate_macro_precision * 100).toFixed(1)}%`
+                          : "—"}
+                      </div>
+                    </div>
+                    <div className="p-3 rounded-xl bg-slate-950/60 border border-slate-800/80">
+                      <div className="text-[10px] font-mono uppercase text-slate-400">Recall</div>
+                      <div className="text-base font-black font-mono text-slate-100">
+                        {data.candidate_macro_recall != null
+                          ? `${(data.candidate_macro_recall * 100).toFixed(1)}%`
+                          : "—"}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
               {/* 3. Quality Gate Checks */}
               <div className="p-4.5 rounded-2xl bg-slate-900/60 border border-slate-800 space-y-3">
                 <span className="text-xs font-bold uppercase tracking-wider text-slate-400 font-mono flex items-center gap-1.5">
