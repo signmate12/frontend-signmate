@@ -542,7 +542,7 @@ export default function LandingPage() {
             <ScrollReveal variant="up" delay={120} className="h-full">
               <div className="h-full rounded-2xl border border-border/80 bg-card p-5 sm:p-6 flex flex-col justify-between shadow-sm">
                 <div>
-                  <div className="w-9 h-9 rounded-xl bg-amber-500/10 text-amber-500 flex items-center justify-center mb-3">
+                  <div className="w-9 h-9 rounded-xl bg-teal-500/10 text-teal-600 dark:text-teal-400 flex items-center justify-center mb-3">
                     <BookOpen className="w-5 h-5" />
                   </div>
                   <h3 className="text-base font-bold text-foreground mb-1">
@@ -641,22 +641,22 @@ export default function LandingPage() {
 
             {/* Image Card */}
             <ScrollReveal variant="up" delay={120} className="h-full">
-              <div className="h-full p-7 rounded-2xl border border-border/80 glass-card bento-glow hover:border-cyan-500/50 shadow-sm hover:shadow-xl transition-all duration-300 card-cinematic flex flex-col justify-between">
+              <div className="h-full p-7 rounded-2xl border border-border/80 glass-card bento-glow hover:border-teal-500/50 shadow-sm hover:shadow-xl transition-all duration-300 card-cinematic flex flex-col justify-between">
                 <div>
-                  <div className="w-13 h-13 rounded-xl bg-cyan-500/15 text-cyan-500 border border-cyan-500/20 flex items-center justify-center mb-5 group-hover:scale-110 transition-transform duration-300">
+                  <div className="w-13 h-13 rounded-xl bg-teal-500/12 text-teal-600 dark:text-teal-400 border border-teal-500/20 flex items-center justify-center mb-5 group-hover:scale-110 transition-transform duration-300">
                     <ImageIcon className="w-6 h-6" />
                   </div>
-                  <h3 className="text-lg font-bold mb-2 text-foreground group-hover:text-cyan-500 dark:group-hover:text-cyan-400 transition-colors">
+                  <h3 className="text-lg font-bold mb-2 text-foreground group-hover:text-teal-600 dark:group-hover:text-teal-400 transition-colors">
                     {t.features.imageTitle}
                   </h3>
                   <p className="text-muted-foreground leading-relaxed text-xs sm:text-sm group-hover:text-foreground transition-colors">
                     {t.features.imageDesc}
                   </p>
                 </div>
-                <div className="mt-6 pt-4 border-t border-border/50 flex items-center text-xs font-semibold text-cyan-600 dark:text-cyan-400">
-                  <Link href="/dashboard?tab=detection" className="inline-flex items-center gap-1.5 hover:underline group-hover:text-cyan-500 dark:group-hover:text-cyan-400 transition-colors">
+                <div className="mt-6 pt-4 border-t border-border/50 flex items-center text-xs font-semibold text-teal-600 dark:text-teal-400">
+                  <Link href="/dashboard?tab=detection" className="inline-flex items-center gap-1.5 hover:underline group-hover:text-teal-500 dark:group-hover:text-teal-400 transition-colors">
                     <span>{t.dashboard.startNow}</span>
-                    <ArrowRight className="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400" />
+                    <ArrowRight className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
                   </Link>
                 </div>
               </div>
@@ -664,22 +664,22 @@ export default function LandingPage() {
 
             {/* Video Card */}
             <ScrollReveal variant="up" delay={240} className="h-full">
-              <div className="h-full p-7 rounded-2xl border border-border/80 glass-card bento-glow hover:border-amber-500/50 shadow-sm hover:shadow-xl transition-all duration-300 card-cinematic flex flex-col justify-between">
+              <div className="h-full p-7 rounded-2xl border border-border/80 glass-card bento-glow hover:border-emerald-500/50 shadow-sm hover:shadow-xl transition-all duration-300 card-cinematic flex flex-col justify-between">
                 <div>
-                  <div className="w-13 h-13 rounded-xl bg-amber-500/15 text-amber-500 border border-amber-500/20 flex items-center justify-center mb-5 group-hover:scale-110 transition-transform duration-300">
+                  <div className="w-13 h-13 rounded-xl bg-emerald-500/12 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 flex items-center justify-center mb-5 group-hover:scale-110 transition-transform duration-300">
                     <Video className="w-6 h-6" />
                   </div>
-                  <h3 className="text-lg font-bold mb-2 text-foreground group-hover:text-amber-500 dark:group-hover:text-amber-400 transition-colors">
+                  <h3 className="text-lg font-bold mb-2 text-foreground group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
                     {t.features.videoTitle}
                   </h3>
                   <p className="text-muted-foreground leading-relaxed text-xs sm:text-sm group-hover:text-foreground transition-colors">
                     {t.features.videoDesc}
                   </p>
                 </div>
-                <div className="mt-6 pt-4 border-t border-border/50 flex items-center text-xs font-semibold text-amber-600 dark:text-amber-400">
-                  <Link href="/dashboard?tab=detection" className="inline-flex items-center gap-1.5 hover:underline group-hover:text-amber-500 dark:group-hover:text-amber-400 transition-colors">
+                <div className="mt-6 pt-4 border-t border-border/50 flex items-center text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                  <Link href="/dashboard?tab=detection" className="inline-flex items-center gap-1.5 hover:underline group-hover:text-emerald-500 dark:group-hover:text-emerald-400 transition-colors">
                     <span>{t.dashboard.startNow}</span>
-                    <ArrowRight className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                    <ArrowRight className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                   </Link>
                 </div>
               </div>
@@ -947,13 +947,13 @@ export default function LandingPage() {
 
             {/* Community */}
             <ScrollReveal variant="up" delay={240} className="h-full">
-              <div className="group h-full p-6 sm:p-7 rounded-2xl border border-border/80 glass-card bento-glow flex flex-col justify-between shadow-sm hover:-translate-y-1.5 hover:border-amber-500/50 hover:shadow-lg transition-all duration-300">
+              <div className="group h-full p-6 sm:p-7 rounded-2xl border border-border/80 glass-card bento-glow flex flex-col justify-between shadow-sm hover:-translate-y-1.5 hover:border-teal-500/50 hover:shadow-lg transition-all duration-300">
                 <div>
-                  <div className="relative w-14 h-14 rounded-2xl bg-amber-500/10 text-amber-500 flex items-center justify-center mb-5 border border-amber-500/20 group-hover:scale-105 transition-transform duration-300">
+                  <div className="relative w-14 h-14 rounded-2xl bg-teal-500/10 text-teal-600 dark:text-teal-400 flex items-center justify-center mb-5 border border-teal-500/20 group-hover:scale-105 transition-transform duration-300">
                     <BookOpen className="w-6 h-6 group-hover:scale-110 transition-transform duration-300" />
-                    <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-amber-400 animate-ping pointer-events-none" />
+                    <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-teal-400 animate-ping pointer-events-none" />
                   </div>
-                  <h3 className="text-lg font-bold mb-2 text-foreground group-hover:text-amber-500 transition-colors">
+                  <h3 className="text-lg font-bold mb-2 text-foreground group-hover:text-teal-600 dark:group-hover:text-teal-400 transition-colors">
                     {t.about.communityTitle}
                   </h3>
                   <p className="text-muted-foreground text-xs sm:text-sm leading-relaxed">

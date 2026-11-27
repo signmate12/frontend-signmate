@@ -2472,7 +2472,7 @@ export function DatasetResearchWorkspace({
                               <Button
                                 type="submit"
                                 disabled={submittingTraining}
-                                className="w-full h-9 rounded-xl bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-white font-bold text-xs gap-1.5 cursor-pointer"
+                                className="w-full h-9 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs gap-1.5 cursor-pointer shadow-xs"
                               >
                                 {submittingTraining ? (
                                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -2511,7 +2511,7 @@ export function DatasetResearchWorkspace({
                                         </span>
                                       )}
                                       {typeof job.metrics?.mae === "number" && (
-                                        <span className="ml-2 text-[11px] text-indigo-600 dark:text-indigo-400 font-mono">
+                                        <span className="ml-2 text-[11px] text-teal-600 dark:text-teal-400 font-mono">
                                           MAE {job.metrics.mae.toFixed(4)}
                                         </span>
                                       )}

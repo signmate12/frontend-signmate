@@ -119,17 +119,17 @@ export function EvaluationMatrixVisuals({
             </h5>
             <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono">
               {fineTuning?.epochs != null && (
-                <span className="px-2 py-0.5 rounded-md bg-indigo-500/15 text-indigo-400 border border-indigo-500/20">
+                <span className="px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20">
                   {fineTuning.epochs} epochs
                 </span>
               )}
               {fineTuning?.learning_rate != null && (
-                <span className="px-2 py-0.5 rounded-md bg-teal-500/15 text-teal-400 border border-teal-500/20">
+                <span className="px-2 py-0.5 rounded-md bg-slate-200/70 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-300/60 dark:border-slate-700">
                   LR {fineTuning.learning_rate}
                 </span>
               )}
               {fineTuning?.best_epoch != null && fineTuning.best_epoch > 0 && (
-                <span className="px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-400 border border-emerald-500/20">
+                <span className="px-2 py-0.5 rounded-md bg-teal-500/10 text-teal-700 dark:text-teal-300 border border-teal-500/20">
                   Best ep {fineTuning.best_epoch}
                 </span>
               )}
@@ -172,11 +172,11 @@ export function EvaluationMatrixVisuals({
                 );
               })}
 
-              {/* Loss curve (indigo dashed) */}
+              {/* Loss curve (slate dashed) */}
               {history.length > 1 && (
                 <polyline
                   fill="none"
-                  stroke="#818cf8"
+                  stroke="#64748b"
                   strokeWidth="2"
                   strokeDasharray="4 3"
                   points={lossPoints}
@@ -226,12 +226,12 @@ export function EvaluationMatrixVisuals({
                 Val Accuracy
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-0.5 bg-indigo-400 inline-block border-t border-dashed border-indigo-400" />
+                <span className="w-2.5 h-0.5 bg-slate-400 inline-block border-t border-dashed border-slate-400" />
                 Train Loss
               </span>
             </div>
             {fineTuning?.baseline_val_accuracy != null && fineTuning?.tuned_val_accuracy != null && (
-              <span className="text-emerald-500 font-semibold">
+              <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
                 Val Acc: {(fineTuning.baseline_val_accuracy * 100).toFixed(1)}% →{" "}
                 {(fineTuning.tuned_val_accuracy * 100).toFixed(1)}%
               </span>
@@ -245,7 +245,7 @@ export function EvaluationMatrixVisuals({
         <div className={cardClass}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h5 className={headingClass}>
-              <Grid3x3 className="w-3.5 h-3.5 text-indigo-400" />
+              <Grid3x3 className="w-3.5 h-3.5 text-emerald-500" />
               <span>
                 {language === "kh"
                   ? "ម៉ាទ្រីសភ័ន្តច្រឡំ (Confusion Matrix Heatmap)"
@@ -260,7 +260,7 @@ export function EvaluationMatrixVisuals({
                 <button
                   type="button"
                   onClick={() => setShowAllClasses((prev) => !prev)}
-                  className="px-2 py-0.5 rounded-md bg-indigo-500/15 text-indigo-400 hover:bg-indigo-500/25 cursor-pointer"
+                  className="px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/25 cursor-pointer"
                 >
                   {showAllClasses ? "Top 12" : "Show All"}
                 </button>

@@ -32,54 +32,54 @@
   --radius-xl: calc(var(--radius) + 4px);
 }
 
-/* ── Light theme (default :root) ── */
+/* ── Light theme (default :root) — Simple, Clean Slate & Emerald Palette ── */
 :root {
-  --radius: 0.5rem;
+  --radius: 0.625rem;
   --background: #f8fafc;
-  --foreground: #09090b;
+  --foreground: #0f172a;
   --card: #ffffff;
-  --card-foreground: #09090b;
+  --card-foreground: #0f172a;
   --popover: #ffffff;
-  --popover-foreground: #09090b;
+  --popover-foreground: #0f172a;
   --primary: #059669;
   --primary-foreground: #ffffff;
   --secondary: #f1f5f9;
   --secondary-foreground: #0f172a;
   --muted: #f1f5f9;
-  --muted-foreground: #64748b;
-  --accent: #f1f5f9;
-  --accent-foreground: #0f172a;
+  --muted-foreground: #475569;
+  --accent: #ecfdf5;
+  --accent-foreground: #065f46;
   --destructive: #dc2626;
   --destructive-foreground: #ffffff;
   --border: #e2e8f0;
   --input: #e2e8f0;
   --ring: #059669;
-  --sidebar: #f8fafc;
-  --sidebar-foreground: #09090b;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #0f172a;
 }
 
-/* ── Modern Dark theme (Layered Obsidian-Slate Hierarchy) ── */
+/* ── Modern Dark theme (Clean Slate Hierarchy + Emerald Accent) ── */
 .dark {
-  --background: #060913;
+  --background: #0b1120;
   --foreground: #f8fafc;
-  --card: #0e1526;
+  --card: #111827;
   --card-foreground: #f8fafc;
-  --popover: #11192e;
+  --popover: #111827;
   --popover-foreground: #f8fafc;
   --primary: #10b981;
   --primary-foreground: #ffffff;
-  --secondary: #151f38;
+  --secondary: #1e293b;
   --secondary-foreground: #f1f5f9;
-  --muted: #131c31;
+  --muted: #1e293b;
   --muted-foreground: #94a3b8;
-  --accent: #18233f;
+  --accent: #1e293b;
   --accent-foreground: #f8fafc;
   --destructive: #ef4444;
   --destructive-foreground: #ffffff;
   --border: #1e293b;
-  --input: #25334a;
+  --input: #334155;
   --ring: #10b981;
-  --sidebar: #090e1c;
+  --sidebar: #0f172a;
   --sidebar-foreground: #f8fafc;
 }
 
@@ -740,24 +740,23 @@ button, input, select, textarea {
 }
 
 .glass-card:hover {
-  border-color: rgba(16, 185, 129, 0.3);
+  border-color: rgba(16, 185, 129, 0.35);
 }
 
 .dark .glass-panel {
-  background: rgba(14, 21, 38, 0.85);
-  border: 1px solid rgba(148, 163, 184, 0.16);
-  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.06);
+  background: rgba(17, 24, 39, 0.88);
+  border: 1px solid rgba(148, 163, 184, 0.14);
 }
 
 .dark .glass-card {
-  background: rgba(14, 21, 38, 0.9);
-  border: 1px solid rgba(148, 163, 184, 0.15);
-  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.06), 0 4px 20px -2px rgba(0, 0, 0, 0.35);
+  background: rgba(17, 24, 39, 0.92);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  box-shadow: 0 4px 16px -4px rgba(0, 0, 0, 0.28);
 }
 
 .dark .glass-card:hover {
-  border-color: rgba(16, 185, 129, 0.45);
-  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.1), 0 10px 32px -4px rgba(0, 0, 0, 0.5);
+  border-color: rgba(16, 185, 129, 0.4);
+  box-shadow: 0 8px 24px -4px rgba(0, 0, 0, 0.38);
 }
 
 .hover-lift {
@@ -870,21 +869,21 @@ button, input, select, textarea {
   border: 1px solid rgba(16, 185, 129, 0.1);
 }
 
-/* ── NEW: Neon Glow Utilities ── */
+/* ── Soft Accent Glow Utilities ── */
 .neon-glow-emerald {
-  box-shadow: 0 0 16px rgba(16, 185, 129, 0.4);
+  box-shadow: 0 8px 28px -6px rgba(16, 185, 129, 0.16);
 }
 
 .dark .neon-glow-emerald {
-  box-shadow: 0 0 24px rgba(16, 185, 129, 0.5), inset 0 0 8px rgba(16, 185, 129, 0.1);
+  box-shadow: 0 12px 32px -8px rgba(16, 185, 129, 0.22);
 }
 
 .neon-glow-cyan {
-  box-shadow: 0 0 16px rgba(6, 182, 212, 0.4);
+  box-shadow: 0 8px 28px -6px rgba(20, 184, 166, 0.16);
 }
 
 .dark .neon-glow-cyan {
-  box-shadow: 0 0 24px rgba(6, 182, 212, 0.5), inset 0 0 8px rgba(6, 182, 212, 0.1);
+  box-shadow: 0 12px 32px -8px rgba(20, 184, 166, 0.22);
 }
 
 /* ── NEW: Z-depth Fog for 3D hand ── */

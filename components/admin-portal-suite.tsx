@@ -1181,7 +1181,7 @@ export function AdminPortalSuite({
                 setActiveTab("training");
                 onTabChange?.("training");
               }}
-              className="h-8 px-3 rounded-xl bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-white font-bold text-xs gap-1.5 cursor-pointer shadow-sm"
+              className="h-8 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs gap-1.5 cursor-pointer shadow-sm"
             >
               <Zap className="w-3.5 h-3.5 fill-white" />
               <span>{language === "kh" ? "បង្វឹកឥឡូវនេះ" : "Train Model Now"}</span>
@@ -1610,17 +1610,18 @@ export function AdminPortalSuite({
               <Button
                 size="sm"
                 onClick={() => setIsUploadModalOpen(true)}
-                className="h-10 px-5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-bold gap-2 cursor-pointer shadow-lg shadow-teal-900/30"
+                className="h-10 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold gap-2 cursor-pointer shadow-sm"
               >
-                <UploadCloud className="w-4 h-4 text-emerald-200" />
+                <UploadCloud className="w-4 h-4 text-emerald-100" />
                 <span>{language === "kh" ? "បង្ហោះម៉ូដែលថ្មី" : "Upload New Model"}</span>
               </Button>
               <Button
                 size="sm"
+                variant="outline"
                 onClick={() => openLiveTester(modelInfo?.model_version)}
-                className="h-10 px-4 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-bold gap-2 cursor-pointer shadow-lg shadow-indigo-900/30"
+                className="h-10 px-4 rounded-xl border-teal-500/40 bg-teal-950/30 hover:bg-teal-900/50 text-teal-200 text-xs font-bold gap-2 cursor-pointer shadow-xs"
               >
-                <Camera className="w-4 h-4 text-indigo-200" />
+                <Camera className="w-4 h-4 text-teal-400" />
                 <span>{language === "kh" ? "សាកល្បងផ្ទាល់ជាមួយកាមេរ៉ា" : "Live Camera Test"}</span>
               </Button>
 
@@ -2321,7 +2322,7 @@ export function AdminPortalSuite({
                   <Button
                     type="submit"
                     disabled={isStartingTraining || (trainingScope === "single" && !selectedDatasetId) || !newModelVersionSlug.trim()}
-                    className="w-full h-10 rounded-xl bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-white font-bold text-xs gap-2 cursor-pointer shadow-md shadow-amber-950/20"
+                    className="w-full h-10 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs gap-2 cursor-pointer shadow-sm"
                   >
                     {isStartingTraining ? (
                       <Loader2 className="w-4 h-4 animate-spin" />
@@ -2418,7 +2419,7 @@ export function AdminPortalSuite({
                                 </span>
                               )}
                               {typeof job.metrics?.mae === "number" && (
-                                <span className="text-[10px] font-mono font-semibold text-indigo-600 dark:text-indigo-400 bg-indigo-500/10 px-1.5 py-0.2 rounded-md">
+                                <span className="text-[10px] font-mono font-semibold text-teal-600 dark:text-teal-400 bg-teal-500/10 px-1.5 py-0.2 rounded-md">
                                   MAE {job.metrics.mae.toFixed(4)}
                                 </span>
                               )}
@@ -2754,7 +2755,7 @@ export function AdminPortalSuite({
                                 <span className="text-slate-400">—</span>
                               )}
                               {(typeof candMae === "number" || typeof candRmse === "number") && (
-                                <span className="text-[10px] font-mono text-indigo-600 dark:text-indigo-400">
+                                <span className="text-[10px] font-mono text-teal-600 dark:text-teal-400">
                                   {typeof candMae === "number" ? `MAE ${candMae.toFixed(4)}` : ""}
                                   {typeof candMae === "number" && typeof candRmse === "number" ? " • " : ""}
                                   {typeof candRmse === "number" ? `RMSE ${candRmse.toFixed(4)}` : ""}
@@ -3904,13 +3905,13 @@ export function AdminPortalSuite({
                               {splitSummary.train} ({((splitSummary.train / splitTotal) * 100).toFixed(0)}%)
                             </div>
                           </div>
-                          <div className="px-2 py-1.5 rounded-xl bg-indigo-500/10 text-indigo-700 dark:text-indigo-300">
+                          <div className="px-2 py-1.5 rounded-xl bg-teal-500/10 text-teal-700 dark:text-teal-300">
                             <div className="text-[10px] uppercase opacity-75">Test</div>
                             <div className="font-bold">
                               {splitSummary.test} ({((splitSummary.test / splitTotal) * 100).toFixed(0)}%)
                             </div>
                           </div>
-                          <div className="px-2 py-1.5 rounded-xl bg-amber-500/10 text-amber-700 dark:text-amber-300">
+                          <div className="px-2 py-1.5 rounded-xl bg-slate-200/70 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
                             <div className="text-[10px] uppercase opacity-75">Validation</div>
                             <div className="font-bold">
                               {splitSummary.validation} ({((splitSummary.validation / splitTotal) * 100).toFixed(0)}%)
@@ -3934,7 +3935,7 @@ export function AdminPortalSuite({
                         </div>
                         <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800">
                           <div className="text-[10px] text-slate-400 uppercase font-mono">MAE (lower better)</div>
-                          <div className="text-lg font-bold font-mono text-indigo-600 dark:text-indigo-400">
+                          <div className="text-lg font-bold font-mono text-teal-600 dark:text-teal-400">
                             {mae != null ? mae.toFixed(4) : "—"}
                           </div>
                         </div>
