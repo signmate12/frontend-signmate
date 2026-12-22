@@ -3,10 +3,30 @@
 import { useEffect, useRef, useState } from "react";
 import { useTheme } from "@/components/theme-provider";
 
+function shouldDisableMouseGlow(): boolean {
+  if (typeof window === "undefined") return true;
+  const reducedMotion =
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reducedMotion) return true;
+
+  const hasCoarsePointer =
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(pointer: coarse)").matches;
+  const hasFinePointer =
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(pointer: fine)").matches;
+  const isTouchOnly =
+    hasCoarsePointer ||
+    ((navigator.maxTouchPoints > 0 || "ontouchstart" in window) && !hasFinePointer);
+  return isTouchOnly;
+}
+
 export function MouseGlowBackground() {
   const { theme } = useTheme();
   const containerRef = useRef<HTMLDivElement>(null);
   const [isVisible, setIsVisible] = useState(false);
+  const [isDisabled, setIsDisabled] = useState(true);
 
   // Position references for smooth interpolation
   const mousePos = useRef({ x: 0, y: 0 });
@@ -14,18 +34,40 @@ export function MouseGlowBackground() {
   const rafId = useRef<number | null>(null);
 
   useEffect(() => {
-    // Initial center position
-    if (typeof window !== "undefined") {
-      mousePos.current = {
-        x: window.innerWidth / 2,
-        y: window.innerHeight / 3,
-      };
-      currentPos.current = { ...mousePos.current };
+    const updateDisabled = () => {
+      setIsDisabled(shouldDisableMouseGlow());
+    };
+    updateDisabled();
+
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+      return;
     }
 
+    const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const pointerQuery = window.matchMedia("(pointer: coarse)");
+    motionQuery.addEventListener?.("change", updateDisabled);
+    pointerQuery.addEventListener?.("change", updateDisabled);
+    return () => {
+      motionQuery.removeEventListener?.("change", updateDisabled);
+      pointerQuery.removeEventListener?.("change", updateDisabled);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (isDisabled || typeof window === "undefined") {
+      return;
+    }
+
+    mousePos.current = {
+      x: window.innerWidth / 2,
+      y: window.innerHeight / 3,
+    };
+    currentPos.current = { ...mousePos.current };
+
     const handlePointerMove = (e: PointerEvent) => {
+      if (e.pointerType === "touch") return;
       mousePos.current = { x: e.clientX, y: e.clientY };
-      if (!isVisible) setIsVisible(true);
+      setIsVisible(true);
     };
 
     const handlePointerLeave = () => {
@@ -62,7 +104,9 @@ export function MouseGlowBackground() {
       document.body.removeEventListener("pointerleave", handlePointerLeave);
       if (rafId.current) cancelAnimationFrame(rafId.current);
     };
-  }, [isVisible]);
+  }, [isDisabled]);
+
+  if (isDisabled) return null;
 
   const isDark = theme === "dark";
 
