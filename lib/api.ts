@@ -1709,6 +1709,13 @@ export type CandidateBenchmarkData = {
   active_rmse?: number | null;
   candidate_macro_f1?: number | null;
   active_macro_f1?: number | null;
+  macro_f1_delta?: number | null;
+  candidate_architecture?: string | null;
+  active_architecture?: string | null;
+  candidate_p95_latency_ms?: number | null;
+  candidate_wer?: number | null;
+  active_wer?: number | null;
+  wer_delta?: number | null;
   candidate_macro_precision?: number | null;
   candidate_macro_recall?: number | null;
   evaluation_matrix?: EvaluationMatrix | null;
