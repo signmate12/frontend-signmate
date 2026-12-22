@@ -10,6 +10,10 @@ type SpeakTranslationOptions = {
   langMode?: "khmer" | "english" | "both";
   controller?: SpeechController;
   Utterance?: typeof SpeechSynthesisUtterance;
+  apiUrl?: string;
+  token?: string;
+  fetcher?: typeof fetch;
+  audioPlayer?: (blob: Blob) => Promise<void>;
   onKhmerUnavailable?: () => void;
   onError?: (message: string) => void;
 };
@@ -111,6 +115,58 @@ function getSystemVoices(controller: SpeechController): SpeechSynthesisVoice[] {
   }
 }
 
+async function playBlobInBrowser(blob: Blob): Promise<void> {
+  if (typeof window === "undefined" || typeof Audio === "undefined") {
+    throw new Error("Audio playback unavailable");
+  }
+  const objectUrl = URL.createObjectURL(blob);
+  const audio = new Audio(objectUrl);
+  try {
+    await new Promise<void>((resolve, reject) => {
+      audio.onended = () => resolve();
+      audio.onerror = () => reject(new Error("Audio element playback error"));
+      void audio.play().then(() => {
+        if (audio.ended) resolve();
+      }, reject);
+    });
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
+async function tryServerKhmerTts({
+  text,
+  apiUrl,
+  token,
+  fetcher = fetch,
+  audioPlayer = playBlobInBrowser,
+}: {
+  text: string;
+  apiUrl?: string;
+  token?: string;
+  fetcher?: typeof fetch;
+  audioPlayer?: (blob: Blob) => Promise<void>;
+}): Promise<boolean> {
+  if (!apiUrl || !token || !text.trim()) return false;
+  try {
+    const response = await fetcher(`${apiUrl.replace(/\/$/, "")}/api/v1/tts/speak`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ text: text.trim(), lang: "km" }),
+    });
+    if (!response.ok) return false;
+    const blob = await response.blob();
+    if (!blob || blob.size === 0) return false;
+    await audioPlayer(blob);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function speakTranslation({
   text,
   english,
@@ -118,6 +174,10 @@ export async function speakTranslation({
   langMode,
   controller = typeof window !== "undefined" ? window.speechSynthesis : undefined,
   Utterance = typeof window !== "undefined" ? window.SpeechSynthesisUtterance : undefined,
+  apiUrl,
+  token,
+  fetcher,
+  audioPlayer,
   onKhmerUnavailable,
   onError,
 }: SpeakTranslationOptions): Promise<"spoken" | "unsupported" | "unavailable"> {
@@ -170,7 +230,16 @@ export async function speakTranslation({
         uKhmer.volume = 1.0;
         controller.speak(uKhmer);
       } else {
-        onKhmerUnavailable?.();
+        const playedServer = await tryServerKhmerTts({
+          text,
+          apiUrl,
+          token,
+          fetcher,
+          audioPlayer,
+        });
+        if (!playedServer) {
+          onKhmerUnavailable?.();
+        }
       }
 
       if (english) {
@@ -195,20 +264,29 @@ export async function speakTranslation({
         utterance.volume = 1.0;
         controller.speak(utterance);
       } else {
-        // When device has no native Khmer voice engine, speak the romanized Khmer pronunciation
-        // (e.g. "Jom reab sour" for "ជំរាបសួរ") so the user clearly hears the Khmer word spoken!
-        if (english) onKhmerUnavailable?.();
-        const phoneticKhmer = toKhmerPhoneticPronunciation(text);
-        const fallbackUtterance = new Utterance(phoneticKhmer || english || text);
-        if (englishVoice) {
-          fallbackUtterance.voice = englishVoice;
-          fallbackUtterance.lang = englishVoice.lang || "en-US";
-        } else {
-          fallbackUtterance.lang = "en-US";
+        const playedServer = await tryServerKhmerTts({
+          text,
+          apiUrl,
+          token,
+          fetcher,
+          audioPlayer,
+        });
+        if (!playedServer) {
+          // When device has no native Khmer voice engine and server TTS is unavailable,
+          // speak the romanized Khmer pronunciation (e.g. "Jom reab sour" for "ជំរាបសួរ").
+          if (english) onKhmerUnavailable?.();
+          const phoneticKhmer = toKhmerPhoneticPronunciation(text);
+          const fallbackUtterance = new Utterance(phoneticKhmer || english || text);
+          if (englishVoice) {
+            fallbackUtterance.voice = englishVoice;
+            fallbackUtterance.lang = englishVoice.lang || "en-US";
+          } else {
+            fallbackUtterance.lang = "en-US";
+          }
+          fallbackUtterance.rate = 0.88; // Slightly deliberate pace for clear Khmer phonetics
+          fallbackUtterance.volume = 1.0;
+          controller.speak(fallbackUtterance);
         }
-        fallbackUtterance.rate = 0.88; // Slightly deliberate pace for clear Khmer phonetics
-        fallbackUtterance.volume = 1.0;
-        controller.speak(fallbackUtterance);
       }
     }
 

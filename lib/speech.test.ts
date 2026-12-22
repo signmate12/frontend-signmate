@@ -113,6 +113,35 @@ describe("speakTranslation", () => {
     expect(controller.utterances[1]).toMatchObject({ text: "Hello", lang: "en-US" });
   });
 
+  it("calls server POST /api/v1/tts/speak when no local Khmer voice is installed", async () => {
+    const englishVoice = { lang: "en-US", name: "English voice" } as SpeechSynthesisVoice;
+    const controller = createController([englishVoice]);
+    const Utterance = vi.fn(function (this: SpeechSynthesisUtterance, text: string) {
+      Object.assign(this, { text, lang: "", rate: 1 });
+    }) as unknown as typeof SpeechSynthesisUtterance;
+    const fakeBlob = new Blob([new Uint8Array([0x49, 0x44, 0x33, 0x03])], { type: "audio/mpeg" });
+    const fetcher = vi.fn(async () => new Response(fakeBlob, { status: 200 })) as unknown as typeof fetch;
+    const audioPlayer = vi.fn(async () => undefined);
+
+    const status = await speakTranslation({
+      text: "ជំរាបសួរ",
+      english: "Hello",
+      preferKhmer: true,
+      controller,
+      Utterance,
+      apiUrl: "http://localhost:8000",
+      token: "test-jwt",
+      fetcher,
+      audioPlayer,
+    });
+
+    expect(status).toBe("spoken");
+    expect(fetcher).toHaveBeenCalledOnce();
+    expect(audioPlayer).toHaveBeenCalledOnce();
+    // Should not fall back to English romanization when server Khmer audio succeeded
+    expect(controller.utterances.length).toBe(0);
+  });
+
   it("safely handles playAudioChime when AudioContext is undefined or present", () => {
     expect(() => playAudioChime()).not.toThrow();
   });
