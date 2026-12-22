@@ -34,6 +34,7 @@ interface PredictionFeedbackModalProps {
   confidence?: number;
   modelVersion?: string;
   inputMode?: string;
+  landmarks?: number[][][] | number[][] | null;
   apiUrl: string;
   token?: string;
   onSuccess?: () => void;
@@ -55,6 +56,7 @@ export function PredictionFeedbackModal({
   confidence,
   modelVersion,
   inputMode = "camera",
+  landmarks = null,
   apiUrl,
   token,
   onSuccess,
@@ -64,6 +66,7 @@ export function PredictionFeedbackModal({
   const [selectedReason, setSelectedReason] = useState<string>("");
   const [customComment, setCustomComment] = useState("");
   const [rating, setRating] = useState<number>(1);
+  const [attachLandmarks, setAttachLandmarks] = useState<boolean>(Boolean(landmarks));
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
@@ -72,8 +75,9 @@ export function PredictionFeedbackModal({
       setSelectedReason(COMMON_REASONS[0].id);
       setCustomComment("");
       setRating(1);
+      setAttachLandmarks(Boolean(landmarks));
     }
-  }, [isOpen, predictedLabel]);
+  }, [isOpen, predictedLabel, landmarks]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -103,6 +107,7 @@ export function PredictionFeedbackModal({
           reason: fullReason || null,
           rating,
           input_mode: inputMode,
+          ...(attachLandmarks && landmarks ? { landmark_payload: landmarks } : {}),
         },
         token,
       );
@@ -244,6 +249,23 @@ export function PredictionFeedbackModal({
               className="h-9 rounded-lg text-xs bg-white dark:bg-slate-900/90 border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus-visible:ring-1 focus-visible:ring-rose-500/60 focus-visible:border-rose-500/60"
             />
           </div>
+
+          {/* Opt-in Anonymized Landmark Attachment for Active Learning */}
+          {landmarks && (
+            <label className="flex items-start gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/5 px-3 py-2 text-[11px] text-slate-600 dark:text-slate-300 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={attachLandmarks}
+                onChange={(e) => setAttachLandmarks(e.target.checked)}
+                className="mt-0.5 accent-emerald-500"
+              />
+              <span>
+                {language === "kh"
+                  ? "ភ្ជាប់ចំណុចឆ្អឹងដៃ ៣០ ស៊ុមអនាមិក (គ្មានវីដេអូដើម) ដើម្បីជួយបណ្តុះបណ្តាលម៉ូដែលឡើងវិញ"
+                  : "Attach anonymized 30-frame hand landmarks (no raw video) so admins can promote this correction into retraining."}
+              </span>
+            </label>
+          )}
 
           {/* Footer Bar */}
           <DialogFooter className="pt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-end gap-2">

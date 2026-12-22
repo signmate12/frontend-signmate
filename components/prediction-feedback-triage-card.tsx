@@ -23,6 +23,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import {
   getAdminPredictionFeedback,
+  promoteAdminPredictionFeedback,
   updateAdminPredictionFeedbackStatus,
   type PredictionFeedbackSummary,
 } from "@/lib/api";
@@ -45,6 +46,7 @@ export function PredictionFeedbackTriageCard({
   });
   const [isLoading, setIsLoading] = useState(false);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [promotingId, setPromotingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [modeFilter, setModeFilter] = useState<"all" | "camera" | "image" | "video">("all");
 
@@ -93,6 +95,31 @@ export function PredictionFeedbackTriageCard({
       toast.error(err instanceof Error ? err.message : "Failed to update feedback status");
     } finally {
       setUpdatingId(null);
+    }
+  };
+
+  const handlePromote = async (feedbackId: string) => {
+    if (!token) return;
+    setPromotingId(feedbackId);
+    try {
+      const res = await promoteAdminPredictionFeedback(apiUrl, token, feedbackId);
+      setSummary((prev) => ({
+        ...prev,
+        items: prev.items.map((item) =>
+          item.id === feedbackId
+            ? { ...item, status: "resolved", promoted_sample_id: res.promoted_sample_id }
+            : item,
+        ),
+      }));
+      toast.success(
+        language === "kh"
+          ? `បានបញ្ចូល "${res.label}" ទៅក្នុងសំណុំទិន្នន័យ community-feedback ដោយជោគជ័យ`
+          : `Promoted "${res.label}" into community-feedback staging dataset`,
+      );
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to promote feedback sample");
+    } finally {
+      setPromotingId(null);
     }
   };
 
@@ -423,6 +450,32 @@ export function PredictionFeedbackTriageCard({
                       </td>
                       <td className="py-2.5 px-3 text-right">
                         <div className="inline-flex items-center gap-1">
+                          {item.has_landmarks && !item.promoted_sample_id && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={promotingId === item.id}
+                              onClick={() => void handlePromote(item.id)}
+                              className="h-7 px-2 text-[11px] rounded-lg border-cyan-500/40 text-cyan-600 dark:text-cyan-400 hover:bg-cyan-500/10 cursor-pointer gap-1"
+                              title="Promote verified landmarks into community-feedback dataset"
+                            >
+                              {promotingId === item.id ? (
+                                <Loader2 className="w-3 h-3 animate-spin" />
+                              ) : (
+                                <CheckCircle2 className="w-3 h-3" />
+                              )}
+                              <span>{language === "kh" ? "បញ្ចូលទិន្នន័យ" : "Promote"}</span>
+                            </Button>
+                          )}
+                          {item.promoted_sample_id && (
+                            <Badge
+                              variant="outline"
+                              className="text-[10px] border-cyan-500/30 bg-cyan-500/10 text-cyan-600 dark:text-cyan-300"
+                            >
+                              {language === "kh" ? "បានបញ្ចូល" : "Promoted"}
+                            </Badge>
+                          )}
                           <Button
                             type="button"
                             size="sm"

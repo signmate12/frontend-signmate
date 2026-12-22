@@ -38,6 +38,7 @@ import {
   ExternalLink,
 } from "lucide-react";
 import { LiveModelTestingModal } from "./live-model-testing-modal";
+import { GuidedSignContributionModal } from "./guided-sign-contribution-modal";
 import { DatasetAnalyticsDashboard } from "./dataset-analytics-dashboard";
 import { PredictionFeedbackTriageCard } from "./prediction-feedback-triage-card";
 import { useLanguage } from "@/components/language-provider";
@@ -161,6 +162,8 @@ export function DatasetResearchWorkspace({
 
   const [isLiveTesterOpen, setIsLiveTesterOpen] = useState(false);
   const [liveTesterModelVersion, setLiveTesterModelVersion] = useState<string>("");
+  const [workspaceMode, setWorkspaceMode] = useState<"quick" | "governance">("quick");
+  const [isContributionStudioOpen, setIsContributionStudioOpen] = useState(false);
 
   const [samplesPage, setSamplesPage] = useState<DatasetSamplesPage | null>(null);
   const [samplesLoading, setSamplesLoading] = useState(false);
@@ -1257,12 +1260,61 @@ export function DatasetResearchWorkspace({
           <h2 className="text-2xl font-bold">{copy.labTitle}</h2>
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{copy.labIntro}</p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          {navButton("mine", copy.myDatasets)}
-          {navButton("community", language === "kh" ? "សំណុំទិន្នន័យសហគមន៍" : "Community Datasets")}
-          {navButton("reviews", copy.reviewAssignments)}
+        <div className="flex flex-col items-end gap-2">
+          <div className="inline-flex items-center rounded-xl border bg-muted/40 p-0.5 text-xs">
+            <button
+              type="button"
+              onClick={() => setWorkspaceMode("quick")}
+              className={`px-3 py-1 rounded-lg font-semibold transition-all cursor-pointer ${
+                workspaceMode === "quick"
+                  ? "bg-emerald-600 text-white shadow-xs"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {language === "kh" ? "ចូលរួមរហ័ស" : "Quick Contribute"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setWorkspaceMode("governance")}
+              className={`px-3 py-1 rounded-lg font-semibold transition-all cursor-pointer ${
+                workspaceMode === "governance"
+                  ? "bg-primary text-primary-foreground shadow-xs"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {language === "kh" ? "អភិបាលកិច្ចស្ថាប័ន" : "Institutional Governance"}
+            </button>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => setIsContributionStudioOpen(true)}
+              className="bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer gap-1.5"
+            >
+              <Camera className="w-3.5 h-3.5" />
+              <span>{language === "kh" ? "ថតកាយវិការរហ័ស" : "Guided Sign Studio"}</span>
+            </Button>
+            {navButton("mine", copy.myDatasets)}
+            {navButton("community", language === "kh" ? "សំណុំទិន្នន័យសហគមន៍" : "Community Datasets")}
+            {navButton("reviews", copy.reviewAssignments)}
+          </div>
         </div>
       </div>
+
+      <GuidedSignContributionModal
+        open={isContributionStudioOpen}
+        onOpenChange={setIsContributionStudioOpen}
+        apiUrl={apiUrl}
+        token={token}
+        onSubmitted={() => {
+          setNotice(
+            language === "kh"
+              ? "បានបញ្ជូនគំរូកាយវិការអនាមិកទៅជួរត្រួតពិនិត្យដោយជោគជ័យ។"
+              : "Anonymized sign contribution submitted to the review queue.",
+          );
+        }}
+      />
 
       {error && (
         <div role="alert" className="flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm">
