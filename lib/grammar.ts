@@ -672,3 +672,48 @@ export function exportSessionTranscript(
 
   return mdLines.join("\n");
 }
+
+export type NonManualTag = "question" | "negation" | "affirmation";
+
+/**
+ * Apply KSL grammatical non-manual markers (head shake -> negation, eyebrow raise -> question)
+ * to a smoothed English or Khmer sentence locally for offline PWA parity.
+ */
+export function applyNonManualGrammar(
+  sentence: string,
+  lang: "en" | "kh",
+  nonManualTags?: NonManualTag[],
+): string {
+  if (!sentence || !nonManualTags || nonManualTags.length === 0) {
+    return sentence;
+  }
+  const tags = new Set(nonManualTags);
+  if (lang === "en") {
+    let body = sentence.replace(/[.!?]+$/, "").trim();
+    let punct = /[.!?]$/.test(sentence) ? sentence.slice(-1) : ".";
+    if (tags.has("negation") && !/\b(not|no|don't|do not|never|isn't|aren't)\b/i.test(body)) {
+      if (/^i\s+/i.test(body)) {
+        body = `I do not ${body.slice(2).trimStart()}`;
+      } else {
+        body = body.length > 1 ? `Not ${body[0].toLowerCase()}${body.slice(1)}` : `Not ${body.toLowerCase()}`;
+      }
+    }
+    if (tags.has("question")) {
+      punct = "?";
+    }
+    return `${body}${punct}`;
+  }
+
+  let body = sentence.replace(/[។?!]+$/, "").trim();
+  let punct = /[។?!]$/.test(sentence) ? sentence.slice(-1) : "។";
+  if (tags.has("negation") && !body.includes("មិន") && !body.endsWith("ទេ")) {
+    body = `មិន${body}ទេ`;
+  }
+  if (tags.has("question")) {
+    if (!body.startsWith("តើ") && !KHMER_QUESTION_MARKERS.some((m) => body.includes(m))) {
+      body = `តើ${body}ទេ`;
+    }
+    punct = "?";
+  }
+  return `${body}${punct}`;
+}
