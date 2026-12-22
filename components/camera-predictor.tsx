@@ -47,7 +47,7 @@ import {
 } from "@/lib/recognition";
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/components/language-provider";
-import { PresenterShortcutsModal } from "@/components/presenter-shortcuts-modal";
+import { PresenterShortcutsModal, isDemoShortcutsEnabled } from "@/components/presenter-shortcuts-modal";
 import {
   InteractiveDemoModal,
   type DemoSignPreset,
@@ -538,8 +538,10 @@ export function CameraPredictor({
         e.preventDefault();
         toggleFullscreen();
       } else if (e.key === "?" || (e.shiftKey && e.key === "/")) {
-        e.preventDefault();
-        setShowShortcutsModal((prev) => !prev);
+        if (isDemoShortcutsEnabled()) {
+          e.preventDefault();
+          setShowShortcutsModal((prev) => !prev);
+        }
       }
     };
 
@@ -1163,17 +1165,19 @@ export function CameraPredictor({
               <span className="sr-only">Demo</span>
             </Button>
 
-            {/* Keyboard Shortcuts Cheatsheet */}
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setShowShortcutsModal(true)}
-              className="h-12 px-3.5 rounded-xl border-slate-300 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:text-emerald-500 dark:hover:text-emerald-400 cursor-pointer shrink-0"
-              title={language === "kh" ? "ផ្លូវកាត់ក្តារចុច (?)" : "Keyboard Shortcuts (?)"}
-            >
-              <Keyboard className="w-5 h-5" />
-              <span className="sr-only">Shortcuts</span>
-            </Button>
+            {/* Keyboard Shortcuts Cheatsheet (gated behind NEXT_PUBLIC_ENABLE_DEMO_SHORTCUTS=true) */}
+            {isDemoShortcutsEnabled() && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setShowShortcutsModal(true)}
+                className="h-12 px-3.5 rounded-xl border-slate-300 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:text-emerald-500 dark:hover:text-emerald-400 cursor-pointer shrink-0"
+                title={language === "kh" ? "ផ្លូវកាត់ក្តារចុច (?)" : "Keyboard Shortcuts (?)"}
+              >
+                <Keyboard className="w-5 h-5" />
+                <span className="sr-only">Shortcuts</span>
+              </Button>
+            )}
           </>
         )}
       </div>
@@ -1257,10 +1261,12 @@ export function CameraPredictor({
         </div>
       )}
 
-      <PresenterShortcutsModal
-        open={showShortcutsModal}
-        onOpenChange={setShowShortcutsModal}
-      />
+      {isDemoShortcutsEnabled() && (
+        <PresenterShortcutsModal
+          open={showShortcutsModal}
+          onOpenChange={setShowShortcutsModal}
+        />
+      )}
 
       <InteractiveDemoModal
         open={isDemoModalOpen}
