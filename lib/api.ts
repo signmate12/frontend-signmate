@@ -2032,6 +2032,8 @@ export type PredictionFeedbackPayload = {
   reason?: string | null;
   rating?: number | null;
   input_mode?: string | null;
+  landmark_payload?: number[][][] | number[][] | null;
+  feature_schema?: "hands_126_v1" | "hands_pose_135_v2" | null;
 };
 
 export type PredictionFeedbackResult = {
@@ -2045,6 +2047,10 @@ export type PredictionFeedbackResult = {
   rating?: number | null;
   input_mode?: string | null;
   status?: "pending" | "resolved" | "dismissed";
+  has_landmarks?: boolean;
+  feature_schema?: string | null;
+  promoted_sample_id?: string | null;
+  skeleton_preview?: number[][][] | null;
   created_at: string;
 };
 
@@ -2316,6 +2322,185 @@ export async function updateAdminPredictionFeedbackStatus(
   }
 
   return payload.data ?? { id: feedbackId, status };
+}
+
+export type FeedbackPromotionResult = {
+  feedback_id: string;
+  promoted_sample_id: string;
+  label: string;
+  status: string;
+  target_collection: string;
+  already_promoted?: boolean;
+};
+
+export async function promoteAdminPredictionFeedback(
+  baseUrl: string,
+  token: string,
+  feedbackId: string,
+  overrideLabel?: string,
+  fetcher: Fetcher = fetch,
+): Promise<FeedbackPromotionResult> {
+  const response = await fetcher(
+    `${baseUrl.replace(/\/$/, "")}/api/v1/admin/predictions/feedback/${encodeURIComponent(feedbackId)}/promote`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(overrideLabel ? { override_label: overrideLabel } : {}),
+    },
+  );
+
+  const payload = (await response.json().catch(() => ({}))) as {
+    data?: FeedbackPromotionResult;
+    detail?: string;
+    message?: string;
+  };
+
+  if (!response.ok || !payload.data) {
+    throw new Error(payload.message || payload.detail || "Failed to promote prediction feedback");
+  }
+
+  return payload.data;
+}
+
+export type NeededContributionLabel = {
+  label: string;
+  en: string;
+  kh: string;
+  category: string;
+  current_samples: number;
+  target_samples: number;
+  remaining_samples: number;
+  priority: "critical" | "high" | "normal";
+  reference_clip_url?: string | null;
+};
+
+export type LandmarkContributionItem = {
+  id: string;
+  label: string;
+  signer_hash: string;
+  feature_schema: "hands_126_v1" | "hands_pose_135_v2";
+  dominant_hand?: string | null;
+  active_frame_count: number;
+  sha256?: string | null;
+  status: "pending_triage" | "approved" | "rejected";
+  source?: string;
+  review_note?: string | null;
+  skeleton_preview?: number[][][] | null;
+  created_at: string;
+};
+
+export async function getNeededContributionLabels(
+  baseUrl: string,
+  token: string,
+  limit = 50,
+  fetcher: Fetcher = fetch,
+): Promise<NeededContributionLabel[]> {
+  const response = await fetcher(
+    `${baseUrl.replace(/\/$/, "")}/api/v1/datasets/contributions/needed-labels?limit=${encodeURIComponent(String(limit))}`,
+    {
+      method: "GET",
+      headers: { Authorization: `Bearer ${token}` },
+    },
+  );
+  const payload = (await response.json().catch(() => ({}))) as {
+    items?: NeededContributionLabel[];
+    detail?: string;
+  };
+  if (!response.ok) {
+    throw new Error(payload.detail || "Failed to load needed labels");
+  }
+  return payload.items ?? [];
+}
+
+export async function submitLandmarkContribution(
+  baseUrl: string,
+  token: string,
+  body: {
+    label: string;
+    landmarks: number[][][] | number[][];
+    consent_accepted: boolean;
+    dominant_hand?: "right" | "left" | "both";
+    feature_schema?: "hands_126_v1" | "hands_pose_135_v2";
+    device_meta?: Record<string, unknown>;
+  },
+  fetcher: Fetcher = fetch,
+): Promise<LandmarkContributionItem> {
+  const response = await fetcher(
+    `${baseUrl.replace(/\/$/, "")}/api/v1/datasets/contributions/landmarks`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(body),
+    },
+  );
+  const payload = (await response.json().catch(() => ({}))) as {
+    data?: LandmarkContributionItem;
+    detail?: string;
+    message?: string;
+  };
+  if (!response.ok || !payload.data) {
+    throw new Error(payload.detail || payload.message || "Failed to submit landmark contribution");
+  }
+  return payload.data;
+}
+
+export async function getContributionReviewQueue(
+  baseUrl: string,
+  token: string,
+  statusFilter = "pending_triage",
+  fetcher: Fetcher = fetch,
+): Promise<LandmarkContributionItem[]> {
+  const response = await fetcher(
+    `${baseUrl.replace(/\/$/, "")}/api/v1/datasets/contributions/queue?status_filter=${encodeURIComponent(statusFilter)}`,
+    {
+      method: "GET",
+      headers: { Authorization: `Bearer ${token}` },
+    },
+  );
+  const payload = (await response.json().catch(() => ({}))) as {
+    items?: LandmarkContributionItem[];
+    detail?: string;
+  };
+  if (!response.ok) {
+    throw new Error(payload.detail || "Failed to load contribution review queue");
+  }
+  return payload.items ?? [];
+}
+
+export async function batchReviewLandmarkContributions(
+  baseUrl: string,
+  token: string,
+  contributionIds: string[],
+  action: "approve" | "reject",
+  note?: string,
+  fetcher: Fetcher = fetch,
+): Promise<{ updated: number; items: LandmarkContributionItem[] }> {
+  const response = await fetcher(
+    `${baseUrl.replace(/\/$/, "")}/api/v1/datasets/contributions/batch-review`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ contribution_ids: contributionIds, action, note }),
+    },
+  );
+  const payload = (await response.json().catch(() => ({}))) as {
+    updated?: number;
+    items?: LandmarkContributionItem[];
+    detail?: string;
+  };
+  if (!response.ok) {
+    throw new Error(payload.detail || "Failed to review contributions");
+  }
+  return { updated: payload.updated ?? 0, items: payload.items ?? [] };
 }
 
 
