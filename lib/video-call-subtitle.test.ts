@@ -318,6 +318,9 @@ describe("Video Call Live Subtitle & Extension Pipeline", () => {
 
       expect(backgroundJs).toContain("/api/v1/models/active/weights");
       expect(backgroundJs).toContain("/api/v1/predictions/stream");
+      expect(backgroundJs).toContain("WS_HEARTBEAT_INTERVAL_MS = 25000");
+      expect(backgroundJs).toContain('type: "ping"');
+      expect(backgroundJs).toContain("WS_RECONNECT_BASE_MS");
       expect(backgroundJs).not.toContain("/api/v1/predictions/image");
     });
   });

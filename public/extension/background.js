@@ -83,11 +83,35 @@ function buildStreamWsUrl(apiUrl, token) {
 }
 
 // Persistent WebSocket stream bridge for CSP-restricted video call tabs
+// Includes 25-second ping/pong heartbeat and exponential-backoff auto-reconnect
+// so Render/proxy idle timeouts never freeze live captions.
+const WS_HEARTBEAT_INTERVAL_MS = 25000;
+const WS_RECONNECT_BASE_MS = 1000;
+const WS_RECONNECT_MAX_MS = 15000;
+
 chrome.runtime.onConnect.addListener((port) => {
   if (port.name !== "signmate-ws-stream") return;
   let socket = null;
+  let heartbeatTimer = null;
+  let reconnectTimer = null;
+  let reconnectAttempts = 0;
+  let intentionalClose = false;
+  let lastConnectConfig = null;
+
+  const stopTimers = () => {
+    if (heartbeatTimer) {
+      clearInterval(heartbeatTimer);
+      heartbeatTimer = null;
+    }
+    if (reconnectTimer) {
+      clearTimeout(reconnectTimer);
+      reconnectTimer = null;
+    }
+  };
 
   const cleanup = () => {
+    intentionalClose = true;
+    stopTimers();
     if (socket) {
       try {
         socket.close();
@@ -98,33 +122,90 @@ chrome.runtime.onConnect.addListener((port) => {
     }
   };
 
+  const openSocket = (config) => {
+    stopTimers();
+    intentionalClose = false;
+    lastConnectConfig = config;
+    const wsUrl = buildStreamWsUrl(config.apiUrl, config.token);
+    try {
+      socket = new WebSocket(wsUrl);
+      socket.onopen = () => {
+        reconnectAttempts = 0;
+        heartbeatTimer = setInterval(() => {
+          if (socket && socket.readyState === WebSocket.OPEN) {
+            try {
+              socket.send(JSON.stringify({ type: "ping", ts: Date.now() }));
+            } catch {
+              // Ignore transient send errors
+            }
+          }
+        }, WS_HEARTBEAT_INTERVAL_MS);
+        try {
+          port.postMessage({ type: "WS_OPEN" });
+        } catch {
+          cleanup();
+        }
+      };
+      socket.onmessage = (event) => {
+        try {
+          const payload = JSON.parse(event.data);
+          if (payload && payload.type === "pong") {
+            return;
+          }
+          port.postMessage({ type: "PREDICTION", payload });
+        } catch {
+          // Ignore malformed messages
+        }
+      };
+      socket.onerror = () => {
+        try {
+          port.postMessage({ type: "WS_ERROR", error: "WebSocket stream error" });
+        } catch {
+          cleanup();
+        }
+      };
+      socket.onclose = (ev) => {
+        stopTimers();
+        socket = null;
+        try {
+          port.postMessage({ type: "WS_CLOSE", code: ev.code, reason: ev.reason });
+        } catch {
+          return;
+        }
+        if (!intentionalClose && lastConnectConfig && ev.code !== 1008) {
+          const delay = Math.min(
+            WS_RECONNECT_MAX_MS,
+            WS_RECONNECT_BASE_MS * Math.pow(2, reconnectAttempts)
+          );
+          reconnectAttempts += 1;
+          reconnectTimer = setTimeout(() => {
+            if (!intentionalClose && lastConnectConfig) {
+              openSocket(lastConnectConfig);
+            }
+          }, delay);
+        }
+      };
+    } catch (err) {
+      try {
+        port.postMessage({ type: "WS_ERROR", error: err.message });
+      } catch {
+        cleanup();
+      }
+    }
+  };
+
   port.onMessage.addListener((msg) => {
     if (msg.type === "CONNECT") {
-      cleanup();
-      const wsUrl = buildStreamWsUrl(msg.apiUrl, msg.token);
-      try {
-        socket = new WebSocket(wsUrl);
-        socket.onopen = () => {
-          port.postMessage({ type: "WS_OPEN" });
-        };
-        socket.onmessage = (event) => {
-          try {
-            const payload = JSON.parse(event.data);
-            port.postMessage({ type: "PREDICTION", payload });
-          } catch {
-            // Ignore malformed messages
-          }
-        };
-        socket.onerror = () => {
-          port.postMessage({ type: "WS_ERROR", error: "WebSocket stream error" });
-        };
-        socket.onclose = (ev) => {
-          port.postMessage({ type: "WS_CLOSE", code: ev.code, reason: ev.reason });
-          socket = null;
-        };
-      } catch (err) {
-        port.postMessage({ type: "WS_ERROR", error: err.message });
+      if (socket) {
+        intentionalClose = true;
+        try {
+          socket.close();
+        } catch {
+          // Ignore
+        }
+        socket = null;
       }
+      openSocket({ apiUrl: msg.apiUrl, token: msg.token });
       return;
     }
 
