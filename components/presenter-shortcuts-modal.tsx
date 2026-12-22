@@ -22,14 +22,19 @@ interface PresenterShortcutsModalProps {
   onOpenChange: (open: boolean) => void;
 }
 
+export function isDemoShortcutsEnabled(): boolean {
+  return process.env.NEXT_PUBLIC_ENABLE_DEMO_SHORTCUTS === "true";
+}
+
 export function PresenterShortcutsModal({
   open,
   onOpenChange,
 }: PresenterShortcutsModalProps) {
   const { language } = useLanguage();
+  const enabled = isDemoShortcutsEnabled();
 
   useEffect(() => {
-    if (!open) return;
+    if (!enabled || !open) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         onOpenChange(false);
@@ -37,9 +42,9 @@ export function PresenterShortcutsModal({
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [open, onOpenChange]);
+  }, [enabled, open, onOpenChange]);
 
-  if (!open) return null;
+  if (!enabled || !open) return null;
 
   const shortcuts = [
     {
