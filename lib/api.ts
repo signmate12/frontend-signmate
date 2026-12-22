@@ -2365,6 +2365,8 @@ export async function promoteAdminPredictionFeedback(
   return payload.data;
 }
 
+export type DialectTag = "phnom_penh" | "siem_reap" | "nise" | "krousar_thmey" | "other";
+
 export type NeededContributionLabel = {
   label: string;
   en: string;
@@ -2374,6 +2376,8 @@ export type NeededContributionLabel = {
   target_samples: number;
   remaining_samples: number;
   priority: "critical" | "high" | "normal";
+  drift_flagged?: boolean;
+  drift_low_confidence_count?: number;
   reference_clip_url?: string | null;
 };
 
@@ -2383,6 +2387,7 @@ export type LandmarkContributionItem = {
   signer_hash: string;
   feature_schema: "hands_126_v1" | "hands_pose_135_v2";
   dominant_hand?: string | null;
+  dialect_tag?: DialectTag | null;
   active_frame_count: number;
   sha256?: string | null;
   status: "pending_triage" | "approved" | "rejected";
@@ -2423,6 +2428,7 @@ export async function submitLandmarkContribution(
     landmarks: number[][][] | number[][];
     consent_accepted: boolean;
     dominant_hand?: "right" | "left" | "both";
+    dialect_tag?: DialectTag | null;
     feature_schema?: "hands_126_v1" | "hands_pose_135_v2";
     device_meta?: Record<string, unknown>;
   },
@@ -2501,6 +2507,92 @@ export async function batchReviewLandmarkContributions(
     throw new Error(payload.detail || "Failed to review contributions");
   }
   return { updated: payload.updated ?? 0, items: payload.items ?? [] };
+}
+
+export type DriftLowConfidenceLabel = {
+  label: string;
+  total_count: number;
+  low_confidence_count: number;
+  low_confidence_rate: number;
+  avg_confidence: number;
+};
+
+export type DriftAlert = {
+  severity: "warning" | "high";
+  code: string;
+  label: string | null;
+  message: string;
+};
+
+export type ModelDriftReport = {
+  window_days: number;
+  model_version: string;
+  total_inferences: number;
+  non_signing_count: number;
+  non_signing_rate: number;
+  avg_confidence: number;
+  avg_latency_ms: number;
+  confidence_histogram: Record<string, number>;
+  by_source: Record<string, number>;
+  top_low_confidence_labels: DriftLowConfidenceLabel[];
+  drift_alerts: DriftAlert[];
+};
+
+export async function getAdminModelDrift(
+  baseUrl: string,
+  token: string,
+  days = 7,
+  modelVersion?: string,
+  fetcher: Fetcher = fetch,
+): Promise<ModelDriftReport> {
+  const params = new URLSearchParams({ days: String(days) });
+  if (modelVersion) params.set("model_version", modelVersion);
+  const response = await fetcher(
+    `${baseUrl.replace(/\/$/, "")}/api/v1/admin/models/drift?${params.toString()}`,
+    {
+      method: "GET",
+      headers: { Authorization: `Bearer ${token}` },
+    },
+  );
+  const payload = (await response.json().catch(() => ({}))) as {
+    data?: ModelDriftReport;
+    detail?: string;
+  };
+  if (!response.ok || !payload.data) {
+    throw new Error(payload.detail || "Failed to load model drift metrics");
+  }
+  return payload.data;
+}
+
+export type FingerspellingRegistry = {
+  registry_version: string;
+  khmer_count: number;
+  english_count: number;
+  total_static_labels: number;
+  khmer: Array<{ label: string; en: string; kh: string; category: string }>;
+  english: Array<{ label: string; en: string; kh: string; category: string }>;
+};
+
+export async function getFingerspellingRegistry(
+  baseUrl: string,
+  token: string,
+  fetcher: Fetcher = fetch,
+): Promise<FingerspellingRegistry> {
+  const response = await fetcher(
+    `${baseUrl.replace(/\/$/, "")}/api/v1/signs/fingerspelling-registry`,
+    {
+      method: "GET",
+      headers: { Authorization: `Bearer ${token}` },
+    },
+  );
+  const payload = (await response.json().catch(() => ({}))) as {
+    data?: FingerspellingRegistry;
+    detail?: string;
+  };
+  if (!response.ok || !payload.data) {
+    throw new Error(payload.detail || "Failed to load fingerspelling registry");
+  }
+  return payload.data;
 }
 
 
