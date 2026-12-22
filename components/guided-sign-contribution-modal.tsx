@@ -28,8 +28,18 @@ import { useLanguage } from "@/components/language-provider";
 import {
   getNeededContributionLabels,
   submitLandmarkContribution,
+  type DialectTag,
   type NeededContributionLabel,
 } from "@/lib/api";
+
+const DIALECT_OPTIONS: Array<{ value: DialectTag | ""; label: string }> = [
+  { value: "", label: "Unspecified" },
+  { value: "phnom_penh", label: "Phnom Penh" },
+  { value: "siem_reap", label: "Siem Reap" },
+  { value: "nise", label: "NISE" },
+  { value: "krousar_thmey", label: "Krousar Thmey" },
+  { value: "other", label: "Other" },
+];
 
 const TARGET_FRAMES = 30;
 const MIN_ACTIVE_FRAMES = 20;
@@ -62,6 +72,7 @@ export function GuidedSignContributionModal({
   const [selectedLabel, setSelectedLabel] = useState<NeededContributionLabel | null>(null);
   const [consentAccepted, setConsentAccepted] = useState(false);
   const [dominantHand, setDominantHand] = useState<"right" | "left" | "both">("right");
+  const [dialectTag, setDialectTag] = useState<DialectTag | "">("");
 
   const [cameraReady, setCameraReady] = useState(false);
   const [recording, setRecording] = useState(false);
@@ -265,6 +276,7 @@ export function GuidedSignContributionModal({
         landmarks: recordedFrames,
         consent_accepted: true,
         dominant_hand: dominantHand,
+        dialect_tag: dialectTag || undefined,
         feature_schema: "hands_126_v1",
         device_meta: {
           source: "guided_studio_modal",
@@ -357,8 +369,13 @@ export function GuidedSignContributionModal({
                           {item.current_samples}/{item.target_samples}
                         </Badge>
                       </div>
-                      <div className="text-[10px] text-slate-500 mt-0.5 font-mono">
-                        {item.label} · {item.category}
+                      <div className="text-[10px] text-slate-500 mt-0.5 font-mono flex items-center gap-1.5">
+                        <span>{item.label} · {item.category}</span>
+                        {item.drift_flagged && (
+                          <span className="px-1.5 py-0.2 rounded bg-rose-500/15 text-rose-500 font-sans font-semibold">
+                            Drift Priority
+                          </span>
+                        )}
                       </div>
                     </button>
                   );
@@ -453,6 +470,24 @@ export function GuidedSignContributionModal({
                   </button>
                 ))}
               </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <label htmlFor="sm-dialect-tag" className="text-slate-600 dark:text-slate-300 font-medium">
+                {language === "kh" ? "តំបន់ / គ្រាមភាសា KSL (ស្រេចចិត្ត)" : "Regional KSL Dialect (optional)"}
+              </label>
+              <select
+                id="sm-dialect-tag"
+                value={dialectTag}
+                onChange={(e) => setDialectTag(e.target.value as DialectTag | "")}
+                className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 text-xs text-slate-800 dark:text-slate-200"
+              >
+                {DIALECT_OPTIONS.map((opt) => (
+                  <option key={opt.value || "none"} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
             </div>
 
             <div className="flex items-center gap-2">

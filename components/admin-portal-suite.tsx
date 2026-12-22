@@ -57,6 +57,7 @@ import { LiveModelTestingModal, type ModelOption } from "./live-model-testing-mo
 import { ModelBenchmarkModal } from "./model-benchmark-modal";
 import { EvaluationMatrixVisuals } from "./evaluation-matrix-visuals";
 import { PredictionFeedbackTriageCard } from "./prediction-feedback-triage-card";
+import { ModelDriftHealthCard } from "./model-drift-health-card";
 import { toast } from "sonner";
 import { useLanguage } from "@/components/language-provider";
 import { Button } from "@/components/ui/button";
@@ -2859,6 +2860,7 @@ export function AdminPortalSuite({
             </div>
           </div>
 
+          <ModelDriftHealthCard apiUrl={apiUrl} token={token || undefined} />
           <PredictionFeedbackTriageCard apiUrl={apiUrl} token={token || undefined} />
         </div>
       )}
