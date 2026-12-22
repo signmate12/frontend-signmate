@@ -3,14 +3,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Camera,
-  CheckCircle2,
-  Hand,
+  Check,
   Loader2,
   Play,
   RotateCcw,
+  Search,
+  Send,
   ShieldCheck,
-  Sparkles,
-  Upload,
   Video,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -73,6 +72,7 @@ export function GuidedSignContributionModal({
   const [consentAccepted, setConsentAccepted] = useState(false);
   const [dominantHand, setDominantHand] = useState<"right" | "left" | "both">("right");
   const [dialectTag, setDialectTag] = useState<DialectTag | "">("");
+  const [labelSearch, setLabelSearch] = useState("");
 
   const [cameraReady, setCameraReady] = useState(false);
   const [recording, setRecording] = useState(false);
@@ -302,43 +302,88 @@ export function GuidedSignContributionModal({
     recordedFrames.length >= TARGET_FRAMES &&
     (selectedLabel?.label === "non_signing" || activeFrameCount >= MIN_ACTIVE_FRAMES);
 
+  const filteredLabels = neededLabels.filter((item) => {
+    const q = labelSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      item.label.toLowerCase().includes(q) ||
+      item.en.toLowerCase().includes(q) ||
+      item.kh.toLowerCase().includes(q)
+    );
+  });
+
+  const capturePct = Math.min(100, Math.round((recordedFrames.length / TARGET_FRAMES) * 100));
+  const captureCircumference = 2 * Math.PI * 18;
+  const captureOffset = captureCircumference * (1 - capturePct / 100);
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[760px] max-h-[90vh] overflow-y-auto bg-white dark:bg-[#0b1120] border border-slate-200 dark:border-slate-800 rounded-2xl">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-lg font-bold">
-            <Sparkles className="w-5 h-5 text-emerald-500" />
-            <span>
-              {language === "kh"
-                ? "ស្ទូឌីយោចូលរួមកាយវិការដោយផ្ទាល់ (គ្មានវីដេអូដើម)"
-                : "Guided Sign Contribution Studio (Privacy-First)"}
-            </span>
-          </DialogTitle>
-          <DialogDescription className="text-xs">
+      <DialogContent className="sm:max-w-[960px] max-h-[92vh] overflow-y-auto bg-[#FAF9F6] dark:bg-[#0E0E10] border border-[#E7E5E4] dark:border-zinc-800 rounded-2xl p-6">
+        <DialogHeader className="space-y-1 text-left">
+          <div className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
+            Studio / Contribution Workspace
+          </div>
+          <DialogTitle className="text-xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
             {language === "kh"
-              ? "ថតកាយវិការ ៣ វិនាទី (៣០ ស៊ុម) តាមកាមេរ៉ា។ ប្រព័ន្ធបញ្ជូនតែចំណុចឆ្អឹងដៃ (~15 KB) ដោយមិនបញ្ជូនវីដេអូមុខរបស់អ្នកឡើយ។"
-              : "Record a 3-second sign (30 frames) in your browser. Only anonymized hand/pose landmark coordinates (~15 KB) are uploaded—never raw video."}
+              ? "ស្ទូឌីយោចូលរួមកាយវិការដោយផ្ទាល់"
+              : "Guided Sign Contribution Studio"}
+          </DialogTitle>
+          <DialogDescription className="text-xs text-zinc-500 dark:text-zinc-400">
+            {language === "kh"
+              ? "ចូលរួមចំណុចឆ្អឹងដៃ និងកាយវិការដោយគ្មានវីដេអូដើម ដើម្បីពង្រីកធនធានភាសាសញ្ញាខ្មែរ។"
+              : "Contribute anonymized pose and hand landmarks to expand Khmer Sign Language resources."}
           </DialogDescription>
         </DialogHeader>
 
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-4 py-2">
-          {/* Left: Needed Low-Sample Labels */}
-          <div className="md:col-span-5 space-y-2">
-            <div className="flex items-center justify-between text-xs font-semibold">
-              <span>{language === "kh" ? "កាយវិការដែលត្រូវការបន្ថែម" : "Priority Needed Signs"}</span>
-              <Badge variant="outline" className="text-[10px]">
-                {neededLabels.length}
-              </Badge>
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-4 pt-2">
+          {/* Left Card: Priority Needed Signs */}
+          <div className="md:col-span-4 rounded-2xl bg-white dark:bg-[#161619] border border-[#E7E5E4] dark:border-zinc-800 overflow-hidden flex flex-col">
+            <div className="p-4 border-b border-[#E7E5E4] dark:border-zinc-800 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h4 className="text-sm font-semibold text-zinc-900 dark:text-zinc-50">
+                    {language === "kh" ? "កាយវិការដែលត្រូវការបន្ថែម" : "Priority Needed Signs"}
+                  </h4>
+                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                    {filteredLabels.length} active targets
+                  </p>
+                </div>
+              </div>
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={labelSearch}
+                  onChange={(e) => setLabelSearch(e.target.value)}
+                  placeholder={language === "kh" ? "ស្វែងរកកាយវិការ..." : "Search signs..."}
+                  className="w-full pl-8 pr-3 py-1.5 rounded-lg text-xs bg-[#FAF9F6] dark:bg-zinc-900 border border-[#E7E5E4] dark:border-zinc-800 text-zinc-800 dark:text-zinc-200 placeholder:text-zinc-400 focus:outline-none focus:ring-1 focus:ring-[#0F766E]"
+                />
+              </div>
             </div>
-            <div className="max-h-72 overflow-y-auto space-y-1.5 pr-1">
+
+            <div className="max-h-[360px] overflow-y-auto divide-y divide-[#F0EEE9] dark:divide-zinc-800/80">
               {loadingLabels ? (
-                <div className="flex items-center justify-center py-8 text-xs text-slate-400 gap-2">
+                <div className="flex items-center justify-center py-10 text-xs text-zinc-400 gap-2">
                   <Loader2 className="w-4 h-4 animate-spin" />
                   <span>Loading needed signs...</span>
                 </div>
               ) : (
-                neededLabels.map((item) => {
+                filteredLabels.map((item) => {
                   const selected = selectedLabel?.label === item.label;
+                  const ratio = Math.min(1, item.current_samples / Math.max(1, item.target_samples));
+                  const ringCirc = 2 * Math.PI * 10;
+                  const ringOffset = ringCirc * (1 - ratio);
+                  const badgeStyle = item.drift_flagged
+                    ? "bg-[#FCE7E2] text-[#B91C1C] dark:bg-rose-500/15 dark:text-rose-300"
+                    : item.priority === "critical" || item.priority === "high"
+                    ? "bg-[#FEF3C7] text-[#B45309] dark:bg-amber-500/15 dark:text-amber-300"
+                    : "bg-[#F4F2EC] text-[#57534E] dark:bg-zinc-800 dark:text-zinc-300";
+                  const badgeText = item.drift_flagged
+                    ? "Drift Priority"
+                    : item.priority === "critical" || item.priority === "high"
+                    ? "High Need"
+                    : "Standard";
+
                   return (
                     <button
                       key={item.label}
@@ -348,34 +393,43 @@ export function GuidedSignContributionModal({
                         setRecordedFrames([]);
                         setActiveFrameCount(0);
                       }}
-                      className={`w-full text-left p-2.5 rounded-xl border transition-all cursor-pointer ${
+                      className={`w-full text-left px-4 py-3 transition-colors cursor-pointer flex items-center justify-between gap-2 border-l-[3px] ${
                         selected
-                          ? "border-emerald-500 bg-emerald-500/10"
-                          : "border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-900"
+                          ? "border-l-[#D97757] bg-[#F6F4EF] dark:bg-zinc-800/70"
+                          : "border-l-transparent hover:bg-[#FAF9F6] dark:hover:bg-zinc-900/50"
                       }`}
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold text-xs truncate">
-                          {item.kh} · {item.en}
-                        </span>
-                        <Badge
-                          variant="outline"
-                          className={`text-[10px] ${
-                            item.priority === "critical"
-                              ? "border-rose-500/40 text-rose-500"
-                              : "border-amber-500/40 text-amber-500"
-                          }`}
-                        >
-                          {item.current_samples}/{item.target_samples}
-                        </Badge>
+                      <div className="min-w-0">
+                        <div className="text-sm font-semibold text-zinc-900 dark:text-zinc-50 truncate">
+                          {item.kh}
+                        </div>
+                        <div className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+                          {item.en}
+                        </div>
                       </div>
-                      <div className="text-[10px] text-slate-500 mt-0.5 font-mono flex items-center gap-1.5">
-                        <span>{item.label} · {item.category}</span>
-                        {item.drift_flagged && (
-                          <span className="px-1.5 py-0.2 rounded bg-rose-500/15 text-rose-500 font-sans font-semibold">
-                            Drift Priority
+                      <div className="flex items-center gap-2 shrink-0">
+                        <svg width="24" height="24" viewBox="0 0 24 24" className="-rotate-90">
+                          <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" strokeWidth="2.5" className="text-[#E7E5E4] dark:text-zinc-700" />
+                          <circle
+                            cx="12"
+                            cy="12"
+                            r="10"
+                            fill="none"
+                            stroke="#115E59"
+                            strokeWidth="2.5"
+                            strokeLinecap="round"
+                            strokeDasharray={ringCirc}
+                            strokeDashoffset={ringOffset}
+                          />
+                        </svg>
+                        <div className="text-right">
+                          <div className="text-[11px] font-medium text-zinc-700 dark:text-zinc-300 whitespace-nowrap">
+                            {item.current_samples}/{item.target_samples} clips
+                          </div>
+                          <span className={`inline-block mt-0.5 px-1.5 py-0.5 rounded-md text-[10px] font-semibold ${badgeStyle}`}>
+                            {badgeText}
                           </span>
-                        )}
+                        </div>
                       </div>
                     </button>
                   );
@@ -384,169 +438,215 @@ export function GuidedSignContributionModal({
             </div>
           </div>
 
-          {/* Right: Recorder + Skeleton Replay + Consent */}
-          <div className="md:col-span-7 space-y-3">
-            {selectedLabel && (
-              <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3 flex items-center justify-between gap-2">
+          {/* Right Card: Guided Recording Studio */}
+          <div className="md:col-span-8 rounded-2xl bg-white dark:bg-[#161619] border border-[#E7E5E4] dark:border-zinc-800 p-4 flex flex-col justify-between gap-4">
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <p className="text-sm font-bold text-emerald-700 dark:text-emerald-300">
-                    {selectedLabel.kh} ({selectedLabel.en})
-                  </p>
-                  <p className="text-[11px] text-slate-500">
-                    Needs {selectedLabel.remaining_samples} more approved samples
-                  </p>
+                  <h4 className="text-sm font-semibold text-zinc-900 dark:text-zinc-50">
+                    Guided Recording Studio
+                  </h4>
+                  <div className="flex items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5">
+                    <span className={`w-2 h-2 rounded-full ${cameraReady ? "bg-[#0F766E]" : "bg-zinc-300 dark:bg-zinc-600"}`} />
+                    <span>{cameraReady ? "Live Camera Tracking Ready" : "Enable camera to begin tracking"}</span>
+                    {selectedLabel?.reference_clip_url && (
+                      <a
+                        href={`${apiUrl.replace(/\/$/, "")}${selectedLabel.reference_clip_url}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="ml-2 inline-flex items-center gap-1 text-[#0F766E] hover:underline font-medium"
+                      >
+                        <Video className="w-3 h-3" />
+                        Reference
+                      </a>
+                    )}
+                  </div>
                 </div>
-                {selectedLabel.reference_clip_url && (
-                  <a
-                    href={`${apiUrl.replace(/\/$/, "")}${selectedLabel.reference_clip_url}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600 hover:underline"
-                  >
-                    <Video className="w-3.5 h-3.5" />
-                    Reference
-                  </a>
-                )}
+                <Badge
+                  variant="outline"
+                  className="rounded-full px-3 py-1 text-[11px] font-medium border-[#F1DDD7] bg-[#FDF4F2] text-[#8C4A3E] dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200 gap-1.5"
+                >
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  Privacy-First · Landmarks Only (No Video)
+                </Badge>
               </div>
-            )}
 
-            <div className="relative rounded-xl overflow-hidden bg-slate-950 aspect-video border border-slate-800 flex items-center justify-center">
-              {recordedFrames.length >= TARGET_FRAMES ? (
-                <canvas
-                  ref={previewCanvasRef}
-                  width={480}
-                  height={270}
-                  className="w-full h-full object-contain"
-                />
-              ) : (
-                <video
-                  ref={videoRef}
-                  muted
-                  playsInline
-                  className="w-full h-full object-cover scale-x-[-1]"
-                />
-              )}
-              {!cameraReady && recordedFrames.length === 0 && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-slate-950/80 text-slate-300 text-xs">
-                  <Camera className="w-8 h-8 text-emerald-400" />
-                  <Button type="button" size="sm" onClick={() => void startCamera()} className="cursor-pointer">
-                    Enable Camera & MediaPipe
-                  </Button>
-                </div>
-              )}
-              {recording && (
-                <div className="absolute top-2 left-2 px-2.5 py-1 rounded-full bg-rose-600 text-white text-[11px] font-bold flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-white animate-pulse" />
-                  Recording {recordedFrames.length}/{TARGET_FRAMES} frames
-                </div>
-              )}
-            </div>
+              <div className="relative rounded-2xl overflow-hidden bg-zinc-950 aspect-video border border-[#E7E5E4] dark:border-zinc-800 flex items-center justify-center">
+                {recordedFrames.length >= TARGET_FRAMES ? (
+                  <canvas
+                    ref={previewCanvasRef}
+                    width={480}
+                    height={270}
+                    className="w-full h-full object-contain"
+                  />
+                ) : (
+                  <video
+                    ref={videoRef}
+                    muted
+                    playsInline
+                    className="w-full h-full object-cover scale-x-[-1]"
+                  />
+                )}
 
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-              <div className="flex items-center gap-2">
-                <Hand className="w-3.5 h-3.5 text-emerald-500" />
-                <span>
-                  Hand presence: <strong>{activeFrameCount}/{TARGET_FRAMES}</strong>
-                </span>
-                {meetsPresence && (
-                  <span className="inline-flex items-center gap-1 text-emerald-600 font-semibold">
-                    <CheckCircle2 className="w-3.5 h-3.5" /> Ready
+                {selectedLabel && (
+                  <div className="absolute top-3 left-3 px-3 py-1 rounded-full bg-white/85 dark:bg-zinc-900/85 backdrop-blur-md text-xs font-semibold text-zinc-900 dark:text-zinc-100 shadow-xs">
+                    KSL Sign: {selectedLabel.kh} ({selectedLabel.en})
+                  </div>
+                )}
+
+                {/* Bottom-right circular 30-frame capture ring */}
+                <div className="absolute bottom-3 right-3 flex flex-col items-center rounded-2xl bg-white/90 dark:bg-zinc-900/90 backdrop-blur-md px-3 py-2 border border-white/60 dark:border-zinc-700 shadow-sm">
+                  <svg width="44" height="44" viewBox="0 0 44 44" className="-rotate-90">
+                    <circle cx="22" cy="22" r="18" fill="none" stroke="currentColor" strokeWidth="3.5" className="text-zinc-200 dark:text-zinc-700" />
+                    <circle
+                      cx="22"
+                      cy="22"
+                      r="18"
+                      fill="none"
+                      stroke="#115E59"
+                      strokeWidth="3.5"
+                      strokeLinecap="round"
+                      strokeDasharray={captureCircumference}
+                      strokeDashoffset={captureOffset}
+                    />
+                  </svg>
+                  <span className="text-[10px] font-medium text-zinc-600 dark:text-zinc-300 mt-1">
+                    Frame capture {recordedFrames.length}/{TARGET_FRAMES}
                   </span>
+                </div>
+
+                {!cameraReady && recordedFrames.length === 0 && (
+                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 bg-zinc-950/75 text-zinc-200 text-xs">
+                    <Camera className="w-8 h-8 text-teal-400" />
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => void startCamera()}
+                      className="bg-[#115E59] hover:bg-[#0F766E] text-white rounded-xl cursor-pointer"
+                    >
+                      Enable Camera &amp; MediaPipe
+                    </Button>
+                  </div>
+                )}
+
+                {recording && (
+                  <div className="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-rose-600 text-white text-[11px] font-semibold animate-pulse">
+                    Recording {recordedFrames.length}/{TARGET_FRAMES}
+                  </div>
                 )}
               </div>
-              <div className="flex items-center gap-1.5">
-                {(["right", "left", "both"] as const).map((hand) => (
-                  <button
-                    key={hand}
-                    type="button"
-                    onClick={() => setDominantHand(hand)}
-                    className={`px-2 py-0.5 rounded-md border text-[11px] capitalize cursor-pointer ${
-                      dominantHand === hand
-                        ? "border-emerald-500 bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 font-semibold"
-                        : "border-slate-200 dark:border-slate-700 text-slate-500"
-                    }`}
-                  >
-                    {hand}
-                  </button>
-                ))}
-              </div>
-            </div>
 
-            <div className="flex items-center justify-between gap-2 text-xs">
-              <label htmlFor="sm-dialect-tag" className="text-slate-600 dark:text-slate-300 font-medium">
-                {language === "kh" ? "តំបន់ / គ្រាមភាសា KSL (ស្រេចចិត្ត)" : "Regional KSL Dialect (optional)"}
-              </label>
-              <select
-                id="sm-dialect-tag"
-                value={dialectTag}
-                onChange={(e) => setDialectTag(e.target.value as DialectTag | "")}
-                className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 text-xs text-slate-800 dark:text-slate-200"
-              >
-                {DIALECT_OPTIONS.map((opt) => (
-                  <option key={opt.value || "none"} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={!cameraReady || recording}
-                onClick={handleRecordClip}
-                className="flex-1 cursor-pointer gap-1.5"
-              >
-                <Play className="w-3.5 h-3.5" />
-                {recordedFrames.length >= TARGET_FRAMES ? "Re-record 3s Sign" : "Record 3s Sign (30 frames)"}
-              </Button>
-              {recordedFrames.length > 0 && (
+              {/* Record & Replay controls */}
+              <div className="flex items-center gap-2">
                 <Button
                   type="button"
-                  variant="ghost"
+                  variant="outline"
                   size="sm"
-                  onClick={() => {
-                    setRecordedFrames([]);
-                    setActiveFrameCount(0);
-                  }}
-                  className="cursor-pointer"
+                  disabled={!cameraReady || recording}
+                  onClick={handleRecordClip}
+                  className="flex-1 rounded-xl border-[#E7E5E4] dark:border-zinc-700 cursor-pointer gap-1.5 text-xs"
                 >
-                  <RotateCcw className="w-3.5 h-3.5" />
+                  <Play className="w-3.5 h-3.5 text-[#115E59]" />
+                  {recordedFrames.length >= TARGET_FRAMES ? "Re-record 3s Sign" : "Record 3s Sign (30 frames)"}
                 </Button>
-              )}
+                {recordedFrames.length > 0 && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setRecordedFrames([]);
+                      setActiveFrameCount(0);
+                    }}
+                    className="rounded-xl cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                  </Button>
+                )}
+              </div>
             </div>
 
-            <label className="flex items-start gap-2 rounded-xl border border-slate-200 dark:border-slate-800 p-2.5 text-[11px] text-slate-600 dark:text-slate-300 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={consentAccepted}
-                onChange={(e) => setConsentAccepted(e.target.checked)}
-                className="mt-0.5 accent-emerald-500"
-              />
-              <span>
-                <ShieldCheck className="w-3.5 h-3.5 inline mr-1 text-emerald-500" />
-                I consent to contributing these anonymized 30-frame hand/pose landmark coordinates (no video or face imagery) for open SignMate KSL model training.
-              </span>
-            </label>
+            {/* Bottom Controls Row matching Style 4 Mockup */}
+            <div className="space-y-3 pt-2 border-t border-[#F0EEE9] dark:border-zinc-800">
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <div className="flex flex-wrap items-end gap-3">
+                  <div>
+                    <label htmlFor="sm-dialect-tag" className="block text-[10px] font-medium text-zinc-500 mb-1">
+                      {language === "kh" ? "គ្រាមភាសា KSL" : "Regional Dialect"}
+                    </label>
+                    <select
+                      id="sm-dialect-tag"
+                      value={dialectTag}
+                      onChange={(e) => setDialectTag(e.target.value as DialectTag | "")}
+                      className="rounded-xl border border-[#E7E5E4] dark:border-zinc-700 bg-[#FAF9F6] dark:bg-zinc-900 px-3 py-1.5 text-xs font-medium text-zinc-800 dark:text-zinc-200"
+                    >
+                      {DIALECT_OPTIONS.map((opt) => (
+                        <option key={opt.value || "none"} value={opt.value}>
+                          {opt.value ? `Regional Dialect: ${opt.label}` : "Regional Dialect: Unspecified"}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <span className="block text-[10px] font-medium text-zinc-500 mb-1">
+                      Dominant Hand
+                    </span>
+                    <div className="inline-flex items-center rounded-xl border border-[#E7E5E4] dark:border-zinc-700 bg-[#FAF9F6] dark:bg-zinc-900 p-0.5">
+                      {(["right", "left", "both"] as const).map((hand) => (
+                        <button
+                          key={hand}
+                          type="button"
+                          onClick={() => setDominantHand(hand)}
+                          className={`px-3 py-1 rounded-lg text-xs capitalize transition-all cursor-pointer ${
+                            dominantHand === hand
+                              ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 font-semibold shadow-2xs"
+                              : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-900"
+                          }`}
+                        >
+                          {hand}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <DialogFooter className="flex-row gap-2 sm:justify-end">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => onOpenChange(false)}
+                    className="rounded-xl border-[#E7E5E4] dark:border-zinc-700 text-xs cursor-pointer"
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="button"
+                    disabled={submitting || !consentAccepted || !meetsPresence || !selectedLabel}
+                    onClick={() => void handleSubmit()}
+                    className="rounded-xl bg-[#115E59] hover:bg-[#0F766E] text-white text-xs font-semibold cursor-pointer gap-1.5"
+                  >
+                    {submitting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
+                    Submit Anonymized Landmarks
+                  </Button>
+                </DialogFooter>
+              </div>
+
+              <label className="flex items-center gap-2 text-[11px] text-zinc-500 dark:text-zinc-400 cursor-pointer pt-1">
+                <input
+                  type="checkbox"
+                  checked={consentAccepted}
+                  onChange={(e) => setConsentAccepted(e.target.checked)}
+                  className="accent-[#115E59]"
+                />
+                <Check className="w-3.5 h-3.5 text-[#115E59] shrink-0" />
+                <span>
+                  Your video never leaves your device. Only anonymized coordinate landmarks are extracted and transmitted.
+                </span>
+              </label>
+            </div>
           </div>
         </div>
-
-        <DialogFooter className="gap-2">
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)} className="cursor-pointer">
-            Close
-          </Button>
-          <Button
-            type="button"
-            disabled={submitting || !consentAccepted || !meetsPresence || !selectedLabel}
-            onClick={() => void handleSubmit()}
-            className="bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer gap-1.5"
-          >
-            {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
-            Submit Anonymized Landmarks
-          </Button>
-        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

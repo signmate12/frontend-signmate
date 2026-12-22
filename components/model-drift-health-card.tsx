@@ -49,7 +49,7 @@ export function ModelDriftHealthCard({ apiUrl, token }: ModelDriftHealthCardProp
   return (
     <div
       data-testid="model-drift-health-card"
-      className="rounded-2xl bg-white dark:bg-[#080d1a] border border-slate-200 dark:border-slate-800/80 shadow-xs p-5 space-y-4"
+      className="rounded-2xl bg-white dark:bg-[#161619] border border-[#E7E5E4] dark:border-zinc-800 shadow-2xs p-5 space-y-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
@@ -69,10 +69,10 @@ export function ModelDriftHealthCard({ apiUrl, token }: ModelDriftHealthCardProp
               key={windowDays}
               type="button"
               onClick={() => setDays(windowDays)}
-              className={`px-2 py-0.5 rounded-md text-[11px] font-semibold border cursor-pointer ${
+              className={`px-2.5 py-0.5 rounded-lg text-[11px] font-semibold border cursor-pointer ${
                 days === windowDays
-                  ? "border-emerald-500 bg-emerald-500/15 text-emerald-600 dark:text-emerald-300"
-                  : "border-slate-200 dark:border-slate-700 text-slate-500"
+                  ? "border-[#115E59] bg-[#115E59] text-white"
+                  : "border-[#E7E5E4] dark:border-zinc-700 text-zinc-600 dark:text-zinc-400 bg-[#FAF9F6] dark:bg-zinc-900"
               }`}
             >
               {windowDays}d
