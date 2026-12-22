@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  computeFrameMotionEnergy,
+  isNonSigningPrediction,
   PredictionEventGate,
   TemporalPredictionSmoother,
   type RecognitionRules,
@@ -110,6 +112,43 @@ describe("PredictionEventGate", () => {
     // Two consecutive frames of "thanks" emits "thanks"
     expect(smoothedGate.accept(prediction("thanks"), 1600)).toBe(false);
     expect(smoothedGate.accept(prediction("thanks"), 2000)).toBe(true);
+  });
+
+  it("unlocks repeated signs on stroke-to-hold velocity transitions without a 1000ms hand release", () => {
+    const gate = new PredictionEventGate(rules);
+
+    expect(gate.accept(prediction("hello"), 0)).toBe(true);
+    // Holding still keeps suppressing duplicates
+    gate.observeMotionEnergy(0.004, 150);
+    expect(gate.accept(prediction("hello"), 200)).toBe(false);
+
+    // Active signing stroke followed by hold transition within 350ms
+    gate.observeMotionEnergy(0.055, 250);
+    expect(gate.getMotionState().inStroke).toBe(true);
+    gate.observeMotionEnergy(0.006, 350);
+    expect(gate.getMotionState().strokeHoldReady).toBe(true);
+
+    // Repeated sign is accepted immediately without waiting 1000ms
+    expect(gate.accept(prediction("hello"), 360)).toBe(true);
+    expect(gate.accept(prediction("hello"), 450)).toBe(false);
+  });
+
+  it("suppresses non_signing, background, and idle-category predictions", () => {
+    const gate = new PredictionEventGate(rules);
+    expect(isNonSigningPrediction({ text: "Not signing", category: "idle", confidence: 0.95, model: "v2" })).toBe(true);
+    expect(gate.accept({ text: "non_signing", category: "idle", confidence: 0.95, model: "v2" }, 100)).toBe(false);
+    expect(gate.accept({ text: "Not signing", category: "idle", confidence: 0.92, model: "v2" }, 200)).toBe(false);
+    expect(gate.accept({ text: "background", category: "idle", confidence: 0.91, model: "v2" }, 300)).toBe(false);
+    expect(gate.accept(prediction("hello", 0.85), 400)).toBe(true);
+  });
+
+  it("computes frame-to-frame wrist/fingertip motion energy from 42-landmark frames", () => {
+    const frameA = Array.from({ length: 42 }, (_, idx) => (idx >= 21 ? [0.5, 0.5, 0] : [0, 0, 0]));
+    const frameB = Array.from({ length: 42 }, (_, idx) => (idx >= 21 ? [0.56, 0.58, 0] : [0, 0, 0]));
+
+    expect(computeFrameMotionEnergy(frameA, frameA)).toBe(0);
+    // Displacement on each active keypoint is hypot(0.06, 0.08, 0) = 0.1
+    expect(computeFrameMotionEnergy(frameA, frameB)).toBeCloseTo(0.1, 5);
   });
 });
 

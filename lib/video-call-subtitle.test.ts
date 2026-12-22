@@ -296,17 +296,29 @@ describe("Video Call Live Subtitle & Extension Pipeline", () => {
       expect(manifestContent.content_scripts[0].run_at).toBe("document_idle");
     });
 
-    it("verifies content.js script exists and contains prediction overlay logic", () => {
+    it("verifies content.js and background.js use Edge AI weights and WebSocket streaming with zero HTTP /predictions/image polling", () => {
       const contentJsPath = path.resolve(__dirname, "../public/extension/content.js");
+      const backgroundJsPath = path.resolve(__dirname, "../public/extension/background.js");
+      const edgePredictorPath = path.resolve(__dirname, "../public/extension/edge-predictor.js");
       expect(fs.existsSync(contentJsPath)).toBe(true);
+      expect(fs.existsSync(backgroundJsPath)).toBe(true);
+      expect(fs.existsSync(edgePredictorPath)).toBe(true);
+
       const contentJs = fs.readFileSync(contentJsPath, "utf-8");
+      const backgroundJs = fs.readFileSync(backgroundJsPath, "utf-8");
 
       expect(contentJs).toContain("signmate-meeting-caption-overlay");
       expect(contentJs).toContain("sm-caption-text");
       expect(contentJs).toContain("sm-caption-sub");
       expect(contentJs).toContain("updatePredictionUI");
       expect(contentJs).toContain("captureAndPredictFrame");
-      expect(contentJs).toContain("/api/v1/predictions/image");
+      expect(contentJs).toContain("SignMateEdgePredictor");
+      expect(contentJs).toContain("/api/v1/predictions/stream");
+      expect(contentJs).not.toContain("/api/v1/predictions/image");
+
+      expect(backgroundJs).toContain("/api/v1/models/active/weights");
+      expect(backgroundJs).toContain("/api/v1/predictions/stream");
+      expect(backgroundJs).not.toContain("/api/v1/predictions/image");
     });
   });
 });

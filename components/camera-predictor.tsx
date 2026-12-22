@@ -27,6 +27,8 @@ import {
   Minimize,
   Keyboard,
   PictureInPicture2,
+  Cpu,
+  WifiOff,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -41,10 +43,18 @@ import {
 } from "@/lib/camera";
 import { speakTranslation, playAudioChime } from "@/lib/speech";
 import {
+  computeSequenceMotionEnergy,
+  DEFAULT_RECOGNITION_RULES,
   PredictionEventGate,
   TemporalPredictionSmoother,
   type RecognitionRules,
 } from "@/lib/recognition";
+import {
+  getCachedModelWeights,
+  predictLocalLandmarks,
+  syncActiveModelWeights,
+  type DecodedModelWeights,
+} from "@/lib/local-predictor";
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/components/language-provider";
 import { PresenterShortcutsModal, isDemoShortcutsEnabled } from "@/components/presenter-shortcuts-modal";
@@ -115,6 +125,7 @@ export function CameraPredictor({
   const lastHandSeenMsRef = useRef<number>(0);
   const handPresenceEmittedRef = useRef<boolean>(false);
   const sequenceBufferRef = useRef<LandmarkSequenceBuffer>(new LandmarkSequenceBuffer(30));
+  const edgeWeightsRef = useRef<DecodedModelWeights | null>(null);
   const smootherRef = useRef<TemporalPredictionSmoother>(
     new TemporalPredictionSmoother({
       windowSize: 1,
@@ -155,6 +166,8 @@ export function CameraPredictor({
   const [activePrediction, setActivePrediction] = useState<Prediction | null>(null);
   const [fps, setFps] = useState<number>(30);
   const [inferenceLatencyMs, setInferenceLatencyMs] = useState<number>(0);
+  const [inferenceMode, setInferenceMode] = useState<"cloud" | "edge">("cloud");
+  const [isOffline, setIsOffline] = useState<boolean>(false);
   const [showBoundingBoxes, setShowBoundingBoxes] = useState<boolean>(true);
   const [showSkeleton, setShowSkeleton] = useState<boolean>(true);
   const [showSubtitles, setShowSubtitles] = useState<boolean>(true);
@@ -231,6 +244,44 @@ export function CameraPredictor({
     document.addEventListener("fullscreenchange", onFsChange);
     return () => document.removeEventListener("fullscreenchange", onFsChange);
   }, []);
+
+  // Hydrate cached edge weights immediately and revalidate via ETag when online
+  useEffect(() => {
+    const cached = getCachedModelWeights();
+    if (cached) {
+      edgeWeightsRef.current = cached;
+    }
+
+    const updateConnectivity = () => {
+      const offline = typeof navigator !== "undefined" && !navigator.onLine;
+      setIsOffline(offline);
+      if (offline && edgeWeightsRef.current) {
+        setInferenceMode("edge");
+      }
+    };
+    updateConnectivity();
+    window.addEventListener("online", updateConnectivity);
+    window.addEventListener("offline", updateConnectivity);
+
+    let cancelled = false;
+    if (accessToken && (typeof navigator === "undefined" || navigator.onLine)) {
+      syncActiveModelWeights(apiUrl, accessToken)
+        .then((res) => {
+          if (!cancelled && res.weights) {
+            edgeWeightsRef.current = res.weights;
+          }
+        })
+        .catch(() => {
+          // Keep cached weights if available
+        });
+    }
+
+    return () => {
+      cancelled = true;
+      window.removeEventListener("online", updateConnectivity);
+      window.removeEventListener("offline", updateConnectivity);
+    };
+  }, [apiUrl, accessToken]);
 
   const refreshVideoDevices = useCallback(async () => {
     if (typeof navigator === "undefined" || !navigator.mediaDevices?.enumerateDevices) return;
@@ -360,11 +411,28 @@ export function CameraPredictor({
     onStatusRef.current(language === "kh" ? "កំពុងស្នើសុំការអនុញ្ញាតកាមេរ៉ា…" : "Requesting camera permission…");
 
     try {
-      const rules = await getRecognitionRules(apiUrl, fetch, accessToken);
+      let rules: RecognitionRules = DEFAULT_RECOGNITION_RULES;
+      try {
+        rules = await getRecognitionRules(apiUrl, fetch, accessToken);
+      } catch {
+        // Offline PWA fallback: proceed with default recognition rules if cached weights exist
+        if (!edgeWeightsRef.current) {
+          edgeWeightsRef.current = getCachedModelWeights();
+        }
+      }
       rulesRef.current = rules;
       eventGate.updateRules(rules);
       eventGate.reset();
       smootherRef.current.reset();
+
+      // Background-sync edge weights so offline fallback is always fresh
+      if (accessToken && (typeof navigator === "undefined" || navigator.onLine)) {
+        void syncActiveModelWeights(apiUrl, accessToken).then((res) => {
+          if (res.weights) {
+            edgeWeightsRef.current = res.weights;
+          }
+        });
+      }
 
       // 1. Check browser mediaDevices support
       if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
@@ -654,7 +722,35 @@ export function CameraPredictor({
             sequenceBufferRef.current.length > 0
               ? sequenceBufferRef.current.toSequence()
               : buildPredictionSequence(hands);
-          predictLandmarks(apiUrl, sequence, fetch, accessToken)
+          const motionEnergy = computeSequenceMotionEnergy(sequence);
+          eventGate.observeMotionEnergy(motionEnergy, now);
+
+          const offlineNow = typeof navigator !== "undefined" && !navigator.onLine;
+          const cachedWeights = edgeWeightsRef.current ?? getCachedModelWeights();
+          if (cachedWeights && !edgeWeightsRef.current) {
+            edgeWeightsRef.current = cachedWeights;
+          }
+
+          const predictionPromise: Promise<Prediction> =
+            offlineNow && cachedWeights
+              ? Promise.resolve().then(() => {
+                  setInferenceMode("edge");
+                  return predictLocalLandmarks(sequence, cachedWeights);
+                })
+              : predictLandmarks(apiUrl, sequence, fetch, accessToken)
+                  .then((cloudRes) => {
+                    setInferenceMode("cloud");
+                    return cloudRes;
+                  })
+                  .catch((networkErr) => {
+                    if (edgeWeightsRef.current) {
+                      setInferenceMode("edge");
+                      return predictLocalLandmarks(sequence, edgeWeightsRef.current);
+                    }
+                    throw networkErr;
+                  });
+
+          predictionPromise
             .then((res) => {
               const latency = Math.round(performance.now() - reqStart);
               setInferenceLatencyMs(latency);
@@ -924,6 +1020,31 @@ export function CameraPredictor({
                   </>
                 )}
               </div>
+
+              {(inferenceMode === "edge" || isOffline) && (
+                <div
+                  data-testid="edge-inference-badge"
+                  className="flex items-center gap-1.5 rounded-full bg-amber-500/20 border border-amber-400/40 px-2.5 py-1 text-[11px] font-semibold text-amber-200 backdrop-blur-md shadow-sm"
+                  title={
+                    language === "kh"
+                      ? "កំពុងដំណើរការបកប្រែលើឧបករណ៍ផ្ទាល់ (Offline Edge AI)"
+                      : "Running local on-device Edge AI inference using cached weights"
+                  }
+                >
+                  {isOffline ? (
+                    <WifiOff className="w-3 h-3 text-amber-300" />
+                  ) : (
+                    <Cpu className="w-3 h-3 text-amber-300" />
+                  )}
+                  <span>
+                    {isOffline
+                      ? language === "kh"
+                        ? "Edge AI · គ្មានអ៊ីនធឺណិត"
+                        : "Edge AI · Offline"
+                      : "Edge AI"}
+                  </span>
+                </div>
+              )}
             </div>
 
             {/* Interactive HUD Quick Toggles & Hand Count */}
