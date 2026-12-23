@@ -2,46 +2,37 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import type {
-  KeycloakInstance,
-  KeycloakLoginOptions,
-  KeycloakLogoutOptions,
-  KeycloakRegisterOptions,
-  KeycloakTokenParsed,
-} from "keycloak-js";
 
-import { getKeycloak, buildKeycloakAuthUrl, buildReauthenticationRedirectUri } from "../lib/keycloak";
 import {
   clearStoredSession,
-  getAuthMode,
   loadStoredSession,
   loginWithPassword,
   parseJwtToTokenParsed,
   refreshLocalSession,
   registerWithPassword,
   saveStoredSession,
-  type AuthMode,
+  type AuthTokenClaims,
   type LocalAuthResponse,
 } from "../lib/local-auth";
 import { getMyProfile, ProfileApiError, type Profile } from "../lib/profile";
-import { useOptionalTheme } from "@/components/theme-provider";
-import { useOptionalLanguage } from "@/components/language-provider";
 
 const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
+type AuthRedirectOptions = {
+  redirectUri?: string;
+};
+
 type AuthContextValue = {
-  authMode: AuthMode;
-  keycloak: KeycloakInstance;
   isReady: boolean;
   isAuthenticated: boolean;
-  user: KeycloakTokenParsed | null;
+  user: AuthTokenClaims | null;
   profile: Profile | null;
   profileLoading: boolean;
   profileError: string | null;
   refreshProfile: (profileOverride?: Profile) => Promise<Profile | null>;
   handleSessionExpired: () => Promise<void>;
-  login: (options?: KeycloakLoginOptions | unknown) => Promise<void>;
-  register: (options?: KeycloakRegisterOptions | unknown) => Promise<void>;
+  login: (options?: AuthRedirectOptions | unknown) => Promise<void>;
+  register: (options?: AuthRedirectOptions | unknown) => Promise<void>;
   loginWithCredentials: (identifier: string, password: string) => Promise<LocalAuthResponse>;
   registerWithCredentials: (params: {
     email: string;
@@ -49,25 +40,21 @@ type AuthContextValue = {
     displayName?: string;
     username?: string;
   }) => Promise<LocalAuthResponse>;
-  logout: (options?: KeycloakLogoutOptions | unknown) => Promise<void>;
+  logout: (options?: AuthRedirectOptions | unknown) => Promise<void>;
   token: string | undefined;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
-let initialization: Promise<boolean> | null = null;
 
 function fallbackProfileFromToken(
-  tokenParsed: KeycloakTokenParsed,
+  tokenParsed: AuthTokenClaims,
   accountStatus: string = "ACTIVE",
   suspensionReason?: string | null,
 ): Profile {
   const fallbackRoles = Array.from(
     new Set([
       ...((tokenParsed.realm_access?.roles as string[]) || []),
-      ...((tokenParsed.resource_access?.["signmate-web"]?.roles as string[]) || []),
-      ...(Array.isArray((tokenParsed as Record<string, unknown>).roles)
-        ? ((tokenParsed as Record<string, unknown>).roles as string[])
-        : []),
+      ...(Array.isArray(tokenParsed.roles) ? tokenParsed.roles : []),
     ]),
   );
   const primaryRole = fallbackRoles.includes("admin")
@@ -77,9 +64,9 @@ function fallbackProfileFromToken(
       : "user";
   return {
     id: tokenParsed.sub || "",
-    name: (tokenParsed.name as string) || (tokenParsed.preferred_username as string) || "User",
-    username: (tokenParsed.preferred_username as string) || (tokenParsed.sub as string) || "",
-    email: (tokenParsed.email as string) || "",
+    name: tokenParsed.name || tokenParsed.preferred_username || "User",
+    username: tokenParsed.preferred_username || tokenParsed.sub || "",
+    email: tokenParsed.email || "",
     roles: fallbackRoles.length > 0 ? fallbackRoles : ["user"],
     emailVerified: Boolean(tokenParsed.email_verified ?? true),
     primaryRole,
@@ -92,18 +79,16 @@ function fallbackProfileFromToken(
 
 export function AuthProvider({ children }: Readonly<{ children: React.ReactNode }>) {
   const router = useRouter();
-  const authMode = getAuthMode();
-  const [keycloak] = useState(getKeycloak);
   const [isReady, setIsReady] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [user, setUser] = useState<KeycloakTokenParsed | null>(null);
+  const [user, setUser] = useState<AuthTokenClaims | null>(null);
   const [token, setToken] = useState<string>();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [profileLoading, setProfileLoading] = useState(false);
   const [profileError, setProfileError] = useState<string | null>(null);
   const sessionRecoveryStarted = useRef(false);
   const tokenRef = useRef<string | undefined>(undefined);
-  const userRef = useRef<KeycloakTokenParsed | null>(null);
+  const userRef = useRef<AuthTokenClaims | null>(null);
 
   useEffect(() => {
     tokenRef.current = token;
@@ -143,12 +128,6 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
     if (typeof window === "undefined" || sessionRecoveryStarted.current) return;
     sessionRecoveryStarted.current = true;
 
-    const redirectUri = buildReauthenticationRedirectUri(
-      window.location.origin,
-      window.location.pathname,
-      window.location.search,
-      window.location.hash,
-    );
     clearStoredSession();
     tokenRef.current = undefined;
     userRef.current = null;
@@ -158,17 +137,8 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
     setProfile(null);
     setProfileError(null);
 
-    if (authMode === "local") {
-      router.replace(`/login?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`);
-      return;
-    }
-
-    try {
-      await keycloak.logout({ redirectUri });
-    } catch {
-      window.location.assign(redirectUri);
-    }
-  }, [authMode, keycloak, router]);
+    router.replace(`/login?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`);
+  }, [router]);
 
   const refreshProfile = useCallback(async (profileOverride?: Profile) => {
     if (profileOverride) {
@@ -177,8 +147,8 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
       return profileOverride;
     }
 
-    const activeToken = authMode === "local" ? tokenRef.current : keycloak.token;
-    const activeTokenParsed = authMode === "local" ? userRef.current : keycloak.tokenParsed ?? null;
+    const activeToken = tokenRef.current;
+    const activeTokenParsed = userRef.current;
 
     if (!activeToken) {
       setProfile(null);
@@ -193,35 +163,21 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
       return nextProfile;
     } catch (error) {
       if (error instanceof ProfileApiError && error.status === 401) {
-        if (authMode === "local") {
-          const stored = loadStoredSession();
-          if (stored?.refreshToken) {
-            try {
-              const refreshed = await refreshLocalSession(apiUrl, stored.refreshToken);
-              const nextSession = applyLocalAuthResponse(refreshed);
-              const retryProfile = await getMyProfile(apiUrl, nextSession.accessToken);
-              setProfile(retryProfile);
-              return retryProfile;
-            } catch {
-              await handleSessionExpired();
-              return null;
-            }
-          }
-          await handleSessionExpired();
-          return null;
-        }
-
-        try {
-          const refreshed = await keycloak.updateToken(5);
-          if (refreshed && keycloak.token) {
-            const retryProfile = await getMyProfile(apiUrl, keycloak.token);
+        const stored = loadStoredSession();
+        if (stored?.refreshToken) {
+          try {
+            const refreshed = await refreshLocalSession(apiUrl, stored.refreshToken);
+            const nextSession = applyLocalAuthResponse(refreshed);
+            const retryProfile = await getMyProfile(apiUrl, nextSession.accessToken);
             setProfile(retryProfile);
             return retryProfile;
+          } catch {
+            await handleSessionExpired();
+            return null;
           }
-        } catch {
-          await handleSessionExpired();
-          return null;
         }
+        await handleSessionExpired();
+        return null;
       }
 
       if (error instanceof ProfileApiError && error.status === 403) {
@@ -251,11 +207,9 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
     } finally {
       setProfileLoading(false);
     }
-  }, [applyLocalAuthResponse, authMode, handleSessionExpired, keycloak]);
+  }, [applyLocalAuthResponse, handleSessionExpired]);
 
-  // Built-in FastAPI local auth initialization & background token refresh
   useEffect(() => {
-    if (authMode !== "local") return;
     let active = true;
 
     const initLocal = async () => {
@@ -317,108 +271,7 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
       active = false;
       window.clearInterval(interval);
     };
-  }, [applyLocalAuthResponse, authMode, handleSessionExpired, refreshProfile]);
-
-  // Optional Keycloak initialization (only when NEXT_PUBLIC_AUTH_MODE=keycloak)
-  useEffect(() => {
-    if (authMode !== "keycloak") return;
-    let active = true;
-    initialization ??= keycloak.init({
-      onLoad: "check-sso",
-      pkceMethod: "S256",
-      silentCheckSsoRedirectUri: window.location.origin + "/silent-check-sso.html",
-    });
-
-    initialization
-      .then((authenticated) => {
-        if (!active) return;
-        setIsAuthenticated(authenticated);
-        setUser(authenticated ? keycloak.tokenParsed ?? null : null);
-        setToken(keycloak.token);
-        if (authenticated) {
-          void refreshProfile();
-          if (typeof window !== "undefined") {
-            const hasAuthArtifacts =
-              window.location.hash.includes("state=") ||
-              window.location.hash.includes("code=") ||
-              window.location.hash.includes("session_state=") ||
-              window.location.search.includes("code=") ||
-              window.location.search.includes("state=");
-            const currentPath = window.location.pathname;
-            if (currentPath === "/login" || (currentPath === "/" && hasAuthArtifacts)) {
-              router.replace("/dashboard");
-            }
-          }
-        } else {
-          setProfile(null);
-        }
-        setIsReady(true);
-      })
-      .catch(() => active && setIsReady(true));
-
-    const keycloakClient = getKeycloak();
-    keycloakClient.onTokenExpired = () => {
-      void keycloakClient
-        .updateToken(30)
-        .then(() => setToken(keycloakClient.token))
-        .catch(() => {
-          void handleSessionExpired();
-        });
-    };
-
-    const refresh = window.setInterval(() => {
-      if (keycloakClient.authenticated) {
-        keycloakClient.updateToken(30)
-          .then(() => setToken(keycloakClient.token))
-          .catch(() => {
-            void handleSessionExpired();
-          });
-        void refreshProfile();
-      }
-    }, 60000);
-
-    return () => {
-      active = false;
-      keycloakClient.onTokenExpired = undefined;
-      window.clearInterval(refresh);
-    };
-  }, [authMode, handleSessionExpired, keycloak, refreshProfile, router]);
-
-  const themeCtx = useOptionalTheme();
-  const langCtx = useOptionalLanguage();
-  const storedTheme =
-    typeof window !== "undefined"
-      ? (localStorage.getItem("signmate_theme") as "dark" | "light" | null)
-      : null;
-  const storedLanguage =
-    typeof window !== "undefined"
-      ? (localStorage.getItem("signmate_language") as "kh" | "en" | null)
-      : null;
-  const currentTheme = themeCtx?.theme ?? storedTheme ?? "light";
-  const currentLanguage = langCtx?.language ?? storedLanguage ?? "en";
-
-  const prepareAuthUrl = useCallback(
-    async (
-      type: "login" | "register",
-      cleanOptions?: KeycloakLoginOptions | KeycloakRegisterOptions
-    ): Promise<string> => {
-      const targetLocale = currentLanguage === "kh" ? "km" : "en";
-      const mergedOptions = {
-        ...cleanOptions,
-        locale: cleanOptions?.locale ?? targetLocale,
-      };
-
-      const rawUrl =
-        type === "register"
-          ? typeof keycloak.createRegisterUrl === "function"
-            ? await keycloak.createRegisterUrl(mergedOptions)
-            : await keycloak.createLoginUrl({ ...mergedOptions, action: "register" })
-          : await keycloak.createLoginUrl(mergedOptions);
-
-      return buildKeycloakAuthUrl(rawUrl, currentTheme, currentLanguage);
-    },
-    [keycloak, currentTheme, currentLanguage]
-  );
+  }, [applyLocalAuthResponse, handleSessionExpired, refreshProfile]);
 
   const loginWithCredentials = useCallback(
     async (identifier: string, password: string): Promise<LocalAuthResponse> => {
@@ -446,175 +299,74 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
   );
 
   const login = useCallback(
-    async (options?: KeycloakLoginOptions | unknown) => {
+    async (options?: AuthRedirectOptions | unknown) => {
       const cleanOptions =
         options && typeof options === "object" && !("nativeEvent" in options) && !("preventDefault" in options)
-          ? (options as KeycloakLoginOptions)
+          ? (options as AuthRedirectOptions)
           : undefined;
 
-      if (authMode === "local") {
-        if (isAuthenticated) {
-          router.push("/dashboard");
-          return;
-        }
-        let redirectTarget = "/dashboard";
-        if (cleanOptions?.redirectUri) {
-          try {
-            const url = new URL(cleanOptions.redirectUri);
-            redirectTarget = url.pathname + url.search;
-          } catch {
-            if (cleanOptions.redirectUri.startsWith("/")) {
-              redirectTarget = cleanOptions.redirectUri;
-            }
-          }
-        } else if (typeof window !== "undefined") {
-          const currentPath = window.location.pathname;
-          if (currentPath !== "/" && currentPath !== "/login" && currentPath !== "/register") {
-            redirectTarget = window.location.pathname + window.location.search;
-          }
-        }
-        router.push(`/login?redirect=${encodeURIComponent(redirectTarget)}`);
+      if (isAuthenticated) {
+        router.push("/dashboard");
         return;
       }
-
-      if (initialization) {
-        await initialization.catch(() => undefined);
-      }
-
-      let defaultRedirect = "/dashboard";
-      if (typeof window !== "undefined") {
-        const currentPath = window.location.pathname;
-        if (currentPath !== "/" && currentPath !== "/login") {
-          defaultRedirect = window.location.pathname + window.location.search;
-        }
-        defaultRedirect = `${window.location.origin}${defaultRedirect.startsWith("/") ? defaultRedirect : `/${defaultRedirect}`}`;
-      }
-
-      const finalRedirectUri = cleanOptions?.redirectUri || defaultRedirect;
-
-      if (keycloak.authenticated || isAuthenticated) {
-        if (typeof window !== "undefined") {
-          try {
-            const targetUrl = new URL(finalRedirectUri);
-            router.push(targetUrl.pathname + targetUrl.search);
-          } catch {
-            router.push(finalRedirectUri.startsWith("/") ? finalRedirectUri : "/dashboard");
-          }
-        }
-        return;
-      }
-
-      const finalOptions: KeycloakLoginOptions = {
-        ...cleanOptions,
-        redirectUri: finalRedirectUri,
-      };
-
-      try {
-        const url = await prepareAuthUrl("login", finalOptions);
-        if (typeof window !== "undefined") {
-          window.location.assign(url);
-          return;
-        }
-      } catch {
-        // fallback
-      }
-      return keycloak.login(finalOptions);
-    },
-    [authMode, keycloak, isAuthenticated, prepareAuthUrl, router]
-  );
-
-  const register = useCallback(
-    async (options?: KeycloakRegisterOptions | unknown) => {
-      const cleanOptions =
-        options && typeof options === "object" && !("nativeEvent" in options) && !("preventDefault" in options)
-          ? (options as KeycloakRegisterOptions)
-          : undefined;
-
-      if (authMode === "local") {
-        if (isAuthenticated) {
-          router.push("/dashboard");
-          return;
-        }
-        router.push("/register");
-        return;
-      }
-
-      if (initialization) {
-        await initialization.catch(() => undefined);
-      }
-
-      const defaultRedirect = typeof window !== "undefined" ? `${window.location.origin}/dashboard` : undefined;
-      const finalRedirectUri = cleanOptions?.redirectUri || defaultRedirect;
-
-      if (keycloak.authenticated || isAuthenticated) {
-        if (typeof window !== "undefined") {
-          router.push("/dashboard");
-        }
-        return;
-      }
-
-      const finalOptions: KeycloakRegisterOptions = {
-        ...cleanOptions,
-        redirectUri: finalRedirectUri,
-      };
-
-      try {
-        const url = await prepareAuthUrl("register", finalOptions);
-        if (typeof window !== "undefined") {
-          window.location.assign(url);
-          return;
-        }
-      } catch {
-        // fallback
-      }
-      if (typeof keycloak.register === "function") {
-        return keycloak.register(finalOptions);
-      }
-      return keycloak.login({ ...finalOptions, action: "register" });
-    },
-    [authMode, keycloak, isAuthenticated, prepareAuthUrl, router]
-  );
-
-  const logout = useCallback(async (options?: KeycloakLogoutOptions | unknown) => {
-    const cleanOptions =
-      options && typeof options === "object" && !("nativeEvent" in options) && !("preventDefault" in options)
-        ? (options as KeycloakLogoutOptions)
-        : undefined;
-
-    if (authMode === "local") {
-      clearStoredSession();
-      tokenRef.current = undefined;
-      userRef.current = null;
-      setIsAuthenticated(false);
-      setUser(null);
-      setToken(undefined);
-      setProfile(null);
-      setProfileError(null);
-      if (cleanOptions?.redirectUri && typeof window !== "undefined") {
+      let redirectTarget = "/dashboard";
+      if (cleanOptions?.redirectUri) {
         try {
           const url = new URL(cleanOptions.redirectUri);
-          if (url.origin === window.location.origin) {
-            router.push(url.pathname + url.search);
-            return;
-          }
+          redirectTarget = url.pathname + url.search;
         } catch {
-          // fall through
+          if (cleanOptions.redirectUri.startsWith("/")) {
+            redirectTarget = cleanOptions.redirectUri;
+          }
+        }
+      } else if (typeof window !== "undefined") {
+        const currentPath = window.location.pathname;
+        if (currentPath !== "/" && currentPath !== "/login" && currentPath !== "/register") {
+          redirectTarget = window.location.pathname + window.location.search;
         }
       }
-      router.push("/");
+      router.push(`/login?redirect=${encodeURIComponent(redirectTarget)}`);
+    },
+    [isAuthenticated, router]
+  );
+
+  const register = useCallback(async () => {
+    if (isAuthenticated) {
+      router.push("/dashboard");
       return;
     }
+    router.push("/register");
+  }, [isAuthenticated, router]);
 
-    if (initialization) {
-      await initialization.catch(() => undefined);
+  const logout = useCallback(async (options?: AuthRedirectOptions | unknown) => {
+    const cleanOptions =
+      options && typeof options === "object" && !("nativeEvent" in options) && !("preventDefault" in options)
+        ? (options as AuthRedirectOptions)
+        : undefined;
+
+    clearStoredSession();
+    tokenRef.current = undefined;
+    userRef.current = null;
+    setIsAuthenticated(false);
+    setUser(null);
+    setToken(undefined);
+    setProfile(null);
+    setProfileError(null);
+    if (cleanOptions?.redirectUri && typeof window !== "undefined") {
+      try {
+        const url = new URL(cleanOptions.redirectUri);
+        if (url.origin === window.location.origin) {
+          router.push(url.pathname + url.search);
+          return;
+        }
+      } catch {
+        // fall through
+      }
     }
-    const redirectUri = cleanOptions?.redirectUri ?? (typeof window !== "undefined" ? window.location.origin : undefined);
-    return keycloak.logout({ ...cleanOptions, redirectUri });
-  }, [authMode, keycloak, router]);
+    router.push("/");
+  }, [router]);
 
   const value = useMemo(() => ({
-    authMode,
-    keycloak,
     isReady,
     isAuthenticated,
     user,
@@ -630,8 +382,6 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
     registerWithCredentials,
     logout,
   }), [
-    authMode,
-    keycloak,
     isReady,
     isAuthenticated,
     user,

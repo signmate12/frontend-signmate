@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useEffect, useState, type FormEvent } from "react";
-import { sanitizeRedirectPath } from "@/lib/keycloak";
+import { sanitizeRedirectPath } from "@/lib/local-auth";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { AlertCircle, Eye, EyeOff, Hand, Loader2, Lock, LogIn, Mail } from "lucide-react";
@@ -14,7 +14,7 @@ import { useLanguage } from "@/components/language-provider";
 function LoginContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { authMode, isReady, isAuthenticated, login, loginWithCredentials } = useAuth();
+  const { isReady, isAuthenticated, loginWithCredentials } = useAuth();
   const { language } = useLanguage();
 
   const redirectPath = sanitizeRedirectPath(searchParams.get("redirect"));
@@ -28,13 +28,8 @@ function LoginContent() {
     if (!isReady) return;
     if (isAuthenticated) {
       router.replace(redirectPath);
-      return;
     }
-    if (authMode === "keycloak") {
-      const redirectUri = window.location.origin + redirectPath;
-      login({ redirectUri }).catch(() => undefined);
-    }
-  }, [authMode, isReady, isAuthenticated, login, router, redirectPath]);
+  }, [isReady, isAuthenticated, router, redirectPath]);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -65,34 +60,6 @@ function LoginContent() {
       setSubmitting(false);
     }
   };
-
-  if (authMode === "keycloak") {
-    return (
-      <div className="min-h-[85vh] flex items-center justify-center p-4 sm:p-6">
-        <Card className="w-full max-w-md border-border bg-card shadow-sm rounded-2xl overflow-hidden text-center">
-          <CardContent className="pt-10 pb-8 px-6 sm:px-8 flex flex-col items-center">
-            <div className="p-3 rounded-2xl bg-primary/10 border border-primary/20 mb-4 animate-pulse">
-              <Hand className="h-8 w-8 text-primary" />
-            </div>
-            <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-foreground mb-2">
-              {language === "kh" ? "កំពុងភ្ជាប់ទៅកាន់ទំព័រចូលគណនី" : "Connecting to SignMate"}
-            </h1>
-            <div className="flex items-center gap-2.5 text-xs text-primary font-medium mb-6 px-4 py-2 rounded-full bg-primary/10 border border-primary/20">
-              <Loader2 className="w-4 h-4 animate-spin text-primary" />
-              <span>{language === "kh" ? "កំពុងដំណើរការ..." : "Redirecting to Sign In..."}</span>
-            </div>
-            <Button
-              onClick={() => login({ redirectUri: window.location.origin + redirectPath })}
-              className="w-full h-11 rounded-xl bg-primary text-primary-foreground font-medium gap-2"
-            >
-              <LogIn className="w-4 h-4" />
-              <span>{language === "kh" ? "ចុចទីនេះប្រសិនបើមិនបានបញ្ជូន" : "Click here if not redirected"}</span>
-            </Button>
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
 
   return (
     <div className="min-h-[85vh] flex items-center justify-center p-4 sm:p-6 bg-background">
