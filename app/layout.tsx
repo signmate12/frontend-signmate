@@ -21,15 +21,6 @@ export const metadata: Metadata = {
     statusBarStyle: "black-translucent",
     title: "SignMate",
   },
-  icons: {
-    icon: [
-      { url: "/icon.svg", type: "image/svg+xml" },
-      { url: "/favicon.ico", sizes: "any" },
-      { url: "/icon.png", type: "image/png" },
-    ],
-    shortcut: "/favicon.ico",
-    apple: "/apple-touch-icon.png",
-  },
 };
 
 // Apply the saved theme before first paint so light-mode users never see a dark flash.
