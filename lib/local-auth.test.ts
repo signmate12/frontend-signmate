@@ -1,19 +1,29 @@
 import { describe, expect, it, vi } from "vitest";
 import {
-  getAuthMode,
+  buildReauthenticationRedirectUri,
   LocalAuthApiError,
   loginWithPassword,
   parseJwtToTokenParsed,
   refreshLocalSession,
   registerWithPassword,
+  sanitizeRedirectPath,
 } from "./local-auth";
 
 describe("local-auth client", () => {
-  it("defaults to built-in local auth mode", () => {
-    expect(getAuthMode()).toBe("local");
+  it("sanitizes redirect paths safely", () => {
+    expect(sanitizeRedirectPath("/dashboard?tab=1")).toBe("/dashboard?tab=1");
+    expect(sanitizeRedirectPath("https://evil.example")).toBe("/dashboard");
+    expect(sanitizeRedirectPath("//evil.example")).toBe("/dashboard");
+    expect(sanitizeRedirectPath(null)).toBe("/dashboard");
   });
 
-  it("parses JWT payload claims into KeycloakTokenParsed-compatible object", () => {
+  it("builds reauthentication redirect URI to /login", () => {
+    expect(
+      buildReauthenticationRedirectUri("https://signmate.app", "/translate", "?mode=live", "#top"),
+    ).toBe("https://signmate.app/login?redirect=%2Ftranslate%3Fmode%3Dlive%23top");
+  });
+
+  it("parses JWT payload claims into AuthTokenClaims", () => {
     const payload = {
       sub: "user-123",
       email: "dara@signmate.kh",
@@ -28,6 +38,7 @@ describe("local-auth client", () => {
     expect(parsed.sub).toBe("user-123");
     expect(parsed.email).toBe("dara@signmate.kh");
     expect(parsed.preferred_username).toBe("dara_sok");
+    expect(parsed.roles).toEqual(["admin", "researcher", "user"]);
     expect(parsed.realm_access?.roles).toEqual(["admin", "researcher", "user"]);
   });
 

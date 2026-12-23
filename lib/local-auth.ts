@@ -1,6 +1,17 @@
-import type { KeycloakTokenParsed } from "keycloak-js";
-
-export type AuthMode = "local" | "keycloak";
+export type AuthTokenClaims = {
+  sub?: string;
+  email?: string;
+  preferred_username?: string;
+  name?: string;
+  picture?: string;
+  email_verified?: boolean;
+  roles?: string[];
+  realm_access?: { roles?: string[] };
+  resource_access?: Record<string, { roles?: string[] }>;
+  exp?: number;
+  iat?: number;
+  [key: string]: unknown;
+};
 
 export type LocalAuthUser = {
   id: string;
@@ -30,11 +41,6 @@ export type StoredAuthSession = {
 
 const SESSION_STORAGE_KEY = "signmate_local_auth_session";
 
-export function getAuthMode(): AuthMode {
-  const configured = (process.env.NEXT_PUBLIC_AUTH_MODE ?? "local").trim().toLowerCase();
-  return configured === "keycloak" ? "keycloak" : "local";
-}
-
 export class LocalAuthApiError extends Error {
   constructor(message: string, readonly status: number) {
     super(message);
@@ -42,7 +48,30 @@ export class LocalAuthApiError extends Error {
   }
 }
 
-export function parseJwtToTokenParsed(token: string, fallbackUser?: LocalAuthUser | null): KeycloakTokenParsed {
+export function buildReauthenticationRedirectUri(
+  origin: string,
+  pathname: string,
+  search = "",
+  hash = "",
+): string {
+  const loginUrl = new URL("/login", origin);
+  loginUrl.searchParams.set("redirect", `${pathname}${search}${hash}` || "/dashboard");
+  return loginUrl.toString();
+}
+
+export function sanitizeRedirectPath(
+  raw: string | null | undefined,
+  fallback = "/dashboard",
+): string {
+  if (!raw) return fallback;
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith("/") || trimmed.startsWith("//") || trimmed.startsWith("/\\")) {
+    return fallback;
+  }
+  return trimmed;
+}
+
+export function parseJwtToTokenParsed(token: string, fallbackUser?: LocalAuthUser | null): AuthTokenClaims {
   try {
     const parts = token.split(".");
     if (parts.length === 3) {
@@ -61,19 +90,22 @@ export function parseJwtToTokenParsed(token: string, fallbackUser?: LocalAuthUse
         email: String(decoded.email ?? fallbackUser?.email ?? ""),
         preferred_username: String(decoded.preferred_username ?? fallbackUser?.username ?? ""),
         name: String(decoded.name ?? fallbackUser?.display_name ?? ""),
+        roles,
         realm_access: { roles },
-      } as KeycloakTokenParsed;
+      };
     }
   } catch {
     // Fall back to user object below
   }
+  const roles = fallbackUser?.roles ?? ["user"];
   return {
     sub: fallbackUser?.id ?? "",
     email: fallbackUser?.email ?? "",
     preferred_username: fallbackUser?.username ?? "",
     name: fallbackUser?.display_name ?? "",
-    realm_access: { roles: fallbackUser?.roles ?? ["user"] },
-  } as KeycloakTokenParsed;
+    roles,
+    realm_access: { roles },
+  };
 }
 
 export function loadStoredSession(): StoredAuthSession | null {
