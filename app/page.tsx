@@ -71,20 +71,6 @@ export default function LandingPage() {
   const [speakingAudio, setSpeakingAudio] = useState<"khmer" | "english" | null>(null);
   const [isAutoTour, setIsAutoTour] = useState(false);
 
-  // If user arrives on the home page with an OAuth callback and authentication succeeds, route into the application
-  useEffect(() => {
-    if (typeof window === "undefined" || !isAuthenticated) return;
-    const hasAuthCallback =
-      window.location.hash.includes("state=") ||
-      window.location.hash.includes("code=") ||
-      window.location.hash.includes("session_state=") ||
-      window.location.search.includes("code=") ||
-      window.location.search.includes("state=");
-    if (hasAuthCallback) {
-      router.replace("/dashboard");
-    }
-  }, [isAuthenticated, router]);
-
   // Auto-tour signs cycler
   useEffect(() => {
     if (!isAutoTour) return;
@@ -284,9 +270,9 @@ export default function LandingPage() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 xl:gap-12 2xl:gap-16 items-center w-full">
             {/* Left Column: Hero Text & Action CTAs (Matching user reference) */}
             <div className="lg:col-span-5 min-w-0 text-center lg:text-left flex flex-col items-center lg:items-start">
-              {/* Glassmorphic Pill Badge */}
-              <div className="animate-slide-up-1 inline-flex items-center gap-2 px-4 py-1.5 mb-5 rounded-full glass-card bg-primary/10 text-primary text-xs sm:text-sm font-semibold border border-primary/25 shadow-sm">
-                <span className="animate-wave text-base">🤝</span>
+              {/* Subtle Editorial Pill Badge */}
+              <div className="animate-slide-up-1 inline-flex items-center gap-2 px-3.5 py-1.5 mb-5 rounded-full bg-primary/8 text-primary text-xs sm:text-sm font-medium border border-primary/20">
+                <span className="w-1.5 h-1.5 rounded-full bg-primary" />
                 <span>{t.hero.badge}</span>
               </div>
 
@@ -327,7 +313,7 @@ export default function LandingPage() {
                   asChild
                   variant="outline"
                   size="lg"
-                  className="h-12 sm:h-14 px-6 xl:px-8 text-sm sm:text-base font-medium w-full sm:w-auto rounded-xl border-border/80 glass-card bg-card/60 hover:bg-secondary/80 hover:scale-[1.02] active:scale-[0.98] transition-all duration-200"
+                  className="h-12 sm:h-14 px-6 xl:px-8 text-sm sm:text-base font-medium w-full sm:w-auto rounded-xl border-border bg-card hover:bg-secondary transition-colors duration-200"
                 >
                   <Link href="/dashboard?tab=detection">
                     <Camera className="mr-2 w-5 h-5 text-primary" />
@@ -337,17 +323,17 @@ export default function LandingPage() {
               </div>
 
               {/* Quick Trust / Architecture Indicators */}
-              <div className="animate-slide-up-4 flex flex-wrap items-center justify-center lg:justify-start gap-y-2 gap-x-4 text-xs sm:text-sm text-muted-foreground pt-4 border-t border-border/50 w-full">
+              <div className="animate-slide-up-4 flex flex-wrap items-center justify-center lg:justify-start gap-y-2 gap-x-4 text-xs sm:text-sm text-muted-foreground pt-4 border-t border-border w-full">
                 <div className="inline-flex items-center gap-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-primary" />
                   <span>{language === "kh" ? "២១ ចំណុចសម្គាល់ដៃផ្ទាល់" : "21 Hand Landmarks"}</span>
                 </div>
                 <div className="inline-flex items-center gap-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-primary" />
                   <span>{language === "kh" ? "សំឡេងអានទ្វេភាសា" : "Dual Spoken Audio"}</span>
                 </div>
                 <div className="inline-flex items-center gap-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-primary" />
                   <span>{language === "kh" ? "សុវត្ថិភាពឯកជនភាព ១០០%" : "100% Private"}</span>
                 </div>
               </div>
@@ -355,23 +341,17 @@ export default function LandingPage() {
 
             {/* Right Column: Interactive AI Demo Showcase */}
             <div className="lg:col-span-7 min-w-0 w-full">
-              {/* Floating decorative orbs around demo */}
-              <div className="absolute -inset-1 pointer-events-none overflow-hidden">
-                <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] rounded-full bg-emerald-500/20 blur-[80px] animate-pulse-glow" />
-                <div className="absolute bottom-[-10%] right-[-10%] w-[35%] h-[35%] rounded-full bg-cyan-500/15 blur-[80px] animate-float-reverse" />
-              </div>
-
               {/* Live Sign Window with Hand Gesture Landmarks */}
-              <div className="w-full rounded-2xl border border-border/80 bg-card p-4 sm:p-5 relative overflow-hidden flex flex-col justify-between shadow-lg neon-glow-emerald">
+              <div className="w-full rounded-2xl border border-border bg-card p-4 sm:p-5 relative overflow-hidden flex flex-col justify-between shadow-sm">
                   <div>
                     {/* Window Bar */}
-                    <div className="flex items-center justify-between pb-3 mb-3 border-b border-border/60">
+                    <div className="flex items-center justify-between pb-3 mb-3 border-b border-border">
                       <div className="flex items-center gap-1.5">
-                        <span className="w-2.5 h-2.5 rounded-full bg-rose-500/80 inline-block" />
-                        <span className="w-2.5 h-2.5 rounded-full bg-amber-500/80 inline-block" />
-                        <span className="w-2.5 h-2.5 rounded-full bg-emerald-500/80 inline-block" />
+                        <span className="w-2.5 h-2.5 rounded-full bg-stone-300 dark:bg-zinc-700 inline-block" />
+                        <span className="w-2.5 h-2.5 rounded-full bg-stone-300 dark:bg-zinc-700 inline-block" />
+                        <span className="w-2.5 h-2.5 rounded-full bg-stone-300 dark:bg-zinc-700 inline-block" />
                         <span className="font-mono text-[10px] text-muted-foreground ml-1.5 hidden sm:inline-block">
-                          signmate.app/bridge/live
+                          signmate.novraksa.tech/translate
                         </span>
                       </div>
                       <div className="flex items-center gap-2">

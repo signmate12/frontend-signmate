@@ -23,8 +23,8 @@ export const metadata: Metadata = {
   },
 };
 
-// Apply the saved theme before first paint so light-mode users never see a dark flash.
-const themeBootstrapScript = `(function(){try{var t=localStorage.getItem("signmate_theme");if(t!=="light"&&t!=="dark"){t="dark";}var r=document.documentElement;r.classList.toggle("dark",t==="dark");r.classList.toggle("light",t==="light");r.style.colorScheme=t;}catch(e){document.documentElement.classList.add("dark");}})();`;
+// Apply the saved theme before first paint (defaults to Style 4 Warm Alabaster light theme).
+const themeBootstrapScript = `(function(){try{var t=localStorage.getItem("signmate_theme");if(t!=="light"&&t!=="dark"){t="light";}var r=document.documentElement;r.classList.toggle("dark",t==="dark");r.classList.toggle("light",t==="light");r.style.colorScheme=t;}catch(e){document.documentElement.classList.add("light");}})();`;
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (

@@ -210,7 +210,7 @@ export function Navbar() {
 
   return (
     <>
-      <header className="fixed top-0 left-0 right-0 z-50 h-16 border-b border-border/60 bg-background/85 backdrop-blur-xl transition-colors duration-200">
+      <header className="fixed top-0 left-0 right-0 z-50 h-16 border-b border-border bg-background/90 backdrop-blur-md transition-colors duration-200">
         <div className="container mx-auto h-full px-4 sm:px-6 flex items-center justify-between">
           {/* ── LEFT: Logo & Brand Badge ── */}
           <div className="flex items-center gap-2.5 shrink-0">
@@ -222,24 +222,24 @@ export function Navbar() {
                 closeMenu();
               }}
             >
-              <div className="p-1.5 rounded-xl bg-primary/10 border border-primary/20 group-hover:bg-primary/20 group-hover:border-primary/40 transition-all duration-300">
-                <Hand className="h-4 w-4 sm:h-5 sm:w-5 text-primary transition-transform group-hover:rotate-12 duration-300" />
+              <div className="p-1.5 rounded-xl bg-primary/10 border border-primary/20 group-hover:bg-primary/15 transition-colors duration-200">
+                <Hand className="h-4 w-4 sm:h-5 sm:w-5 text-primary" />
               </div>
               <div className="flex flex-col">
-                <span className="font-bold text-base sm:text-lg text-foreground tracking-tight leading-none">
-                  sign<span className="text-primary">mate</span>
+                <span className="font-semibold text-base sm:text-lg text-foreground tracking-tight leading-none">
+                  Sign<span className="text-primary">Mate</span>
                 </span>
-                <span className="hidden sm:inline-block text-[9px] font-semibold text-muted-foreground uppercase tracking-widest mt-0.5">
-                  {language === "kh" ? "កាយវិការដៃខ្មែរ AI" : "Khmer Hand Sign AI"}
+                <span className="hidden sm:inline-block text-[9px] font-medium text-muted-foreground uppercase tracking-widest mt-0.5">
+                  {language === "kh" ? "កាយវិការដៃខ្មែរ AI" : "Khmer Sign AI"}
                 </span>
               </div>
             </Link>
           </div>
 
-          {/* ── CENTER: Desktop Navigation Pill ── */}
+          {/* ── CENTER: Clean Desktop Navigation ── */}
           <nav
             aria-label="Main Navigation"
-            className="hidden lg:flex items-center min-w-0 shrink px-1.5 py-1 rounded-full border border-border/70 bg-card/60 backdrop-blur-md shadow-sm"
+            className="hidden lg:flex items-center min-w-0 shrink gap-0.5 px-1 py-1 rounded-xl border border-border bg-card/80"
           >
             {navLinks.map((item) => {
               const Icon = item.icon;
@@ -250,10 +250,10 @@ export function Navbar() {
                   variant="ghost"
                   size="sm"
                   className={cn(
-                    "relative h-8 px-2.5 xl:px-3 text-xs font-medium rounded-full transition-all duration-200 gap-1.5 whitespace-nowrap shrink-0",
+                    "relative h-8 px-3 text-xs font-medium rounded-lg transition-colors duration-150 gap-1.5 whitespace-nowrap shrink-0",
                     item.isActive
-                      ? "bg-primary text-primary-foreground font-semibold shadow-sm hover:bg-primary/90 hover:text-primary-foreground"
-                      : "text-muted-foreground hover:text-foreground hover:bg-secondary/70"
+                      ? "bg-primary text-primary-foreground font-medium hover:bg-primary/90 hover:text-primary-foreground"
+                      : "text-muted-foreground hover:text-foreground hover:bg-secondary"
                   )}
                 >
                   <Link
@@ -267,9 +267,6 @@ export function Navbar() {
                   >
                     <Icon className="h-3.5 w-3.5" />
                     <span>{item.label}</span>
-                    {item.isActive && (
-                      <span className="w-1.5 h-1.5 rounded-full bg-primary-foreground animate-pulse" />
-                    )}
                   </Link>
                 </Button>
               );
@@ -277,12 +274,12 @@ export function Navbar() {
           </nav>
 
           {/* ── RIGHT: Quick Actions (Status, Language, Theme, Auth) ── */}
-          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {/* Offline Edge Indicator */}
             {!isOnline && (
               <Badge
                 variant="outline"
-                className="flex items-center gap-1.5 px-2.5 py-1 rounded-full border-amber-500/40 bg-amber-500/10 text-amber-400 text-[10px] font-semibold animate-pulse"
+                className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[10px] font-medium"
                 title={
                   language === "kh"
                     ? "ទម្រង់ក្រៅបណ្តាញ (Offline Edge Mode)"
@@ -302,7 +299,7 @@ export function Navbar() {
                 variant="outline"
                 size="sm"
                 onClick={() => void promptInstall()}
-                className="h-8 px-2.5 rounded-full border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 text-xs gap-1.5 font-semibold cursor-pointer shadow-xs"
+                className="h-8 px-2.5 rounded-lg border-primary/25 bg-primary/5 text-primary hover:bg-primary/10 text-xs gap-1.5 font-medium cursor-pointer"
                 title={
                   language === "kh" ? "ដំឡើងកម្មវិធី SignMate" : "Install SignMate App"
                 }
@@ -314,9 +311,9 @@ export function Navbar() {
               </Button>
             )}
 
-            {/* Live API Health Pill */}
+            {/* Subtle Live API Health Pill */}
             <div
-              className="hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-secondary/60 border border-border/70 text-[11px] font-medium text-muted-foreground"
+              className="hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-secondary/70 border border-border text-[11px] font-medium text-muted-foreground"
               title={`${t.nav.apiStatus}: ${
                 isApiHealthy === true
                   ? t.nav.online
@@ -325,14 +322,13 @@ export function Navbar() {
                   : t.nav.checking
               }`}
             >
-              <Activity className="h-3 w-3" />
               <div
                 className={cn(
                   "h-1.5 w-1.5 rounded-full transition-colors",
                   isApiHealthy === true
-                    ? "bg-green-500 animate-pulse shadow-[0_0_8px_rgba(34,197,94,0.6)]"
+                    ? "bg-primary"
                     : isApiHealthy === false
-                    ? "bg-destructive shadow-[0_0_8px_rgba(239,68,68,0.6)]"
+                    ? "bg-destructive"
                     : "bg-muted-foreground"
                 )}
               />
