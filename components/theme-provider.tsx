@@ -14,7 +14,7 @@ interface ThemeContextType {
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setThemeState] = useState<Theme>("dark");
+  const [theme, setThemeState] = useState<Theme>("light");
 
   const applyTheme = (newTheme: Theme) => {
     const root = document.documentElement;
@@ -36,12 +36,12 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         setThemeState(saved);
         applyTheme(saved);
       } else {
-        const initialTheme: Theme = "dark"; // Default to dark aesthetic
+        const initialTheme: Theme = "light"; // Default to Style 4 Warm Alabaster light aesthetic
         setThemeState(initialTheme);
         applyTheme(initialTheme);
       }
     } catch {
-      applyTheme("dark");
+      applyTheme("light");
     }
   }, []);
 
