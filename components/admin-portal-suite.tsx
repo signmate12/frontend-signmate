@@ -149,6 +149,15 @@ export function getSpecificDisplayRoles(roles: string[] = []): string[] {
   return ["user"];
 }
 
+export function hasActiveUploadedModel(modelInfo: ModelInfo | null): boolean {
+  return Boolean(
+    modelInfo &&
+      modelInfo.status === "active" &&
+      modelInfo.model_version &&
+      modelInfo.num_classes > 0
+  );
+}
+
 export interface AdminPortalSuiteProps {
   token: string | null | undefined;
   onReloadModel?: () => void;
@@ -211,6 +220,7 @@ export function AdminPortalSuite({
   const [rollingBack, setRollingBack] = useState(false);
 
   const previousModel = useMemo(() => modelVersions.find((m) => m.is_previous), [modelVersions]);
+  const hasActiveModel = useMemo(() => hasActiveUploadedModel(modelInfo), [modelInfo]);
 
   // Model Release History & Audited Retirement State
   const [modelReleases, setModelReleases] = useState<ModelReleaseItem[]>([]);
@@ -290,7 +300,7 @@ export function AdminPortalSuite({
 
   const availableTestingModels: ModelOption[] = useMemo(() => {
     const list: ModelOption[] = [];
-    if (modelInfo?.model_version) {
+    if (hasActiveModel && modelInfo?.model_version) {
       list.push({
         version: modelInfo.model_version,
         badge: "Active",
@@ -310,13 +320,13 @@ export function AdminPortalSuite({
       if (v.version && !list.some((m) => m.version === v.version)) {
         list.push({
           version: v.version,
-          badge: v.version === modelInfo?.model_version ? "Active" : "Archived",
+          badge: hasActiveModel && v.version === modelInfo?.model_version ? "Active" : "Archived",
           accuracy: v.test_accuracy,
         });
       }
     });
     return list;
-  }, [modelInfo, candidates, modelVersions]);
+  }, [hasActiveModel, modelInfo, candidates, modelVersions]);
 
   const openLiveTester = (version?: string) => {
     setLiveTesterModelVersion(version || modelInfo?.model_version || "");
@@ -1573,59 +1583,84 @@ export function AdminPortalSuite({
       {activeTab === "models" && (
         <div className="space-y-6 animate-in fade-in duration-200">
           {/* Active Model Live Banner */}
-          <div className="p-6 sm:p-7 rounded-3xl bg-gradient-to-r from-slate-900 via-slate-900 to-[#080d1a] border border-teal-500/20 text-white shadow-xl shadow-teal-950/15 flex flex-col lg:flex-row lg:items-center justify-between gap-6 relative overflow-hidden">
-            <div className="space-y-2 max-w-2xl">
-              <div className="flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
-                <span className="text-xs font-bold text-emerald-400 uppercase tracking-wider font-mono">
-                  {language === "kh" ? "ម៉ូដែលកំពុងដំណើរការផ្ទាល់" : "Active Production Checkpoint"}
-                </span>
-                <span className="px-2 py-0.5 rounded-md bg-teal-500/20 text-teal-300 font-mono text-[11px]">
-                  Centroid NPZ Classifier (cosine similarity)
-                </span>
+          <div className="p-6 sm:p-7 rounded-2xl bg-card border border-border text-foreground shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-6 relative overflow-hidden">
+            {hasActiveModel && modelInfo ? (
+              <div className="space-y-2 max-w-2xl">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
+                  <span className="text-xs font-semibold text-primary uppercase tracking-wider font-mono">
+                    {language === "kh" ? "ម៉ូដែលកំពុងដំណើរការផ្ទាល់" : "Active Production Checkpoint"}
+                  </span>
+                  <span className="px-2 py-0.5 rounded-md bg-primary/10 text-primary border border-primary/20 font-mono text-[11px]">
+                    Centroid NPZ Classifier (cosine similarity)
+                  </span>
+                </div>
+
+                <h2 className="text-2xl sm:text-3xl font-bold font-mono tracking-tight text-foreground">
+                  {modelInfo.model_version}
+                </h2>
+
+                <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+                  {language === "kh"
+                    ? "ម៉ូដែលបណ្តាញប្រសាទចាត់ថ្នាក់កាយវិការក្នុងពេលជាក់ស្តែង ជាមួយការបម្លែង 21 ចំណុចកូអរដោនេ 3D"
+                    : "High-accuracy spatio-temporal sign recognition engine with 21-joint 3D kinematic normalization and zero-downtime hot-reloading."}
+                </p>
               </div>
+            ) : (
+              <div className="space-y-2 max-w-2xl">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
+                  <span className="text-xs font-semibold text-amber-600 dark:text-amber-400 uppercase tracking-wider font-mono">
+                    {language === "kh" ? "មិនទាន់មានម៉ូដែលត្រូវបានបង្ហោះ" : "No Model Uploaded"}
+                  </span>
+                </div>
 
-              <h2 className="text-2xl sm:text-3xl font-black font-mono tracking-tight text-white">
-                {modelInfo?.model_version || "signmate-kh-v1"}
-              </h2>
+                <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+                  {language === "kh" ? "មិនទាន់មានម៉ូដែលសកម្មនៅឡើយទេ" : "No Active Model Deployed"}
+                </h2>
 
-              <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                {language === "kh"
-                  ? "ម៉ូដែលបណ្តាញប្រសាទចាត់ថ្នាក់កាយវិការក្នុងពេលជាក់ស្តែង ជាមួយការបម្លែង 21 ចំណុចកូអរដោនេ 3D"
-                  : "High-accuracy spatio-temporal sign recognition engine with 21-joint 3D kinematic normalization and zero-downtime hot-reloading."}
-              </p>
-            </div>
+                <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+                  {language === "kh"
+                    ? "សូមបង្ហោះឯកសារម៉ូដែល .npz ឬ .onnx ដែលបានបង្វឹករួច ដើម្បីបើកដំណើរការការសម្គាល់កាយវិការផ្ទាល់ ភាពសុក្រឹត្យ និងទិន្នន័យវាស់ស្ទង់ម៉ូដែល។"
+                    : "Upload a trained .npz or .onnx model package to enable live sign recognition, validation accuracy, and model metrics."}
+                </p>
+              </div>
+            )}
 
             <div className="flex flex-wrap items-center gap-3">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleReload}
-                disabled={reloading}
-                className="h-10 px-4 rounded-xl border-slate-700 bg-slate-800/80 text-white hover:bg-slate-700 text-xs font-semibold gap-2 cursor-pointer shadow-xs"
-              >
-                <RefreshCw className={`w-3.5 h-3.5 text-teal-400 ${reloading ? "animate-spin" : ""}`} />
-                <span>{reloading ? (language === "kh" ? "កំពុងផ្ទុកឡើងវិញ..." : "Reloading...") : (language === "kh" ? "ផ្ទុកឡើងវិញ" : "Reload Weights")}</span>
-              </Button>
+              {hasActiveModel && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleReload}
+                  disabled={reloading}
+                  className="h-10 px-4 rounded-xl border-border bg-background text-foreground hover:bg-muted text-xs font-semibold gap-2 cursor-pointer shadow-xs"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 text-primary ${reloading ? "animate-spin" : ""}`} />
+                  <span>{reloading ? (language === "kh" ? "កំពុងផ្ទុកឡើងវិញ..." : "Reloading...") : (language === "kh" ? "ផ្ទុកឡើងវិញ" : "Reload Weights")}</span>
+                </Button>
+              )}
 
               <Button
                 size="sm"
                 onClick={() => setIsUploadModalOpen(true)}
-                className="h-10 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold gap-2 cursor-pointer shadow-sm"
+                className="h-10 px-5 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold gap-2 cursor-pointer shadow-xs"
               >
-                <UploadCloud className="w-4 h-4 text-emerald-100" />
+                <UploadCloud className="w-4 h-4" />
                 <span>{language === "kh" ? "បង្ហោះម៉ូដែលថ្មី" : "Upload New Model"}</span>
               </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => openLiveTester(modelInfo?.model_version)}
-                className="h-10 px-4 rounded-xl border-teal-500/40 bg-teal-950/30 hover:bg-teal-900/50 text-teal-200 text-xs font-bold gap-2 cursor-pointer shadow-xs"
-              >
-                <Camera className="w-4 h-4 text-teal-400" />
-                <span>{language === "kh" ? "សាកល្បងផ្ទាល់ជាមួយកាមេរ៉ា" : "Live Camera Test"}</span>
-              </Button>
 
+              {hasActiveModel && modelInfo && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => openLiveTester(modelInfo.model_version)}
+                  className="h-10 px-4 rounded-xl border-primary/30 bg-primary/10 hover:bg-primary/15 text-primary text-xs font-bold gap-2 cursor-pointer shadow-xs"
+                >
+                  <Camera className="w-4 h-4" />
+                  <span>{language === "kh" ? "សាកល្បងផ្ទាល់ជាមួយកាមេរ៉ា" : "Live Camera Test"}</span>
+                </Button>
+              )}
 
               {previousModel && (
                 <Button
@@ -1633,12 +1668,12 @@ export function AdminPortalSuite({
                   size="sm"
                   onClick={handleRollbackModel}
                   disabled={rollingBack || reloading}
-                  className="h-10 px-4 rounded-xl border-amber-500/50 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20 text-xs font-semibold gap-2 cursor-pointer shadow-xs"
+                  className="h-10 px-4 rounded-xl border-amber-500/50 bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 text-xs font-semibold gap-2 cursor-pointer shadow-xs"
                 >
                   {rollingBack ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
                   ) : (
-                    <RotateCcw className="w-3.5 h-3.5 text-amber-400" />
+                    <RotateCcw className="w-3.5 h-3.5 text-amber-500" />
                   )}
                   <span>
                     {rollingBack
@@ -1650,52 +1685,56 @@ export function AdminPortalSuite({
             </div>
           </div>
 
-          {/* Model Metrics Stat Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="p-4 rounded-2xl bg-white dark:bg-[#080d1a] border border-slate-200 dark:border-slate-800/80 shadow-xs">
-              <div className="flex items-center justify-between text-slate-500 text-[11px] font-bold uppercase tracking-wider">
-                <span>Validation Accuracy</span>
-                <Award className="w-4 h-4 text-emerald-500" />
+          {/* Model Metrics Stat Grid (only shown when a real model is uploaded & active) */}
+          {hasActiveModel && modelInfo && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="p-4 rounded-2xl bg-card border border-border shadow-xs">
+                <div className="flex items-center justify-between text-muted-foreground text-[11px] font-semibold uppercase tracking-wider">
+                  <span>Validation Accuracy</span>
+                  <Award className="w-4 h-4 text-primary" />
+                </div>
+                <div className="mt-2 text-2xl font-bold text-foreground font-mono">
+                  {modelInfo.test_accuracy != null ? `${(modelInfo.test_accuracy * 100).toFixed(1)}%` : "—"}
+                </div>
+                <p className="text-[11px] text-muted-foreground mt-0.5">
+                  {modelInfo.test_accuracy != null ? "Test evaluation accuracy score" : "Not reported in model metadata"}
+                </p>
               </div>
-              <div className="mt-2 text-2xl font-black text-slate-900 dark:text-white font-mono">
-                {modelInfo?.test_accuracy ? `${(modelInfo.test_accuracy * 100).toFixed(1)}%` : "96.8%"}
-              </div>
-              <p className="text-[11px] text-slate-500 mt-0.5">Test evaluation accuracy score</p>
-            </div>
 
-            <div className="p-4 rounded-2xl bg-white dark:bg-[#080d1a] border border-slate-200 dark:border-slate-800/80 shadow-xs">
-              <div className="flex items-center justify-between text-slate-500 text-[11px] font-bold uppercase tracking-wider">
-                <span>Supported Classes</span>
-                <Cpu className="w-4 h-4 text-cyan-500" />
+              <div className="p-4 rounded-2xl bg-card border border-border shadow-xs">
+                <div className="flex items-center justify-between text-muted-foreground text-[11px] font-semibold uppercase tracking-wider">
+                  <span>Supported Classes</span>
+                  <Cpu className="w-4 h-4 text-primary" />
+                </div>
+                <div className="mt-2 text-2xl font-bold text-foreground font-mono">
+                  {modelInfo.num_classes} <span className="text-sm font-medium text-muted-foreground">Signs</span>
+                </div>
+                <p className="text-[11px] text-muted-foreground mt-0.5">Active classified vocabulary gestures</p>
               </div>
-              <div className="mt-2 text-2xl font-black text-slate-900 dark:text-white font-mono">
-                {modelInfo?.num_classes || 10} <span className="text-sm font-semibold text-slate-400">Signs</span>
-              </div>
-              <p className="text-[11px] text-slate-500 mt-0.5">Active classified vocabulary gestures</p>
-            </div>
 
-            <div className="p-4 rounded-2xl bg-white dark:bg-[#080d1a] border border-slate-200 dark:border-slate-800/80 shadow-xs">
-              <div className="flex items-center justify-between text-slate-500 text-[11px] font-bold uppercase tracking-wider">
-                <span>Feature Dimensions</span>
-                <Sparkles className="w-4 h-4 text-purple-500" />
+              <div className="p-4 rounded-2xl bg-card border border-border shadow-xs">
+                <div className="flex items-center justify-between text-muted-foreground text-[11px] font-semibold uppercase tracking-wider">
+                  <span>Feature Dimensions</span>
+                  <Sparkles className="w-4 h-4 text-primary" />
+                </div>
+                <div className="mt-2 text-2xl font-bold text-foreground font-mono">
+                  {modelInfo.feature_dimension || "—"}
+                </div>
+                <p className="text-[11px] text-muted-foreground mt-0.5">21 joints × 3D coordinates (x, y, z)</p>
               </div>
-              <div className="mt-2 text-2xl font-black text-slate-900 dark:text-white font-mono">
-                {modelInfo?.feature_dimension || 63}
-              </div>
-              <p className="text-[11px] text-slate-500 mt-0.5">21 joints × 3D coordinates (x, y, z)</p>
-            </div>
 
-            <div className="p-4 rounded-2xl bg-white dark:bg-[#080d1a] border border-slate-200 dark:border-slate-800/80 shadow-xs">
-              <div className="flex items-center justify-between text-slate-500 text-[11px] font-bold uppercase tracking-wider">
-                <span>Temporal Window</span>
-                <Clock className="w-4 h-4 text-amber-500" />
+              <div className="p-4 rounded-2xl bg-card border border-border shadow-xs">
+                <div className="flex items-center justify-between text-muted-foreground text-[11px] font-semibold uppercase tracking-wider">
+                  <span>Temporal Window</span>
+                  <Clock className="w-4 h-4 text-primary" />
+                </div>
+                <div className="mt-2 text-2xl font-bold text-foreground font-mono">
+                  {modelInfo.frame_window || "—"} <span className="text-sm font-medium text-muted-foreground">Frames</span>
+                </div>
+                <p className="text-[11px] text-muted-foreground mt-0.5">Rolling landmark sequence buffer</p>
               </div>
-              <div className="mt-2 text-2xl font-black text-slate-900 dark:text-white font-mono">
-                {modelInfo?.frame_window || 30} <span className="text-sm font-semibold text-slate-400">Frames</span>
-              </div>
-              <p className="text-[11px] text-slate-500 mt-0.5">Rolling landmark sequence buffer</p>
             </div>
-          </div>
+          )}
 
           {/* Model Versions Management Table */}
           <div className="rounded-3xl bg-white dark:bg-[#080d1a] border border-slate-200 dark:border-slate-800/80 shadow-xs overflow-hidden">
