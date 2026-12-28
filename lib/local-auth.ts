@@ -29,6 +29,7 @@ export type LocalAuthResponse = {
   refresh_token: string;
   token_type: string;
   expires_in: number;
+  session_expires_in?: number;
   user: LocalAuthUser;
 };
 
@@ -36,6 +37,8 @@ export type StoredAuthSession = {
   accessToken: string;
   refreshToken: string;
   expiresAt: number;
+  sessionExpiresAt: number;
+  rememberMe: boolean;
   user: LocalAuthUser;
 };
 
@@ -108,17 +111,47 @@ export function parseJwtToTokenParsed(token: string, fallbackUser?: LocalAuthUse
   };
 }
 
+export function clearStoredSession(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.removeItem(SESSION_STORAGE_KEY);
+  } catch {
+    // Ignore
+  }
+  try {
+    window.localStorage.removeItem(SESSION_STORAGE_KEY);
+  } catch {
+    // Ignore
+  }
+}
+
 export function loadStoredSession(): StoredAuthSession | null {
   if (typeof window === "undefined") return null;
   try {
-    const raw = window.localStorage.getItem(SESSION_STORAGE_KEY);
+    const fromSession = window.sessionStorage.getItem(SESSION_STORAGE_KEY);
+    const fromLocal = fromSession ? null : window.localStorage.getItem(SESSION_STORAGE_KEY);
+    const raw = fromSession ?? fromLocal;
     if (!raw) return null;
+
     const parsed = JSON.parse(raw) as Partial<StoredAuthSession>;
     if (!parsed.accessToken || !parsed.refreshToken || !parsed.user) return null;
+
+    const expiresAt = typeof parsed.expiresAt === "number" ? parsed.expiresAt : 0;
+    const hasSessionExpiry = typeof parsed.sessionExpiresAt === "number" && parsed.sessionExpiresAt > 0;
+    const sessionExpiresAt = hasSessionExpiry ? (parsed.sessionExpiresAt as number) : expiresAt;
+
+    // Enforce absolute session deadline (and expire legacy sessions lacking sessionExpiresAt once access token expires)
+    if (sessionExpiresAt <= Date.now()) {
+      clearStoredSession();
+      return null;
+    }
+
     return {
       accessToken: parsed.accessToken,
       refreshToken: parsed.refreshToken,
-      expiresAt: typeof parsed.expiresAt === "number" ? parsed.expiresAt : 0,
+      expiresAt,
+      sessionExpiresAt,
+      rememberMe: typeof parsed.rememberMe === "boolean" ? parsed.rememberMe : Boolean(fromLocal),
       user: parsed.user,
     };
   } catch {
@@ -126,30 +159,34 @@ export function loadStoredSession(): StoredAuthSession | null {
   }
 }
 
-export function saveStoredSession(response: LocalAuthResponse): StoredAuthSession {
+export function saveStoredSession(response: LocalAuthResponse, rememberMe = false): StoredAuthSession {
+  const defaultSessionSeconds = rememberMe ? 86400 : 43200;
+  const sessionTtlSeconds = Math.max(60, response.session_expires_in || defaultSessionSeconds);
+  const accessTtlSeconds = Math.max(60, response.expires_in || 1800);
+  const now = Date.now();
   const session: StoredAuthSession = {
     accessToken: response.access_token,
     refreshToken: response.refresh_token,
-    expiresAt: Date.now() + Math.max(60, response.expires_in || 3600) * 1000,
+    expiresAt: now + accessTtlSeconds * 1000,
+    sessionExpiresAt: now + sessionTtlSeconds * 1000,
+    rememberMe: Boolean(rememberMe),
     user: response.user,
   };
   if (typeof window !== "undefined") {
+    const serialized = JSON.stringify(session);
     try {
-      window.localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
+      if (rememberMe) {
+        window.sessionStorage.removeItem(SESSION_STORAGE_KEY);
+        window.localStorage.setItem(SESSION_STORAGE_KEY, serialized);
+      } else {
+        window.localStorage.removeItem(SESSION_STORAGE_KEY);
+        window.sessionStorage.setItem(SESSION_STORAGE_KEY, serialized);
+      }
     } catch {
       // Ignore storage quota errors
     }
   }
   return session;
-}
-
-export function clearStoredSession(): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.removeItem(SESSION_STORAGE_KEY);
-  } catch {
-    // Ignore
-  }
 }
 
 async function readAuthResponse(response: Response, fallbackMessage: string): Promise<LocalAuthResponse> {
@@ -175,12 +212,15 @@ export async function loginWithPassword(
   apiUrl: string,
   identifier: string,
   password: string,
-  fetcher: typeof fetch = fetch,
+  rememberMeOrFetcher: boolean | typeof fetch = false,
+  maybeFetcher?: typeof fetch,
 ): Promise<LocalAuthResponse> {
+  const rememberMe = typeof rememberMeOrFetcher === "boolean" ? rememberMeOrFetcher : false;
+  const fetcher = typeof rememberMeOrFetcher === "function" ? rememberMeOrFetcher : (maybeFetcher ?? fetch);
   const response = await fetcher(`${apiUrl.replace(/\/$/, "")}/api/v1/auth/login`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ identifier: identifier.trim(), password }),
+    body: JSON.stringify({ identifier: identifier.trim(), password, remember_me: rememberMe }),
   });
   return readAuthResponse(response, "Invalid email/username or password");
 }
@@ -192,6 +232,7 @@ export async function registerWithPassword(
     password: string;
     displayName?: string;
     username?: string;
+    rememberMe?: boolean;
   },
   fetcher: typeof fetch = fetch,
 ): Promise<LocalAuthResponse> {
@@ -203,6 +244,7 @@ export async function registerWithPassword(
       password: params.password,
       display_name: params.displayName?.trim() || undefined,
       username: params.username?.trim() || undefined,
+      remember_me: Boolean(params.rememberMe),
     }),
   });
   return readAuthResponse(response, "Registration failed");
@@ -219,4 +261,17 @@ export async function refreshLocalSession(
     body: JSON.stringify({ refresh_token: refreshToken }),
   });
   return readAuthResponse(response, "Session expired. Please sign in again.");
+}
+
+export async function logoutSession(
+  apiUrl: string,
+  fetcher: typeof fetch = fetch,
+): Promise<void> {
+  try {
+    await fetcher(`${apiUrl.replace(/\/$/, "")}/api/v1/auth/logout`, {
+      method: "POST",
+    });
+  } catch {
+    // Best-effort logout acknowledgement
+  }
 }
