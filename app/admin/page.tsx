@@ -26,10 +26,12 @@ export default function AdminPage() {
 
   if (!isReady) {
     return (
-      <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center bg-slate-50 dark:bg-[#060a14]">
-        <div className="flex flex-col items-center gap-3 text-slate-500">
-          <Loader2 className="w-8 h-8 animate-spin text-teal-600 dark:text-teal-400" />
-          <span className="text-xs font-medium font-mono">Authenticating System Access...</span>
+      <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center bg-background">
+        <div className="flex flex-col items-center gap-3 text-muted-foreground">
+          <Loader2 className="w-7 h-7 animate-spin text-primary" />
+          <span className="text-xs font-medium">
+            {language === "kh" ? "កំពុងផ្ទៀងផ្ទាត់សិទ្ធិ..." : "Verifying administrator access..."}
+          </span>
         </div>
       </div>
     );
@@ -37,22 +39,22 @@ export default function AdminPage() {
 
   if (!isAuthenticated) {
     return (
-      <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center p-4 bg-slate-50 dark:bg-[#060a14]">
-        <div className="max-w-md w-full p-8 rounded-3xl bg-white dark:bg-[#0c111f] border border-slate-200 dark:border-slate-800 text-center space-y-4 shadow-xl">
-          <div className="w-14 h-14 rounded-2xl bg-teal-500/10 text-teal-600 dark:text-teal-400 flex items-center justify-center mx-auto border border-teal-500/20">
-            <Shield className="w-7 h-7" />
+      <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center p-4 bg-background">
+        <div className="max-w-md w-full p-8 rounded-2xl bg-card border border-border text-center space-y-4 shadow-sm">
+          <div className="w-12 h-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center mx-auto border border-primary/20">
+            <Shield className="w-6 h-6" />
           </div>
-          <h2 className="text-xl font-black text-slate-900 dark:text-white">
+          <h2 className="text-xl font-semibold tracking-tight text-foreground">
             {language === "kh" ? "ទាមទារការចូលគណនី" : "Authentication Required"}
           </h2>
-          <p className="text-xs text-slate-500">
+          <p className="text-sm text-muted-foreground">
             {language === "kh"
               ? "សូមចូលគណនីជាអ្នកគ្រប់គ្រងដើម្បីចូលប្រើផ្ទាំងរដ្ឋបាលនេះ"
               : "Please sign in with administrator credentials to access the governance console."}
           </p>
           <Button
             onClick={() => login()}
-            className="w-full h-10 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-bold text-xs cursor-pointer shadow-md shadow-teal-900/20"
+            className="w-full h-10 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-medium text-sm cursor-pointer"
           >
             {language === "kh" ? "ចូលគណនីឥឡូវនេះ" : "Sign In Now"}
           </Button>
@@ -63,60 +65,60 @@ export default function AdminPage() {
 
   if (!isAdmin) {
     return (
-      <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center p-4 bg-slate-50 dark:bg-[#060a14]">
-        <div className="max-w-md w-full p-8 rounded-3xl bg-white dark:bg-[#0c111f] border border-slate-200 dark:border-slate-800 text-center space-y-4 shadow-xl">
-          <div className="w-14 h-14 rounded-2xl bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto border border-rose-500/20">
-            <Shield className="w-7 h-7" />
+      <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center p-4 bg-background">
+        <div className="max-w-md w-full p-8 rounded-2xl bg-card border border-border text-center space-y-4 shadow-sm">
+          <div className="w-12 h-12 rounded-2xl bg-destructive/10 text-destructive flex items-center justify-center mx-auto border border-destructive/20">
+            <Shield className="w-6 h-6" />
           </div>
-          <h2 className="text-xl font-black text-slate-900 dark:text-white">
+          <h2 className="text-xl font-semibold tracking-tight text-foreground">
             {language === "kh" ? "គ្មានសិទ្ធិចូលប្រើប្រាស់" : "Access Restricted"}
           </h2>
-          <p className="text-xs text-slate-500">
+          <p className="text-sm text-muted-foreground">
             {language === "kh"
               ? "គណនីរបស់អ្នកមិនមានតួនាទីជាអ្នកគ្រប់គ្រង (Admin) ទេ។"
               : "Your current account is authenticated but lacks required administrative privileges."}
           </p>
-          <Link href="/dashboard">
-            <Button
-              variant="outline"
-              className="w-full h-10 rounded-xl text-xs font-semibold cursor-pointer border-slate-200 dark:border-slate-800 mt-2"
-            >
+          <Button
+            asChild
+            variant="outline"
+            className="w-full h-10 rounded-xl text-sm font-medium border-border"
+          >
+            <Link href="/dashboard">
               ← {language === "kh" ? "ត្រឡប់ទៅផ្ទាំងគ្រប់គ្រង" : "Return to Dashboard"}
-            </Button>
-          </Link>
+            </Link>
+          </Button>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] bg-slate-50/60 dark:bg-[#050811] text-slate-900 dark:text-white">
-      {/* Top Navigation Bar */}
-      <header className="sticky top-16 z-30 border-b border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-[#080d1a]/80 backdrop-blur-md">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+    <div className="min-h-[calc(100vh-4rem)] bg-background text-foreground">
+      {/* Clean Sticky Admin Sub-Header */}
+      <header className="sticky top-16 z-30 border-b border-border bg-background/90 backdrop-blur-md">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <Link href="/dashboard">
-              <Button
-                variant="ghost"
-                size="sm"
-                className="rounded-xl text-xs text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white gap-1.5 cursor-pointer h-9 px-3"
-              >
-                <ArrowLeft className="w-4 h-4" />
+            <Button
+              asChild
+              variant="ghost"
+              size="sm"
+              className="rounded-lg text-xs text-muted-foreground hover:text-foreground gap-1.5 h-8 px-2.5"
+            >
+              <Link href="/dashboard">
+                <ArrowLeft className="w-3.5 h-3.5" />
                 <span>{language === "kh" ? "ផ្ទាំងគ្រប់គ្រង" : "Dashboard"}</span>
-              </Button>
-            </Link>
-            <div className="h-4 w-px bg-slate-200 dark:bg-slate-800" />
-            <span className="text-xs font-mono font-semibold text-slate-400">
-              SignMate Enterprise Console
+              </Link>
+            </Button>
+            <div className="h-4 w-px bg-border" />
+            <span className="text-xs font-medium text-muted-foreground">
+              {language === "kh" ? "ផ្ទាំងគ្រប់គ្រងប្រព័ន្ធ SignMate" : "SignMate Admin Console"}
             </span>
           </div>
 
-          <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-rose-500/10 border border-rose-500/20 text-rose-600 dark:text-rose-400">
-              <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
-              <span>Admin Role Verified</span>
-            </span>
-          </div>
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-primary/10 border border-primary/20 text-primary">
+            <span className="w-1.5 h-1.5 rounded-full bg-primary" />
+            <span>{language === "kh" ? "អ្នកគ្រប់គ្រង" : "Admin Verified"}</span>
+          </span>
         </div>
       </header>
 
