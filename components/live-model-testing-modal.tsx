@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, useCallback } from "react";
-import { FilesetResolver, HandLandmarker } from "@mediapipe/tasks-vision";
+import type { HandLandmarker } from "@mediapipe/tasks-vision";
+import { createResilientHandLandmarker } from "@/lib/mediapipe-loader";
 import {
   Camera,
   Loader2,
@@ -45,11 +46,6 @@ export type LiveModelTestingModalProps = {
   initialModelVersion?: string;
   availableModels?: ModelOption[];
 };
-
-const MODEL_URL =
-  "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
-const LOCAL_WASM_PATH = "/mediapipe/wasm";
-const CDN_WASM_URL = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.0.1/wasm";
 
 type HistoryEntry = {
   id: string;
@@ -282,30 +278,7 @@ export function LiveModelTestingModal({
         });
       }
 
-      let vision;
-      try {
-        vision = await FilesetResolver.forVisionTasks(LOCAL_WASM_PATH);
-      } catch {
-        vision = await FilesetResolver.forVisionTasks(CDN_WASM_URL);
-      }
-
-      let landmarker: HandLandmarker;
-      try {
-        landmarker = await HandLandmarker.createFromOptions(vision, {
-          baseOptions: { modelAssetPath: MODEL_URL, delegate: "GPU" },
-          runningMode: "VIDEO",
-          numHands: 2,
-        });
-      } catch {
-        landmarker = await HandLandmarker.createFromOptions(vision, {
-          baseOptions: { modelAssetPath: MODEL_URL, delegate: "CPU" },
-          runningMode: "VIDEO",
-          numHands: 2,
-        });
-      }
-
       streamRef.current = stream;
-      landmarkerRef.current = landmarker;
 
       if (!videoRef.current) throw new Error("Video element is unavailable");
 
@@ -318,6 +291,9 @@ export function LiveModelTestingModal({
         videoRef.current.onloadedmetadata = () => resolve();
         setTimeout(resolve, 500);
       });
+
+      const landmarker = await createResilientHandLandmarker(2);
+      landmarkerRef.current = landmarker;
 
       await videoRef.current.play();
       setRunning(true);

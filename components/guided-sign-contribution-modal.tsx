@@ -186,17 +186,8 @@ export function GuidedSignContributionModal({
       }
 
       if (!handLandmarkerRef.current) {
-        const vision = await import("@mediapipe/tasks-vision");
-        const resolver = await vision.FilesetResolver.forVisionTasks("/mediapipe/wasm");
-        handLandmarkerRef.current = await vision.HandLandmarker.createFromOptions(resolver, {
-          baseOptions: {
-            modelAssetPath:
-              "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
-            delegate: "GPU",
-          },
-          runningMode: "VIDEO",
-          numHands: 2,
-        });
+        const { createResilientHandLandmarker } = await import("@/lib/mediapipe-loader");
+        handLandmarkerRef.current = await createResilientHandLandmarker(2);
       }
       setCameraReady(true);
     } catch (err) {

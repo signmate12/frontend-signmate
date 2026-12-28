@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, useCallback } from "react";
-import { FilesetResolver, HandLandmarker } from "@mediapipe/tasks-vision";
+import type { HandLandmarker } from "@mediapipe/tasks-vision";
+import { createResilientHandLandmarker } from "@/lib/mediapipe-loader";
 import {
   Camera,
   Loader2,
@@ -84,12 +85,6 @@ type Props = {
   onStartPracticeTarget?: (target: string) => void;
   onExportTranscript?: () => void;
 };
-
-const MODEL_URL =
-  "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
-const LOCAL_WASM_PATH = "/mediapipe/wasm";
-const CDN_WASM_URL =
-  "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.0.1/wasm";
 
 export function CameraPredictor({
   apiUrl,
@@ -484,38 +479,9 @@ export function CameraPredictor({
         }
       }
 
-      // 3. Load MediaPipe vision wasm (local with CDN fallback)
-      onStatus(language === "kh" ? "កំពុងដំណើរការម៉ូដែលតាមដានដៃ…" : "Loading hand detection model…");
-      let vision;
-      try {
-        vision = await FilesetResolver.forVisionTasks(LOCAL_WASM_PATH);
-      } catch {
-        // Fallback to version 1.0.1 CDN
-        vision = await FilesetResolver.forVisionTasks(CDN_WASM_URL);
-      }
-
-      // 4. Create HandLandmarker (GPU with CPU fallback)
-      let landmarker: HandLandmarker;
-      try {
-        landmarker = await HandLandmarker.createFromOptions(vision, {
-          baseOptions: { modelAssetPath: MODEL_URL, delegate: "GPU" },
-          runningMode: "VIDEO",
-          numHands: 2,
-        });
-      } catch {
-        // Fallback to CPU delegate if GPU/WebGL is unavailable
-        landmarker = await HandLandmarker.createFromOptions(vision, {
-          baseOptions: { modelAssetPath: MODEL_URL, delegate: "CPU" },
-          runningMode: "VIDEO",
-          numHands: 2,
-        });
-      }
-
+      // Attach stream immediately so the user sees camera preview while MediaPipe loads
       streamRef.current = stream;
-      landmarkerRef.current = landmarker;
-
       if (!videoRef.current) throw new Error("Camera preview element is unavailable");
-      
       videoRef.current.srcObject = stream;
       videoRef.current.playsInline = true;
       videoRef.current.muted = true;
@@ -525,8 +491,13 @@ export function CameraPredictor({
         videoRef.current.onloadedmetadata = () => resolve();
         setTimeout(resolve, 500);
       });
-
       await videoRef.current.play();
+
+      // 3. Load MediaPipe HandLandmarker (local WASM + CDN + GPU/CPU fallback)
+      onStatus(language === "kh" ? "កំពុងដំណើរការម៉ូដែលតាមដានដៃ…" : "Loading hand detection model…");
+      const landmarker = await createResilientHandLandmarker(2);
+      landmarkerRef.current = landmarker;
+
       setRunning(true);
       onStatus(language === "kh" ? "កាមេរ៉ារួចរាល់ — សូមបង្ហាញកាយវិការដៃដើម្បីបកប្រែ។" : "Camera ready — show a hand sign to predict.");
       processFrame();
