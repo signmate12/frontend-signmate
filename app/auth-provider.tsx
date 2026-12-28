@@ -7,6 +7,7 @@ import {
   clearStoredSession,
   loadStoredSession,
   loginWithPassword,
+  logoutSession,
   parseJwtToTokenParsed,
   refreshLocalSession,
   registerWithPassword,
@@ -33,12 +34,17 @@ type AuthContextValue = {
   handleSessionExpired: () => Promise<void>;
   login: (options?: AuthRedirectOptions | unknown) => Promise<void>;
   register: (options?: AuthRedirectOptions | unknown) => Promise<void>;
-  loginWithCredentials: (identifier: string, password: string) => Promise<LocalAuthResponse>;
+  loginWithCredentials: (
+    identifier: string,
+    password: string,
+    rememberMe?: boolean,
+  ) => Promise<LocalAuthResponse>;
   registerWithCredentials: (params: {
     email: string;
     password: string;
     displayName?: string;
     username?: string;
+    rememberMe?: boolean;
   }) => Promise<LocalAuthResponse>;
   logout: (options?: AuthRedirectOptions | unknown) => Promise<void>;
   token: string | undefined;
@@ -98,8 +104,8 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
     userRef.current = user;
   }, [user]);
 
-  const applyLocalAuthResponse = useCallback((res: LocalAuthResponse) => {
-    const session = saveStoredSession(res);
+  const applyLocalAuthResponse = useCallback((res: LocalAuthResponse, rememberMe = false) => {
+    const session = saveStoredSession(res, rememberMe);
     const parsed = parseJwtToTokenParsed(session.accessToken, session.user);
     tokenRef.current = session.accessToken;
     userRef.current = parsed;
@@ -137,7 +143,15 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
     setProfile(null);
     setProfileError(null);
 
-    router.replace(`/login?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`);
+    const currentRedirect = window.location.pathname + window.location.search;
+    const isAuthPage =
+      window.location.pathname === "/login" ||
+      window.location.pathname === "/register" ||
+      window.location.pathname === "/signup";
+    const target = isAuthPage
+      ? "/login?reason=session_expired"
+      : `/login?reason=session_expired&redirect=${encodeURIComponent(currentRedirect)}`;
+    router.replace(target);
   }, [router]);
 
   const refreshProfile = useCallback(async (profileOverride?: Profile) => {
@@ -164,10 +178,10 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
     } catch (error) {
       if (error instanceof ProfileApiError && error.status === 401) {
         const stored = loadStoredSession();
-        if (stored?.refreshToken) {
+        if (stored?.refreshToken && stored.sessionExpiresAt > Date.now()) {
           try {
             const refreshed = await refreshLocalSession(apiUrl, stored.refreshToken);
-            const nextSession = applyLocalAuthResponse(refreshed);
+            const nextSession = applyLocalAuthResponse(refreshed, stored.rememberMe);
             const retryProfile = await getMyProfile(apiUrl, nextSession.accessToken);
             setProfile(retryProfile);
             return retryProfile;
@@ -212,10 +226,45 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
   useEffect(() => {
     let active = true;
 
+    const validateAndRefreshSession = () => {
+      const stored = loadStoredSession();
+      if (!stored) {
+        if (tokenRef.current) {
+          void handleSessionExpired();
+        }
+        return;
+      }
+      if (stored.sessionExpiresAt <= Date.now()) {
+        void handleSessionExpired();
+        return;
+      }
+      if (stored.expiresAt <= Date.now() + 5 * 60_000) {
+        void refreshLocalSession(apiUrl, stored.refreshToken)
+          .then((res) => {
+            applyLocalAuthResponse(res, stored.rememberMe);
+          })
+          .catch(() => {
+            void handleSessionExpired();
+          });
+      }
+    };
+
     const initLocal = async () => {
       const stored = loadStoredSession();
       if (!stored) {
         if (active) setIsReady(true);
+        return;
+      }
+
+      if (stored.sessionExpiresAt <= Date.now()) {
+        clearStoredSession();
+        if (active) {
+          setIsAuthenticated(false);
+          setUser(null);
+          setToken(undefined);
+          setProfile(null);
+          setIsReady(true);
+        }
         return;
       }
 
@@ -224,7 +273,7 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
         try {
           const refreshed = await refreshLocalSession(apiUrl, stored.refreshToken);
           if (!active) return;
-          applyLocalAuthResponse(refreshed);
+          applyLocalAuthResponse(refreshed, stored.rememberMe);
           void refreshProfile();
         } catch {
           clearStoredSession();
@@ -253,30 +302,31 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
 
     void initLocal();
 
-    const interval = window.setInterval(() => {
-      const stored = loadStoredSession();
-      if (!stored) return;
-      if (stored.expiresAt <= Date.now() + 5 * 60_000) {
-        void refreshLocalSession(apiUrl, stored.refreshToken)
-          .then((res) => {
-            applyLocalAuthResponse(res);
-          })
-          .catch(() => {
-            void handleSessionExpired();
-          });
+    const interval = window.setInterval(validateAndRefreshSession, 60_000);
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        validateAndRefreshSession();
       }
-    }, 60_000);
+    };
+    const onFocus = () => {
+      validateAndRefreshSession();
+    };
+
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("focus", onFocus);
 
     return () => {
       active = false;
       window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("focus", onFocus);
     };
   }, [applyLocalAuthResponse, handleSessionExpired, refreshProfile]);
 
   const loginWithCredentials = useCallback(
-    async (identifier: string, password: string): Promise<LocalAuthResponse> => {
-      const response = await loginWithPassword(apiUrl, identifier, password);
-      applyLocalAuthResponse(response);
+    async (identifier: string, password: string, rememberMe = false): Promise<LocalAuthResponse> => {
+      const response = await loginWithPassword(apiUrl, identifier, password, rememberMe);
+      applyLocalAuthResponse(response, rememberMe);
       void refreshProfile();
       return response;
     },
@@ -289,9 +339,10 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
       password: string;
       displayName?: string;
       username?: string;
+      rememberMe?: boolean;
     }): Promise<LocalAuthResponse> => {
       const response = await registerWithPassword(apiUrl, params);
-      applyLocalAuthResponse(response);
+      applyLocalAuthResponse(response, Boolean(params.rememberMe));
       void refreshProfile();
       return response;
     },
@@ -321,7 +372,7 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
         }
       } else if (typeof window !== "undefined") {
         const currentPath = window.location.pathname;
-        if (currentPath !== "/" && currentPath !== "/login" && currentPath !== "/register") {
+        if (currentPath !== "/" && currentPath !== "/login" && currentPath !== "/register" && currentPath !== "/signup") {
           redirectTarget = window.location.pathname + window.location.search;
         }
       }
@@ -344,6 +395,7 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
         ? (options as AuthRedirectOptions)
         : undefined;
 
+    void logoutSession(apiUrl);
     clearStoredSession();
     tokenRef.current = undefined;
     userRef.current = null;
@@ -363,7 +415,7 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
         // fall through
       }
     }
-    router.push("/");
+    router.push("/login?logged_out=1");
   }, [router]);
 
   const value = useMemo(() => ({

@@ -4,7 +4,8 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "copy-wasm": "node -e \"const fs=require('fs'),p=require('path');const src=p.join('node_modules','@mediapipe','tasks-vision','wasm');const dst=p.join('public','mediapipe','wasm');if(fs.existsSync(src)){fs.mkdirSync(dst,{recursive:true});for(const f of fs.readdirSync(src))fs.copyFileSync(p.join(src,f),p.join(dst,f));}\"",
+    "build": "npm run copy-wasm && next build",
     "start": "next start",
     "lint": "eslint .",
     "test": "vitest run"

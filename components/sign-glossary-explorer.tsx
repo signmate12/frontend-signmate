@@ -231,14 +231,14 @@ export function SignGlossaryExplorer() {
     <section id="glossary" className="py-16 sm:py-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full">
       {/* Header */}
       <div className="text-center max-w-3xl mx-auto mb-10 space-y-3">
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 border border-primary/20 text-primary text-xs font-semibold">
+        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/8 border border-primary/20 text-primary text-xs font-medium">
           <BookOpen className="w-3.5 h-3.5" />
           <span>
             {language === "kh" ? "បណ្ណាល័យកាយវិការខ្មែរ" : "Cambodian Sign Glossary"}
           </span>
         </div>
 
-        <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-foreground">
+        <h2 className="text-3xl sm:text-4xl font-semibold tracking-tight text-foreground">
           {language === "kh" ? "ស្វែងយល់កាយវិការភាសាសញ្ញា" : "Explore Everyday Cambodian Signs"}
         </h2>
 
@@ -252,7 +252,7 @@ export function SignGlossaryExplorer() {
           <Button
             type="button"
             onClick={() => setIsQuizOpen(true)}
-            className="rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs sm:text-sm font-bold gap-2 px-5 h-10 shadow-md shadow-emerald-900/20 cursor-pointer"
+            className="rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs sm:text-sm font-medium gap-2 px-5 h-10 shadow-xs cursor-pointer"
           >
             <Award className="w-4 h-4" />
             <span>
@@ -309,28 +309,27 @@ export function SignGlossaryExplorer() {
 
       {/* Signs Cards Grid */}
       {filteredSigns.length === 0 ? (
-        <div className="rounded-2xl border border-border/80 bg-card p-12 text-center text-muted-foreground card-cinematic animate-stagger-up">
-          <BookOpen className="w-8 h-8 mx-auto mb-2 opacity-40 animate-scale-pulse" />
+        <div className="rounded-2xl border border-border bg-card p-12 text-center text-muted-foreground">
+          <BookOpen className="w-8 h-8 mx-auto mb-2 opacity-40" />
           <p className="text-sm font-medium">
             {language === "kh" ? "រកមិនឃើញកាយវិការដែលត្រូវនឹងការស្វែងរកទេ" : "No signs found matching your search"}
           </p>
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-          {filteredSigns.map((item, idx) => (
+          {filteredSigns.map((item) => (
             <div
               key={item.id}
-              className={`group p-5 rounded-2xl bg-card border border-border/80 hover:border-primary/50 hover:shadow-lg transition-all duration-300 card-cinematic animate-stagger-up flex flex-col justify-between`}
-              style={{ animationDelay: `${idx * 80}ms` }}
+              className="group p-5 rounded-2xl bg-card border border-border hover:border-primary/40 hover:shadow-sm transition-all duration-200 flex flex-col justify-between"
             >
               <div>
                 {/* Card Top Row: Badges */}
                 <div className="flex items-center justify-between gap-2 mb-3">
-                  <Badge variant="outline" className="text-[10px] border-primary/25 bg-primary/10 text-primary font-semibold group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
+                  <Badge variant="outline" className="text-[10px] border-primary/20 bg-primary/8 text-primary font-medium">
                     {language === "kh" ? item.categoryKh : item.categoryEn}
                   </Badge>
 
-                  <span className={`text-[10px] font-medium px-2 py-0.5 rounded-full transition-all duration-200 ${item.difficulty === "Beginner" ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/20" : item.difficulty === "Intermediate" ? "bg-amber-500/10 text-amber-600 border-amber-500/20" : "bg-cyan-500/10 text-cyan-600 border-cyan-500/20"}`}>
+                  <span className={`text-[10px] font-medium px-2 py-0.5 rounded-full ${item.difficulty === "Beginner" ? "bg-primary/10 text-primary" : item.difficulty === "Intermediate" ? "bg-amber-500/10 text-amber-700 dark:text-amber-400" : "bg-secondary text-foreground"}`}>
                     {item.difficulty}
                   </span>
                 </div>
