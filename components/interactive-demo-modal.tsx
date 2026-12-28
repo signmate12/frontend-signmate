@@ -150,34 +150,34 @@ export function InteractiveDemoModal({
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/45 dark:bg-black/70 backdrop-blur-sm animate-in fade-in duration-200"
       onClick={() => onOpenChange(false)}
     >
       <div
-        className="w-full max-w-2xl rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl p-5 sm:p-6 text-slate-100 overflow-hidden relative"
+        className="w-full max-w-2xl rounded-2xl bg-card border border-border shadow-xl p-5 sm:p-6 text-foreground overflow-hidden relative"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Glow Header Accent */}
-        <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-emerald-500 via-cyan-400 to-indigo-500" />
+        {/* Top Accent Bar */}
+        <div className="absolute top-0 left-0 right-0 h-1 bg-primary" />
 
         {/* Modal Header */}
         <div className="flex items-start justify-between gap-4 mb-4">
           <div className="flex items-center gap-3">
-            <div className="h-10 w-10 rounded-xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400 shadow-[0_0_15px_rgba(6,182,212,0.2)]">
+            <div className="h-10 w-10 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary">
               <Sparkles className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-lg sm:text-xl font-extrabold text-white flex items-center gap-2">
+              <h2 className="text-lg sm:text-xl font-bold text-foreground flex items-center gap-2">
                 <span>
                   {language === "kh"
                     ? "មគ្គុទ្ទេសក៍បទបង្ហាញផ្ទាល់ (Demo Walkthrough)"
                     : "Presenter Live Demo Walkthrough"}
                 </span>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-500/30 text-cyan-300">
+                <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-primary/10 border border-primary/20 text-primary">
                   Step {currentStep + 1} / {steps.length}
                 </span>
               </h2>
-              <p className="text-xs text-slate-400 mt-0.5">
+              <p className="text-xs text-muted-foreground mt-0.5">
                 {language === "kh"
                   ? "ជំហានបង្ហាញគណៈកម្មការវាយតម្លៃ និងប៊ូតុងជំនួយសាកល្បងកាយវិការបន្ទាន់"
                   : "Guided walkthrough for evaluation defense with emergency preset injection"}
@@ -188,27 +188,27 @@ export function InteractiveDemoModal({
             variant="ghost"
             size="icon"
             onClick={() => onOpenChange(false)}
-            className="h-8 w-8 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg cursor-pointer"
+            className="h-8 w-8 text-muted-foreground hover:text-foreground hover:bg-muted rounded-lg cursor-pointer"
           >
             <X className="w-4 h-4" />
           </Button>
         </div>
 
         {/* Step Navigation Dots */}
-        <div className="flex items-center justify-between gap-1 mb-4 p-2 rounded-xl bg-slate-950/70 border border-slate-800">
+        <div className="flex items-center justify-between gap-1 mb-4 p-1.5 rounded-xl bg-muted/60 border border-border">
           {steps.map((st, idx) => (
             <button
               key={idx}
               type="button"
               onClick={() => setCurrentStep(idx)}
-              className={`flex-1 py-1 px-2 rounded-lg text-[11px] font-bold transition-all text-center cursor-pointer ${
+              className={`flex-1 py-1.5 px-2 rounded-lg text-[11px] font-semibold transition-all text-center cursor-pointer ${
                 currentStep === idx
-                  ? "bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 shadow-xs"
-                  : "text-slate-400 hover:text-slate-200"
+                  ? "bg-primary text-primary-foreground shadow-xs"
+                  : "text-muted-foreground hover:text-foreground hover:bg-background/70"
               }`}
             >
               <span>{st.stepNumber}</span>
-              <span className="hidden sm:inline ml-1 font-medium text-[10px] opacity-80">
+              <span className="hidden sm:inline ml-1 font-medium text-[10px] opacity-90">
                 {language === "kh" ? st.badgeKh : st.badgeEn}
               </span>
             </button>
@@ -216,37 +216,37 @@ export function InteractiveDemoModal({
         </div>
 
         {/* Active Step Card */}
-        <div className="p-4 sm:p-5 rounded-2xl bg-slate-950/80 border border-slate-800 space-y-3">
+        <div className="p-4 sm:p-5 rounded-xl bg-background border border-border space-y-3">
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <div className="p-2 rounded-xl bg-cyan-500/10 text-cyan-400">
+            <div className="flex items-center gap-2.5">
+              <div className="p-2 rounded-xl bg-primary/10 text-primary">
                 <StepIcon className="w-5 h-5" />
               </div>
-              <h3 className="text-base sm:text-lg font-bold text-white">
+              <h3 className="text-base sm:text-lg font-bold text-foreground">
                 {language === "kh" ? current.titleKh : current.titleEn}
               </h3>
             </div>
             <Badge
               variant="outline"
-              className="text-[10px] border-cyan-500/30 text-cyan-400 bg-cyan-500/10"
+              className="text-[10px] border-primary/25 text-primary bg-primary/10"
             >
               {language === "kh" ? current.badgeKh : current.badgeEn}
             </Badge>
           </div>
 
-          <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+          <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
             {language === "kh" ? current.descKh : current.descEn}
           </p>
 
           {/* Interactive Step Actions */}
-          <div className="pt-2 border-t border-slate-800/80 flex flex-wrap items-center gap-2">
+          <div className="pt-3 border-t border-border flex flex-wrap items-center gap-2">
             {currentStep === 0 && (
               <Button
                 size="sm"
                 onClick={() => {
                   if (onInjectSign) onInjectSign(DEMO_PRESETS[0]);
                 }}
-                className="rounded-xl text-xs bg-emerald-600 hover:bg-emerald-500 text-white font-semibold gap-1.5 cursor-pointer"
+                className="rounded-xl text-xs bg-primary hover:bg-primary/90 text-primary-foreground font-semibold gap-1.5 cursor-pointer"
               >
                 <Zap className="w-3.5 h-3.5" />
                 <span>
@@ -266,7 +266,7 @@ export function InteractiveDemoModal({
                     setTimeout(() => onInjectSign(DEMO_PRESETS[3]), 350);
                   }
                 }}
-                className="rounded-xl text-xs bg-indigo-600 hover:bg-indigo-500 text-white font-semibold gap-1.5 cursor-pointer"
+                className="rounded-xl text-xs bg-primary hover:bg-primary/90 text-primary-foreground font-semibold gap-1.5 cursor-pointer"
               >
                 <Subtitles className="w-3.5 h-3.5" />
                 <span>
@@ -284,7 +284,7 @@ export function InteractiveDemoModal({
                   if (onStartPracticeTarget) onStartPracticeTarget("ជំរាបសួរ");
                   onOpenChange(false);
                 }}
-                className="rounded-xl text-xs bg-amber-600 hover:bg-amber-500 text-white font-semibold gap-1.5 cursor-pointer"
+                className="rounded-xl text-xs bg-primary hover:bg-primary/90 text-primary-foreground font-semibold gap-1.5 cursor-pointer"
               >
                 <Trophy className="w-3.5 h-3.5" />
                 <span>
@@ -301,7 +301,7 @@ export function InteractiveDemoModal({
                 onClick={() => {
                   if (onExportTranscript) onExportTranscript();
                 }}
-                className="rounded-xl text-xs bg-cyan-600 hover:bg-cyan-500 text-white font-semibold gap-1.5 cursor-pointer"
+                className="rounded-xl text-xs bg-primary hover:bg-primary/90 text-primary-foreground font-semibold gap-1.5 cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>
@@ -313,7 +313,7 @@ export function InteractiveDemoModal({
             )}
 
             {currentStep === 4 && (
-              <div className="flex items-center gap-2 text-xs text-emerald-400 font-semibold">
+              <div className="flex items-center gap-2 text-xs text-primary font-semibold">
                 <CheckCircle2 className="w-4 h-4" />
                 <span>
                   {language === "kh"
@@ -326,10 +326,10 @@ export function InteractiveDemoModal({
         </div>
 
         {/* Emergency Preset Injection Palette (Always Accessible) */}
-        <div className="mt-3.5 p-3 rounded-xl bg-slate-950/50 border border-slate-800">
+        <div className="mt-3.5 p-3 rounded-xl bg-muted/40 border border-border">
           <div className="flex items-center justify-between gap-2 mb-2">
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
-              <Zap className="w-3 h-3 text-amber-400" />
+            <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
+              <Zap className="w-3 h-3 text-primary" />
               <span>
                 {language === "kh"
                   ? "គ្រាអាសន្នពេលការពារសារណា៖ ចាក់បញ្ចូលកាយវិការភ្លាមៗ (Emergency Preset)"
@@ -345,24 +345,24 @@ export function InteractiveDemoModal({
                 onClick={() => {
                   if (onInjectSign) onInjectSign(p);
                 }}
-                className="h-7 px-2.5 rounded-lg text-xs font-semibold bg-slate-800/80 hover:bg-slate-700 border border-slate-700/80 hover:border-emerald-500/50 text-slate-200 hover:text-emerald-300 flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="h-7 px-2.5 rounded-lg text-xs font-medium bg-card hover:bg-primary/10 border border-border hover:border-primary/40 text-foreground hover:text-primary flex items-center gap-1.5 transition-colors cursor-pointer"
                 title={`Inject sign: ${p.khmer_text} (${p.text})`}
               >
                 <span>{p.khmer_text}</span>
-                <span className="text-[10px] text-slate-400">({p.text})</span>
+                <span className="text-[10px] text-muted-foreground">({p.text})</span>
               </button>
             ))}
           </div>
         </div>
 
         {/* Footer Navigation */}
-        <div className="mt-4 pt-3 border-t border-slate-800 flex items-center justify-between gap-2">
+        <div className="mt-4 pt-3 border-t border-border flex items-center justify-between gap-2">
           <Button
             variant="ghost"
             size="sm"
             disabled={currentStep === 0}
             onClick={() => setCurrentStep((s) => Math.max(0, s - 1))}
-            className="text-xs text-slate-400 hover:text-white gap-1 cursor-pointer"
+            className="text-xs text-muted-foreground hover:text-foreground gap-1 cursor-pointer"
           >
             <ChevronLeft className="w-4 h-4" />
             <span>{language === "kh" ? "ថយក្រោយ" : "Previous"}</span>
@@ -375,7 +375,7 @@ export function InteractiveDemoModal({
                 onClick={() =>
                   setCurrentStep((s) => Math.min(steps.length - 1, s + 1))
                 }
-                className="rounded-xl text-xs bg-cyan-600 hover:bg-cyan-500 text-white font-semibold gap-1 cursor-pointer"
+                className="rounded-xl text-xs bg-primary hover:bg-primary/90 text-primary-foreground font-semibold gap-1 cursor-pointer"
               >
                 <span>{language === "kh" ? "បន្ទាប់" : "Next Step"}</span>
                 <ChevronRight className="w-4 h-4" />
@@ -384,7 +384,7 @@ export function InteractiveDemoModal({
               <Button
                 size="sm"
                 onClick={() => onOpenChange(false)}
-                className="rounded-xl text-xs bg-emerald-600 hover:bg-emerald-500 text-white font-semibold cursor-pointer"
+                className="rounded-xl text-xs bg-primary hover:bg-primary/90 text-primary-foreground font-semibold cursor-pointer"
               >
                 {language === "kh" ? "បញ្ចប់មគ្គុទ្ទេសក៍" : "Finish Walkthrough"}
               </Button>
