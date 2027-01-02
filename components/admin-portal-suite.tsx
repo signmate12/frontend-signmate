@@ -867,7 +867,7 @@ export function AdminPortalSuite({
       return;
     }
     if (!uploadFile) {
-      toast.error(language === "kh" ? "សូមជ្រើសរើសឯកសារម៉ូដែល (.npz ឬ .zip)" : "Please select a model weight file (.npz or .zip)");
+      toast.error(language === "kh" ? "សូមជ្រើសរើសឯកសារម៉ូដែល (.npz ឬ .onnx)" : "Please select a model weight file (.npz or .onnx)");
       return;
     }
 
@@ -3300,7 +3300,7 @@ export function AdminPortalSuite({
                     {language === "kh" ? "បង្ហោះម៉ូដែលថ្មី (Upload Model)" : "Upload Neural Model Checkpoint"}
                   </h3>
                   <p className="text-xs text-slate-400">
-                    Deploy pre-trained .npz / .zip model weights into the active repository
+                    Deploy pre-trained .npz or .onnx model weights into the active repository
                   </p>
                 </div>
               </div>
@@ -3334,12 +3334,12 @@ export function AdminPortalSuite({
               {/* Model File Input */}
               <div className="space-y-1">
                 <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                  Model Weights Archive (.npz or .zip) *
+                  Model Weights File (.npz or .onnx) *
                 </label>
                 <input
                   type="file"
                   required
-                  accept=".npz,.zip"
+                  accept=".npz,.onnx"
                   onChange={(e) => setUploadFile(e.target.files?.[0] || null)}
                   className="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white file:mr-3 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-teal-500/10 file:text-teal-600 dark:file:text-teal-400 cursor-pointer"
                 />

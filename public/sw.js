@@ -3,8 +3,8 @@
  * Provides offline edge caching for MediaPipe vision models, wasm binaries, and UI shell.
  */
 
-const STATIC_CACHE = "signmate-static-v1";
-const MODEL_CACHE = "signmate-models-v1";
+const STATIC_CACHE = "signmate-static-v3";
+const MODEL_CACHE = "signmate-models-v3";
 
 const PRECACHE_ASSETS = [
   "/",
@@ -65,6 +65,9 @@ self.addEventListener("fetch", (event) => {
   // Only handle HTTP/HTTPS requests
   if (!url.protocol.startsWith("http")) return;
 
+  // Never intercept non-GET requests (POST/PUT/PATCH/DELETE file uploads & API mutations)
+  if (request.method !== "GET") return;
+
   // Strategy A: Cache-First for MediaPipe Models (.task), WASM (.wasm), and vision binaries
   const isMediaPipeModel =
     url.pathname.includes("mediapipe") ||
@@ -108,9 +111,10 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Strategy C: Static Next.js assets (_next/static, images, icons, fonts) -> Stale-While-Revalidate
+  // Strategy C: Static assets (images, icons, fonts) -> Stale-While-Revalidate
+  // Note: Exclude /_next/static/ in development or let browser HTTP cache handle hashed Next.js chunks
+  // so Turbopack / HMR JS bundles never hydrate against stale cached chunks.
   const isStaticAsset =
-    url.pathname.startsWith("/_next/static/") ||
     url.pathname.endsWith(".svg") ||
     url.pathname.endsWith(".png") ||
     url.pathname.endsWith(".ico") ||
@@ -138,18 +142,21 @@ self.addEventListener("fetch", (event) => {
   // Strategy D: All other requests (e.g. APIs) -> Network only with graceful offline JSON fallback
   if (url.pathname.startsWith("/api/")) {
     event.respondWith(
-      fetch(request).catch(() => {
-        return new Response(
-          JSON.stringify({
-            offline: true,
-            status: "offline",
-            message: "SignMate is operating in Offline Edge Mode.",
-          }),
-          {
-            status: 503,
-            headers: { "Content-Type": "application/json" },
-          }
-        );
+      fetch(request).catch((err) => {
+        if (typeof self.navigator !== "undefined" && self.navigator.onLine === false) {
+          return new Response(
+            JSON.stringify({
+              offline: true,
+              status: "offline",
+              message: "SignMate is operating in Offline Edge Mode.",
+            }),
+            {
+              status: 503,
+              headers: { "Content-Type": "application/json" },
+            }
+          );
+        }
+        throw err;
       })
     );
   }
